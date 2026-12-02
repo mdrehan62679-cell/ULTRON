@@ -1,0 +1,6 @@
+{
+  "name": "Ultron",
+  "description": "Personal Android AI voice assistant with multi-AI routing (Gemini, DeepSeek, Web Research), ElevenLabs Hindi/Hinglish/English voice, Android device controls, Smart Call Receptionist with Hinglish alerts, and persistent local memory.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Ultron</string>
+    <string name="notification_listener_label">Ultron Notification Reader</string>
+    <string name="nav_ultron">Ultron</string>
+    <string name="nav_reception">Calls</string>
+    <string name="nav_control">Control</string>
+    <string name="nav_system">System</string>
+    <string name="voice_placeholder">Speak or type in Hindi, Hinglish, or English…</string>
+    <string name="gallery_privacy_badge">Gallery Access: Strictly Disabled</string>
+</resources>
