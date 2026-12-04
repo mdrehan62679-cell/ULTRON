@@ -36,8 +36,17 @@ data class UltronSettings(
     val enableWebSearch: Boolean = true,
     val autoLearnMemories: Boolean = true,
     val receptionistMode: ReceptionistMode = ReceptionistMode.SMART_SCREEN,
-    val backgroundVoiceEnabled: Boolean = false
-)
+    val backgroundVoiceEnabled: Boolean = false,
+    // Connections entered by the user in the app (Connect screen).
+    val geminiApiKey: String = "",
+    val geminiModel: String = "",
+    val elevenLabsApiKey: String = "",
+    val deepSeekApiKey: String = "",
+    // False until saved settings have been read from storage.
+    val loaded: Boolean = false
+) {
+    val hasGemini: Boolean get() = ApiKeys.isUsable(geminiApiKey)
+}
 
 private val Context.ultronDataStore: DataStore<Preferences> by preferencesDataStore(name = "ultron_settings")
 
@@ -56,6 +65,10 @@ class UltronPreferencesRepository(context: Context) {
         val AUTO_LEARN = booleanPreferencesKey("auto_learn")
         val RECEPTIONIST_MODE = stringPreferencesKey("receptionist_mode")
         val BACKGROUND_VOICE = booleanPreferencesKey("background_voice")
+        val GEMINI_KEY = stringPreferencesKey("gemini_api_key")
+        val GEMINI_MODEL = stringPreferencesKey("gemini_model")
+        val ELEVEN_KEY = stringPreferencesKey("elevenlabs_api_key")
+        val DEEPSEEK_KEY = stringPreferencesKey("deepseek_api_key")
     }
 
     val settingsFlow: Flow<UltronSettings> = store.data.map { p ->
@@ -74,7 +87,12 @@ class UltronPreferencesRepository(context: Context) {
             receptionistMode = p[Keys.RECEPTIONIST_MODE]
                 ?.let { name -> ReceptionistMode.entries.firstOrNull { it.name == name } }
                 ?: defaults.receptionistMode,
-            backgroundVoiceEnabled = p[Keys.BACKGROUND_VOICE] ?: defaults.backgroundVoiceEnabled
+            backgroundVoiceEnabled = p[Keys.BACKGROUND_VOICE] ?: defaults.backgroundVoiceEnabled,
+            geminiApiKey = p[Keys.GEMINI_KEY] ?: "",
+            geminiModel = p[Keys.GEMINI_MODEL] ?: "",
+            elevenLabsApiKey = p[Keys.ELEVEN_KEY] ?: "",
+            deepSeekApiKey = p[Keys.DEEPSEEK_KEY] ?: "",
+            loaded = true
         )
     }
 
@@ -87,5 +105,19 @@ class UltronPreferencesRepository(context: Context) {
     suspend fun setEnableWebSearch(enabled: Boolean) = store.edit { it[Keys.WEB_SEARCH] = enabled }
     suspend fun setAutoLearn(enabled: Boolean) = store.edit { it[Keys.AUTO_LEARN] = enabled }
     suspend fun setReceptionistMode(mode: ReceptionistMode) = store.edit { it[Keys.RECEPTIONIST_MODE] = mode.name }
+    suspend fun saveConnections(
+        geminiApiKey: String,
+        geminiModel: String,
+        elevenLabsApiKey: String,
+        voiceId: String,
+        deepSeekApiKey: String
+    ) = store.edit {
+        it[Keys.GEMINI_KEY] = geminiApiKey.trim()
+        it[Keys.GEMINI_MODEL] = geminiModel.trim()
+        it[Keys.ELEVEN_KEY] = elevenLabsApiKey.trim()
+        if (voiceId.isNotBlank()) it[Keys.VOICE_ID] = voiceId.trim()
+        it[Keys.DEEPSEEK_KEY] = deepSeekApiKey.trim()
+    }
+
     suspend fun setBackgroundVoiceEnabled(enabled: Boolean) = store.edit { it[Keys.BACKGROUND_VOICE] = enabled }
 }

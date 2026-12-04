@@ -24,10 +24,8 @@ class DeepSeekClient {
 
     val isConfigured: Boolean
         get() {
-            val key = BuildConfig.DEEPSEEK_API_KEY
-            return key.isNotBlank() &&
-                key != "YOUR_DEEPSEEK_API_KEY" &&
-                !key.startsWith("MY_")
+            val key = com.example.data.local.ApiKeys.deepSeek
+            return key.isNotBlank()
         }
 
     suspend fun generateTechnicalResearch(
@@ -90,7 +88,7 @@ class DeepSeekClient {
 
                 val req = Request.Builder()
                     .url("https://api.deepseek.com/chat/completions")
-                    .addHeader("Authorization", "Bearer ${BuildConfig.DEEPSEEK_API_KEY}")
+                    .addHeader("Authorization", "Bearer ${com.example.data.local.ApiKeys.deepSeek}")
                     .addHeader("Content-Type", "application/json")
                     .post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
                     .build()

@@ -69,10 +69,8 @@ class ElevenLabsVoiceEngine(
 
     val isElevenLabsConfigured: Boolean
         get() {
-            val key = BuildConfig.ELEVENLABS_API_KEY
-            return key.isNotBlank() &&
-                key != "YOUR_ELEVENLABS_API_KEY" &&
-                !key.startsWith("MY_")
+            val key = com.example.data.local.ApiKeys.elevenLabs
+            return key.isNotBlank()
         }
 
     private val _outputState = MutableStateFlow(
@@ -170,7 +168,7 @@ class ElevenLabsVoiceEngine(
 
                 val req = Request.Builder()
                     .url("https://api.elevenlabs.io/v1/text-to-speech/$voiceId?output_format=mp3_44100_128")
-                    .addHeader("xi-api-key", BuildConfig.ELEVENLABS_API_KEY)
+                    .addHeader("xi-api-key", com.example.data.local.ApiKeys.elevenLabs)
                     .addHeader("Accept", "audio/mpeg")
                     .addHeader("Content-Type", "application/json")
                     .post(bodyJson.toRequestBody("application/json; charset=utf-8".toMediaType()))
@@ -276,6 +274,39 @@ class ElevenLabsVoiceEngine(
         interrupt()
         tts?.shutdown()
         tts = null
+    }
+
+    /** Returns null when the key and voice ID work, otherwise a readable error. */
+    suspend fun testConnection(apiKey: String, voiceId: String): String? = withContext(Dispatchers.IO) {
+        if (apiKey.isBlank()) return@withContext "ElevenLabs API key is empty."
+        if (voiceId.isBlank()) return@withContext "Voice ID is empty."
+        try {
+            val body = JSONObject().apply {
+                put("text", "Hello")
+                put("model_id", "eleven_multilingual_v2")
+            }.toString()
+            val req = Request.Builder()
+                .url("https://api.elevenlabs.io/v1/text-to-speech/${voiceId.trim()}?output_format=mp3_22050_32")
+                .addHeader("xi-api-key", apiKey.trim())
+                .addHeader("Accept", "audio/mpeg")
+                .post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .build()
+            httpClient.newCall(req).execute().use { res ->
+                if (res.isSuccessful) return@withContext null
+                val raw = res.body?.string().orEmpty()
+                val detail = try {
+                    val d = JSONObject(raw).opt("detail")
+                    if (d is JSONObject) d.optString("message", raw) else d?.toString() ?: raw
+                } catch (parseError: Exception) {
+                    raw
+                }
+                "HTTP ${res.code}: ${detail.take(200)}"
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            e.message ?: e.toString()
+        }
     }
 
     private fun releasePlayer() {

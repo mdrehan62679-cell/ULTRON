@@ -17,6 +17,7 @@ import com.example.data.ai.WebSource
 import com.example.data.device.AndroidDeviceController
 import com.example.data.device.DeviceContactInfo
 import com.example.data.device.InstalledAppInfo
+import com.example.data.local.ApiKeys
 import com.example.data.local.CallReceptionEntity
 import com.example.data.local.ConversationMessageEntity
 import com.example.data.local.MemoryEntity
@@ -105,6 +106,14 @@ data class PermissionSnapshot(
     val callScreeningRoleGranted: Boolean = false
 )
 
+data class ConnectionStatus(
+    val testing: Boolean = false,
+    val geminiOk: Boolean? = null,
+    val geminiMessage: String = "",
+    val elevenLabsOk: Boolean? = null,
+    val elevenLabsMessage: String = ""
+)
+
 data class UltronUiState(
     val selectedTab: UltronTab = UltronTab.ULTRON,
     val isThinking: Boolean = false,
@@ -129,7 +138,7 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
 
     companion object {
         const val EXACT_RECEPTIONIST_GREETING =
-            "Assalamualaikum! Rehan sir abhi busy hain. Kya aap mujhe bata sakte hain ki aapne kyun call kiya? Main unhe bata dunga."
+            "Hello! Rehan sir abhi busy hain. Kya aap mujhe bata sakte hain ki aapne kyun call kiya? Main unhe bata dunga."
     }
 
     private val appContext = application.applicationContext
@@ -148,9 +157,12 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
 
     val settings: StateFlow<UltronSettings> = preferences.settingsFlow.stateIn(
         viewModelScope,
-        SharingStarted.WhileSubscribed(5000),
+        SharingStarted.Eagerly,
         UltronSettings()
     )
+
+    private val _connectionStatus = MutableStateFlow(ConnectionStatus())
+    val connectionStatus: StateFlow<ConnectionStatus> = _connectionStatus.asStateFlow()
 
     val messages: StateFlow<List<ConversationMessageEntity>> = repository.messages.stateIn(
         viewModelScope,
@@ -190,6 +202,45 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
     init {
         UltronNotificationManager.ensureChannels(appContext)
         refreshDeviceState()
+        // Keep the API clients using whatever keys the user saved in the Connect screen.
+        viewModelScope.launch { settings.collect { ApiKeys.apply(it) } }
+    }
+
+    /** Saves the keys typed into the Connect screen, then checks that each one works. */
+    fun saveAndTestConnections(
+        geminiApiKey: String,
+        geminiModel: String,
+        elevenLabsApiKey: String,
+        voiceId: String,
+        deepSeekApiKey: String
+    ) {
+        viewModelScope.launch {
+            _connectionStatus.value = ConnectionStatus(testing = true)
+            preferences.saveConnections(geminiApiKey, geminiModel, elevenLabsApiKey, voiceId, deepSeekApiKey)
+            ApiKeys.userGemini = geminiApiKey
+            ApiKeys.userGeminiModel = geminiModel
+            ApiKeys.userElevenLabs = elevenLabsApiKey
+            ApiKeys.userDeepSeek = deepSeekApiKey
+
+            val geminiError = if (geminiApiKey.isBlank()) "Not set" else geminiClient.testConnection(geminiApiKey, geminiModel)
+            val elevenError = if (elevenLabsApiKey.isBlank()) "Not set (phone voice will be used)"
+                else voiceEngine.testConnection(elevenLabsApiKey, voiceId.ifBlank { settings.value.selectedVoiceId })
+
+            _connectionStatus.value = ConnectionStatus(
+                testing = false,
+                geminiOk = geminiError == null,
+                geminiMessage = geminiError ?: "Connected",
+                elevenLabsOk = elevenError == null,
+                elevenLabsMessage = elevenError ?: "Connected"
+            )
+            if (geminiError == null || elevenError == null) {
+                speakMessage("Hello! ULTRON connect ho gaya hai. Bataiye, main aapki kya madad karun?")
+            }
+        }
+    }
+
+    fun clearConnectionStatus() {
+        _connectionStatus.value = ConnectionStatus()
     }
 
     fun selectTab(tab: UltronTab) {

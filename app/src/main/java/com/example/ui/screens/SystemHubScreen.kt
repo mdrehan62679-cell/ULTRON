@@ -102,7 +102,8 @@ fun SystemHubScreen(
     onToggleBackgroundService: (Boolean) -> Unit,
     onRequestRuntimePermission: (String) -> Unit,
     onOpenSettings: (String) -> Unit,
-    onRequestCallScreeningRole: () -> Unit
+    onRequestCallScreeningRole: () -> Unit,
+    onOpenConnect: () -> Unit = {}
 ) {
     var activeSubTab by remember { mutableStateOf(SystemSubTab.MEMORY) }
     var showAddMemoryDialog by remember { mutableStateOf(false) }
@@ -259,6 +260,34 @@ fun SystemHubScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    // Connect: user's own API keys
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = HoloSurface),
+                            border = BorderStroke(1.dp, if (settings.hasGemini) SignalEmerald else SignalAmber),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("CONNECT AI & VOICE", style = MaterialTheme.typography.labelLarge, color = HoloCyan)
+                                    Text(
+                                        if (settings.hasGemini) "Gemini connected" else "Gemini not connected - tap Connect",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (settings.hasGemini) SignalEmerald else SignalAmber
+                                    )
+                                }
+                                FilledTonalButton(onClick = onOpenConnect) {
+                                    Text("Connect", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                    }
+
                     // Multi-AI Provider Routing Card
                     item {
                         Card(
@@ -268,10 +297,14 @@ fun SystemHubScreen(
                         ) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("MULTI-AI ROUTER & PROVIDERS", style = MaterialTheme.typography.labelLarge, color = HoloCyan)
-                                ProviderStatusRow("Google Gemini (Firebase AI Logic)", "ACTIVE • Everyday & Planning", SignalEmerald)
+                                ProviderStatusRow(
+                                    "Google Gemini",
+                                    if (settings.hasGemini) "ACTIVE • Everyday & Planning" else "NOT CONNECTED (tap Connect above)",
+                                    if (settings.hasGemini) SignalEmerald else SignalAmber
+                                )
                                 ProviderStatusRow(
                                     "DeepSeek Reasoning",
-                                    if (isDeepSeekConfigured) "ACTIVE • Technical Research" else "FALLBACK TO GEMINI (Add DEEPSEEK_API_KEY in Secrets)",
+                                    if (isDeepSeekConfigured) "ACTIVE • Technical Research" else "FALLBACK TO GEMINI (add DeepSeek key in Connect)",
                                     if (isDeepSeekConfigured) SignalViolet else SignalAmber
                                 )
                                 ProviderStatusRow("Live Web Search Engine", "ACTIVE • Real Source Verification", HoloCyan)
@@ -305,7 +338,7 @@ fun SystemHubScreen(
                                 }
                                 ProviderStatusRow(
                                     "ElevenLabs Multilingual v2",
-                                    if (isElevenLabsConfigured) "ACTIVE" else "DEVICE TTS FALLBACK (Add ELEVENLABS_API_KEY in Secrets)",
+                                    if (isElevenLabsConfigured) "ACTIVE" else "PHONE VOICE FALLBACK (add ElevenLabs key in Connect)",
                                     if (isElevenLabsConfigured) SignalEmerald else SignalAmber
                                 )
 

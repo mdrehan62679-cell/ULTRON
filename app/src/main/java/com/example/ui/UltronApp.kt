@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.screens.CallReceptionistScreen
+import com.example.ui.screens.ConnectDialog
 import com.example.ui.screens.DeviceControlScreen
 import com.example.ui.screens.SystemHubScreen
 import com.example.ui.screens.UltronHomeScreen
@@ -85,6 +86,17 @@ fun UltronApp(viewModel: UltronViewModel) {
     val incomingCall by viewModel.incomingScreenedCall.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val connectionStatus by viewModel.connectionStatus.collectAsStateWithLifecycle()
+    var showConnect by remember { mutableStateOf(false) }
+    var connectAutoShown by remember { mutableStateOf(false) }
+
+    // First launch (or keys removed): open the Connect screen automatically.
+    LaunchedEffect(settings.loaded, settings.hasGemini) {
+        if (settings.loaded && !settings.hasGemini && !connectAutoShown) {
+            connectAutoShown = true
+            showConnect = true
+        }
+    }
     var pendingMicForReceptionist by remember { mutableStateOf(false) }
 
     // Runtime permission launchers (Strictly ZERO gallery/media permissions)
@@ -326,12 +338,25 @@ fun UltronApp(viewModel: UltronViewModel) {
                             },
                             onRequestRuntimePermission = { perm -> genericPermissionLauncher.launch(perm) },
                             onOpenSettings = { viewModel.openSettingsTarget(it) },
-                            onRequestCallScreeningRole = requestCallScreeningRole
+                            onRequestCallScreeningRole = requestCallScreeningRole,
+                            onOpenConnect = { showConnect = true }
                         )
                     }
                 }
             }
         }
+    }
+
+    if (showConnect) {
+        ConnectDialog(
+            settings = settings,
+            status = connectionStatus,
+            onSaveAndTest = { g, m, e, v, d -> viewModel.saveAndTestConnections(g, m, e, v, d) },
+            onDismiss = {
+                showConnect = false
+                viewModel.clearConnectionStatus()
+            }
+        )
     }
 
     // Explicit Confirmation Dialog for Sensitive Operations (Calls, SMS, Clearing Memories)

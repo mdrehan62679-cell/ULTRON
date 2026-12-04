@@ -3,11 +3,15 @@ package com.example.data.ai
 import android.util.Log
 import com.example.data.local.ConversationMessageEntity
 import com.example.data.local.ScoredMemory
-import com.google.firebase.Firebase
-import com.google.firebase.ai.ai
-import com.google.firebase.ai.type.Schema
-import com.google.firebase.ai.type.content
-import com.google.firebase.ai.type.generationConfig
+import com.example.data.local.ApiKeys
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
@@ -21,6 +25,27 @@ import java.util.Locale
 private const val TAG = "GeminiBrainClient"
 private const val MODEL_GEMINI_MAIN = "gemini-3.8-flash"
 private const val MODEL_GEMINI_FAST = "gemini-3.5-flash-lite"
+// Used if a model name above is not available for the user's key.
+private const val MODEL_GEMINI_FALLBACK = "gemini-flash-latest"
+
+class GeminiNotConnectedException : IllegalStateException(
+    "Gemini is not connected. Open System > Voice & AI > Connect and paste your Gemini API key."
+)
+
+/** Minimal stand-in for the Firebase Schema builder, producing Gemini REST JSON schema. */
+private object Schema {
+    fun obj(properties: Map<String, JSONObject>): JSONObject = JSONObject().apply {
+        put("type", "OBJECT")
+        put("properties", JSONObject().apply { properties.forEach { (k, v) -> put(k, v) } })
+        put("required", JSONArray(properties.keys.toList()))
+    }
+    fun string(description: String): JSONObject =
+        JSONObject().put("type", "STRING").put("description", description)
+    fun boolean(description: String): JSONObject =
+        JSONObject().put("type", "BOOLEAN").put("description", description)
+    fun enumeration(values: List<String>, description: String): JSONObject =
+        JSONObject().put("type", "STRING").put("enum", JSONArray(values)).put("description", description)
+}
 
 data class RoutePlan(
     val route: String = "GEMINI_GENERAL", // GEMINI_GENERAL, DEEPSEEK_RESEARCH, WEB_RESEARCH, DEVICE_CONTROL, MEMORY_SAVE
@@ -49,12 +74,12 @@ data class ReceptionistReply(
 
 class GeminiBrainClient {
 
-    private val conversationalModel by lazy {
-        Firebase.ai.generativeModel(
-            modelName = MODEL_GEMINI_MAIN,
-            systemInstruction = content {
-                text(
-                    """
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(75, TimeUnit.SECONDS)
+        .build()
+
+    private val conversationalSystemInstruction = """
                     You are ULTRON, Rehan's personal Android AI assistant inspired by JARVIS.
                     - Communicate naturally, warmly, and decisively in Hindi, Hinglish, or English—matching Rehan's language effortlessly.
                     - Keep spoken replies natural and crisp (2-4 sentences for regular commands; structured and clear for research).
@@ -62,9 +87,85 @@ class GeminiBrainClient {
                     - Never claim to access photos or gallery—ULTRON strictly blocks gallery access for Rehan's privacy.
                     - For normal voice replies, avoid excessive markdown asterisks so ElevenLabs voice playback sounds seamless.
                     """.trimIndent()
+
+    private fun model(default: String): String = ApiKeys.geminiModel.ifBlank { default }
+
+    /** Calls Gemini generateContent with the user's API key and returns the reply text. */
+    private suspend fun generate(
+        modelName: String,
+        prompt: String,
+        systemInstruction: String? = null,
+        responseSchema: JSONObject? = null,
+        apiKey: String = ApiKeys.gemini
+    ): String = withContext(Dispatchers.IO) {
+        if (apiKey.isBlank()) throw GeminiNotConnectedException()
+        val body = JSONObject().apply {
+            if (systemInstruction != null) {
+                put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemInstruction))))
+            }
+            put(
+                "contents",
+                JSONArray().put(
+                    JSONObject().put("role", "user")
+                        .put("parts", JSONArray().put(JSONObject().put("text", prompt)))
+                )
+            )
+            if (responseSchema != null) {
+                put(
+                    "generationConfig",
+                    JSONObject().put("responseMimeType", "application/json").put("responseSchema", responseSchema)
                 )
             }
+        }.toString()
+
+        var lastError = "unknown error"
+        for (m in listOf(modelName, MODEL_GEMINI_FALLBACK).distinct()) {
+            val request = Request.Builder()
+                .url("https://generativelanguage.googleapis.com/v1beta/models/$m:generateContent")
+                .addHeader("x-goog-api-key", apiKey.trim())
+                .post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .build()
+            http.newCall(request).execute().use { res ->
+                val raw = res.body?.string().orEmpty()
+                if (res.isSuccessful) {
+                    val text = extractText(raw)
+                    if (text.isBlank()) throw IllegalStateException("Gemini returned an empty response.")
+                    return@withContext text
+                }
+                lastError = try {
+                    JSONObject(raw).getJSONObject("error").optString("message", "HTTP ${res.code}")
+                } catch (parseError: Exception) {
+                    "HTTP ${res.code}"
+                }
+                Log.e(TAG, "Gemini $m failed: $lastError")
+                // Only a missing model is worth retrying with the fallback model.
+                if (res.code != 404) throw IllegalStateException("Gemini error: $lastError")
+            }
+        }
+        throw IllegalStateException("Gemini error: $lastError")
+    }
+
+    private fun extractText(raw: String): String {
+        val candidates = JSONObject(raw).optJSONArray("candidates") ?: return ""
+        if (candidates.length() == 0) return ""
+        val parts = candidates.getJSONObject(0).optJSONObject("content")?.optJSONArray("parts") ?: return ""
+        val sb = StringBuilder()
+        for (i in 0 until parts.length()) sb.append(parts.getJSONObject(i).optString("text", ""))
+        return sb.toString().trim()
+    }
+
+    /** Returns null when the key works, otherwise a readable error. */
+    suspend fun testConnection(apiKey: String, modelName: String): String? = try {
+        generate(
+            modelName = modelName.ifBlank { MODEL_GEMINI_MAIN },
+            prompt = "Reply with exactly: ULTRON online",
+            apiKey = apiKey.trim()
         )
+        null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        e.message ?: e.toString()
     }
 
     private val routePlanSchema = Schema.obj(
@@ -108,15 +209,6 @@ class GeminiBrainClient {
         )
     )
 
-    private val routerModel by lazy {
-        Firebase.ai.generativeModel(
-            modelName = MODEL_GEMINI_FAST,
-            generationConfig = generationConfig {
-                responseMimeType = "application/json"
-                responseSchema = routePlanSchema
-            }
-        )
-    }
 
     private val receptionistSchema = Schema.obj(
         properties = mapOf(
@@ -134,15 +226,6 @@ class GeminiBrainClient {
         )
     )
 
-    private val receptionistModel by lazy {
-        Firebase.ai.generativeModel(
-            modelName = MODEL_GEMINI_MAIN,
-            generationConfig = generationConfig {
-                responseMimeType = "application/json"
-                responseSchema = receptionistSchema
-            }
-        )
-    }
 
     suspend fun planRoute(userInput: String, autoLearnEnabled: Boolean): RoutePlan {
         val prompt = """
@@ -161,9 +244,9 @@ class GeminiBrainClient {
 
         return try {
             val response = withTimeout(25_000L) {
-                routerModel.generateContent(prompt)
+                generate(model(MODEL_GEMINI_FAST), prompt, responseSchema = routePlanSchema)
             }
-            val raw = response.text ?: return RoutePlan()
+            val raw = response
             val json = JSONObject(raw)
             RoutePlan(
                 route = json.optString("route", "GEMINI_GENERAL"),
@@ -179,6 +262,8 @@ class GeminiBrainClient {
                 memoryTags = json.optString("memoryTags", "")
             )
         } catch (e: CancellationException) {
+            throw e
+        } catch (e: GeminiNotConnectedException) {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Route planner failed, defaulting to GEMINI_GENERAL", e)
@@ -234,13 +319,9 @@ class GeminiBrainClient {
         val buffer = StringBuilder()
         try {
             withTimeout(60_000L) {
-                conversationalModel.generateContentStream(prompt).collect { chunk ->
-                    val piece = chunk.text.orEmpty()
-                    if (piece.isNotEmpty()) {
-                        buffer.append(piece)
-                        emit(buffer.toString())
-                    }
-                }
+                val reply = generate(model(MODEL_GEMINI_MAIN), prompt, systemInstruction = conversationalSystemInstruction)
+                buffer.append(reply)
+                emit(buffer.toString())
             }
             if (buffer.isBlank()) {
                 throw IllegalStateException("Gemini returned an empty response.")
@@ -265,7 +346,7 @@ class GeminiBrainClient {
         val prompt = """
             You are ULTRON, Rehan's Smart Call Receptionist AI assistant.
             The initial greeting ALREADY played was:
-            "Assalamualaikum! Rehan sir abhi busy hain. Kya aap mujhe bata sakte hain ki aapne kyun call kiya? Main unhe bata dunga."
+            "Hello! Rehan sir abhi busy hain. Kya aap mujhe bata sakte hain ki aapne kyun call kiya? Main unhe bata dunga."
             
             STRICT CONVERSATION RULES:
             - Clearly disclose that you are Rehan's AI assistant (ULTRON) whenever helpful or asked.
@@ -288,9 +369,9 @@ class GeminiBrainClient {
 
         try {
             val response = withTimeout(45_000L) {
-                receptionistModel.generateContent(prompt)
+                generate(model(MODEL_GEMINI_MAIN), prompt, responseSchema = receptionistSchema)
             }
-            val raw = response.text ?: throw IllegalStateException("Empty receptionist response.")
+            val raw = response
             val json = JSONObject(raw)
             return ReceptionistReply(
                 spokenHindiReply = json.getString("spokenHindiReply"),
