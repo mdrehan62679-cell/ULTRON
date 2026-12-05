@@ -103,18 +103,18 @@ jobs:
             mkdir -p shots
             adb install -r -g ULTRON.apk
             adb logcat -c
-            adb shell am start -n com.example/.MainActivity ; sleep 12 ; adb exec-out screencap -p > shots/1_paywall.png
-            adb shell am force-stop com.example
-            adb shell am start -n com.example/.MainActivity --es ultron_test_code 7HJW-HQDX-UMHC ; sleep 12 ; adb exec-out screencap -p > shots/2_home_unlocked.png
-            adb shell am start -n com.example/.MainActivity --ez ultron_demo_overlay true ; sleep 8 ; adb exec-out screencap -p > shots/3_hologram_overlay.png
-            adb shell am force-stop com.example
-            adb shell am start -n com.example/.MainActivity --es ultron_test_command "time kya hua hai" ; sleep 10 ; adb exec-out screencap -p > shots/4_command_time.png
-            adb shell am force-stop com.example
-            adb shell am start -n com.example/.MainActivity --es ultron_test_command "torch on karo" ; sleep 8 ; adb exec-out screencap -p > shots/5_command_torch.png
-            adb shell am force-stop com.example
-            adb shell am start -n com.example/.MainActivity --es ultron_test_command "write a 2 line poem about rain" ; sleep 10 ; adb exec-out screencap -p > shots/6_command_ai_nokey.png
+            adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity ; sleep 12 ; adb exec-out screencap -p > shots/1_paywall.png
+            adb shell am force-stop com.aistudio.ultron.kxvqzm
+            adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --es ultron_test_code 7HJW-HQDX-UMHC ; sleep 12 ; adb exec-out screencap -p > shots/2_home_unlocked.png
+            adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --ez ultron_demo_overlay true ; sleep 8 ; adb exec-out screencap -p > shots/3_hologram_overlay.png
+            adb shell am force-stop com.aistudio.ultron.kxvqzm
+            adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --es ultron_test_command "time kya hua hai" ; sleep 10 ; adb exec-out screencap -p > shots/4_command_time.png
+            adb shell am force-stop com.aistudio.ultron.kxvqzm
+            adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --es ultron_test_command "torch on karo" ; sleep 8 ; adb exec-out screencap -p > shots/5_command_torch.png
+            adb shell am force-stop com.aistudio.ultron.kxvqzm
+            adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --es ultron_test_command "write a 2 line poem about rain" ; sleep 10 ; adb exec-out screencap -p > shots/6_command_ai_nokey.png
             adb logcat -d -s UltronTest:I AndroidRuntime:E VoskWake:* UltronWake:* > shots/logcat.txt || true
-            adb logcat -d | grep -E "FATAL EXCEPTION|com.example" | tail -n 200 > shots/crashes.txt || true
+            adb logcat -d | grep -E "FATAL EXCEPTION|com.example|ultron" | tail -n 200 > shots/crashes.txt || true
 
       - name: Upload test screenshots
         if: always()
