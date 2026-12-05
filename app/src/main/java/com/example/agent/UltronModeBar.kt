@@ -53,6 +53,13 @@ fun UltronModeBar(active: Boolean, onToggle: (Boolean) -> Unit) {
     val context = LocalContext.current
     var hint by remember { mutableStateOf("") }
     var ownerOpen by remember { mutableStateOf(false) }
+    var voiceOpen by remember { mutableStateOf(false) }
+    if (voiceOpen) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { voiceOpen = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) { VoiceDesignerScreen(onClose = { voiceOpen = false }) }
+    }
     val isOwner = remember { com.example.license.License.isOwner(context) }
     val roleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
     if (ownerOpen) {
@@ -143,6 +150,10 @@ fun UltronModeBar(active: Boolean, onToggle: (Boolean) -> Unit) {
                 modifier = Modifier.clickable { ownerOpen = true }.padding(6.dp)
             )
         }
+        Text(
+            "Voice", color = Color(0xFFB388FF), fontSize = 12.sp,
+            modifier = Modifier.clickable { voiceOpen = true }.padding(6.dp)
+        )
         Text(
             "Apps", color = Color(0xFF00E5FF), fontSize = 12.sp,
             modifier = Modifier.clickable {
