@@ -236,6 +236,11 @@ fun UltronApp(viewModel: UltronViewModel) {
                     }
                 }
 
+                androidx.compose.foundation.layout.Column(modifier = Modifier.weight(1f)) {
+                com.example.agent.UltronModeBar(
+                    active = isBgServiceActive,
+                    onToggle = { enable -> viewModel.toggleBackgroundVoiceService(enable) }
+                )
                 Box(modifier = Modifier.weight(1f)) {
                     when (uiState.selectedTab) {
                         UltronTab.ULTRON -> UltronHomeScreen(
@@ -320,7 +325,7 @@ fun UltronApp(viewModel: UltronViewModel) {
                             onRequestClearMemories = { viewModel.requestClearAllMemories() },
                             onSetVoiceId = { viewModel.setVoiceId(it) },
                             onTestVoice = {
-                                viewModel.speakMessage("Assalamualaikum Rehan sir, ULTRON voice core online hai aur commands ke liye ready hai.")
+                                viewModel.speakMessage("Assalamualaikum Boss, ULTRON voice core online hai aur commands ke liye ready hai.")
                             },
                             onSetAutoSpeak = { viewModel.setAutoSpeak(it) },
                             onSetContinuousListening = { viewModel.setContinuousListening(it) },
@@ -342,6 +347,7 @@ fun UltronApp(viewModel: UltronViewModel) {
                             onOpenConnect = { showConnect = true }
                         )
                     }
+                }
                 }
             }
         }

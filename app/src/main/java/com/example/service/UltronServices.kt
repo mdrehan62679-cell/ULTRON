@@ -1,16 +1,10 @@
 package com.example.service
 
-import android.app.Service
-import android.content.Context
-import android.content.Intent
-import android.content.pm.ServiceInfo
 import android.os.Build
-import android.os.IBinder
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.telecom.Call
 import android.telecom.CallScreeningService
-import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -60,67 +54,6 @@ object UltronServiceBus {
     fun clearIncomingCallPrompt() {
         _lastIncomingCall.value = null
     }
-}
-
-/**
- * Android-compliant Foreground Service for persistent background voice readiness.
- * Declares FOREGROUND_SERVICE_TYPE_MICROPHONE and honors OS lifecycle & battery policies.
- */
-class UltronVoiceForegroundService : Service() {
-    companion object {
-        const val ACTION_START = "com.example.action.START_VOICE_SERVICE"
-        const val ACTION_STOP = "com.example.action.STOP_VOICE_SERVICE"
-        const val EXTRA_WAKE_WORD = "extra_wake_word"
-        private const val NOTIFICATION_ID = 4100
-
-        fun start(context: Context, wakeWord: String) {
-            val intent = Intent(context, UltronVoiceForegroundService::class.java).apply {
-                action = ACTION_START
-                putExtra(EXTRA_WAKE_WORD, wakeWord)
-            }
-            ContextCompat.startForegroundService(context, intent)
-        }
-
-        fun stop(context: Context) {
-            val intent = Intent(context, UltronVoiceForegroundService::class.java).apply {
-                action = ACTION_STOP
-            }
-            context.startService(intent)
-        }
-    }
-
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            ACTION_STOP -> {
-                UltronServiceBus.setForegroundVoiceActive(false)
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
-                return START_NOT_STICKY
-            }
-            else -> {
-                val wakeWord = intent?.getStringExtra(EXTRA_WAKE_WORD).orEmpty().ifBlank { "Hey ULTRON" }
-                val notification = UltronNotificationManager.buildVoiceServiceNotification(this, wakeWord)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    startForeground(
-                        NOTIFICATION_ID,
-                        notification,
-                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-                    )
-                } else {
-                    startForeground(NOTIFICATION_ID, notification)
-                }
-                UltronServiceBus.setForegroundVoiceActive(true)
-            }
-        }
-        return START_STICKY
-    }
-
-    override fun onDestroy() {
-        UltronServiceBus.setForegroundVoiceActive(false)
-        super.onDestroy()
-    }
-
-    override fun onBind(intent: Intent?): IBinder? = null
 }
 
 /**

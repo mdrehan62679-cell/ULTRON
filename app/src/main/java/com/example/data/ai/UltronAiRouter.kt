@@ -35,7 +35,7 @@ class UltronAiRouter(
         if (isGalleryRequest(userMessage)) {
             emit(
                 RoutedResponseChunk(
-                    text = "Rehan sir, privacy policy ke hisaab se ULTRON aapki photo gallery ya camera roll access nahi karta. Agar aap koi specific PDF ya document share karna chahein, toh Control tab se document picker use kar sakte hain.",
+                    text = "Boss, privacy policy ke hisaab se ULTRON aapki photo gallery ya camera roll access nahi karta. Agar aap koi specific PDF ya document share karna chahein, toh Control tab se document picker use kar sakte hain.",
                     providerLabel = "Privacy Guard",
                     plan = RoutePlan(route = "GEMINI_GENERAL"),
                     isComplete = true

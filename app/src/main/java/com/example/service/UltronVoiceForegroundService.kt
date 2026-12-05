@@ -1,0 +1,385 @@
+package com.example.service
+
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.media.AudioManager
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.provider.Settings
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.util.Log
+import androidx.core.content.ContextCompat
+import com.example.agent.AssistantBus
+import com.example.agent.AssistantPhase
+import com.example.agent.AssistantState
+import com.example.agent.OverlayEvent
+import com.example.agent.UltronAgent
+import com.example.agent.UltronOverlayActivity
+import com.example.data.local.ApiKeys
+import com.example.data.local.SpeechLanguageMode
+import com.example.data.local.UltronPreferencesRepository
+import com.example.data.local.UltronSettings
+import com.example.data.voice.ElevenLabsVoiceEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+private const val TAG = "UltronWake"
+
+/**
+ * Always-on ULTRON core. Listens in the background for the wake word "Ultron",
+ * pops up the floating assistant, takes the command, runs the AI agent and
+ * answers in voice — then goes back to listening.
+ */
+class UltronVoiceForegroundService : Service() {
+    companion object {
+        const val ACTION_START = "com.example.action.START_VOICE_SERVICE"
+        const val ACTION_STOP = "com.example.action.STOP_VOICE_SERVICE"
+        const val ACTION_ACTIVATE = "com.example.action.ACTIVATE_NOW"
+        const val EXTRA_WAKE_WORD = "extra_wake_word"
+        private const val NOTIFICATION_ID = 4100
+
+        private val WAKE = Regex(
+            "\\b(ultron|altron|ultran|ultroon|alton|ultra one|alltron|ultron's)\\b|अल्ट्रॉन|अल्ट्रोन|उल्ट्रॉन|अल्ट्रान|उल्ट्रान|अल्ट्रा"
+        )
+
+        fun start(context: Context, wakeWord: String) {
+            val intent = Intent(context, UltronVoiceForegroundService::class.java).apply {
+                action = ACTION_START
+                putExtra(EXTRA_WAKE_WORD, wakeWord)
+            }
+            ContextCompat.startForegroundService(context, intent)
+        }
+
+        /** Opens the assistant immediately (e.g. from a button), without the wake word. */
+        fun activate(context: Context) {
+            val intent = Intent(context, UltronVoiceForegroundService::class.java).apply { action = ACTION_ACTIVATE }
+            ContextCompat.startForegroundService(context, intent)
+        }
+
+        fun stop(context: Context) {
+            val intent = Intent(context, UltronVoiceForegroundService::class.java).apply { action = ACTION_STOP }
+            context.startService(intent)
+        }
+    }
+
+    private enum class Mode { OFF, WAKE, COMMAND, BUSY }
+
+    private val main = Handler(Looper.getMainLooper())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var recognizer: SpeechRecognizer? = null
+    private var mode = Mode.OFF
+    private lateinit var agent: UltronAgent
+    private lateinit var voice: ElevenLabsVoiceEngine
+    private var settings = UltronSettings()
+    private var agentJob: Job? = null
+    private var hideJob: Job? = null
+    private var started = false
+
+    override fun onCreate() {
+        super.onCreate()
+        agent = UltronAgent(applicationContext)
+        voice = ElevenLabsVoiceEngine(applicationContext)
+        scope.launch {
+            UltronPreferencesRepository(applicationContext).settingsFlow.collect {
+                settings = it
+                ApiKeys.apply(it)
+            }
+        }
+        scope.launch {
+            AssistantBus.events.collect { ev ->
+                when (ev) {
+                    OverlayEvent.ListenAgain -> { voice.interrupt(); agentJob?.cancel(); listenForCommand() }
+                    OverlayEvent.Dismiss -> { voice.interrupt(); agentJob?.cancel(); hideOverlay(); listenForWake() }
+                    is OverlayEvent.Typed -> { voice.interrupt(); runCommand(ev.text) }
+                }
+            }
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            shutdown()
+            return START_NOT_STICKY
+        }
+        if (!started) {
+            val notification = UltronNotificationManager.buildVoiceServiceNotification(this, "Ultron")
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+                } else {
+                    startForeground(NOTIFICATION_ID, notification)
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Cannot start foreground mic service", e)
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            started = true
+            UltronServiceBus.setForegroundVoiceActive(true)
+            AssistantBus.setWakeActive(true)
+        }
+        if (intent?.action == ACTION_ACTIVATE) {
+            main.post { onWake("") }
+        } else if (mode == Mode.OFF) {
+            main.post { listenForWake() }
+        }
+        return START_STICKY
+    }
+
+    private fun shutdown() {
+        mode = Mode.OFF
+        destroyRecognizer()
+        voice.interrupt()
+        hideOverlay()
+        UltronServiceBus.setForegroundVoiceActive(false)
+        AssistantBus.setWakeActive(false)
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        mode = Mode.OFF
+        destroyRecognizer()
+        voice.release()
+        scope.cancel()
+        UltronServiceBus.setForegroundVoiceActive(false)
+        AssistantBus.setWakeActive(false)
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    // ---------------- speech recognition ----------------
+
+    private fun localeTag(): String = settings.speechLanguage.localeTag
+
+    private fun ensureRecognizer(): SpeechRecognizer? {
+        if (recognizer == null) {
+            if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+                Log.e(TAG, "No speech recognizer on device")
+                return null
+            }
+            recognizer = SpeechRecognizer.createSpeechRecognizer(this).also { it.setRecognitionListener(listener) }
+        }
+        return recognizer
+    }
+
+    private fun destroyRecognizer() {
+        runCatching { recognizer?.cancel() }
+        runCatching { recognizer?.destroy() }
+        recognizer = null
+    }
+
+    private fun startRecognizer(command: Boolean) {
+        val r = ensureRecognizer() ?: return
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, localeTag())
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
+            if (command) {
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
+            }
+        }
+        // Silence the "ding" some recognizers play on every restart while waiting for the wake word.
+        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        if (!command) muteBeep(am, true)
+        runCatching { r.cancel() }
+        runCatching { r.startListening(intent) }.onFailure {
+            Log.e(TAG, "startListening failed", it)
+            destroyRecognizer()
+            main.postDelayed({ if (mode == Mode.WAKE) listenForWake() }, 1500)
+        }
+        if (!command) main.postDelayed({ muteBeep(am, false) }, 600)
+    }
+
+    private fun muteBeep(am: AudioManager, mute: Boolean) {
+        runCatching {
+            val dir = if (mute) AudioManager.ADJUST_MUTE else AudioManager.ADJUST_UNMUTE
+            am.adjustStreamVolume(AudioManager.STREAM_SYSTEM, dir, 0)
+            am.adjustStreamVolume(AudioManager.STREAM_NOTIFICATION, dir, 0)
+        }
+    }
+
+    private fun listenForWake() {
+        if (!started) return
+        mode = Mode.WAKE
+        startRecognizer(command = false)
+    }
+
+    private fun listenForCommand() {
+        mode = Mode.COMMAND
+        hideJob?.cancel()
+        AssistantBus.update { it.copy(phase = AssistantPhase.LISTENING, heard = "", status = "Boliye, Boss…") }
+        startRecognizer(command = true)
+    }
+
+    private val listener = object : RecognitionListener {
+        override fun onReadyForSpeech(params: Bundle?) {}
+        override fun onBeginningOfSpeech() {}
+        override fun onRmsChanged(rmsdB: Float) {
+            if (mode == Mode.COMMAND) {
+                val level = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f)
+                AssistantBus.update { it.copy(micLevel = level) }
+            }
+        }
+        override fun onBufferReceived(buffer: ByteArray?) {}
+        override fun onEndOfSpeech() {}
+        override fun onEvent(eventType: Int, params: Bundle?) {}
+
+        override fun onPartialResults(partialResults: Bundle?) {
+            val text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+            if (mode == Mode.COMMAND && text.isNotBlank()) {
+                AssistantBus.update { it.copy(heard = text) }
+            } else if (mode == Mode.WAKE && WAKE.containsMatchIn(text.lowercase())) {
+                // React fast on the partial result; final result carries the rest of the sentence.
+                AssistantBus.update { it.copy(heard = text) }
+            }
+        }
+
+        override fun onResults(results: Bundle?) {
+            val all = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+            when (mode) {
+                Mode.WAKE -> {
+                    val hit = all.firstOrNull { WAKE.containsMatchIn(it.lowercase()) }
+                    if (hit != null) {
+                        val rest = WAKE.split(hit.lowercase(), limit = 2).getOrNull(1).orEmpty()
+                            .trim(' ', ',', '.', '!', '?')
+                        onWake(rest)
+                    } else {
+                        main.postDelayed({ if (mode == Mode.WAKE) listenForWake() }, 150)
+                    }
+                }
+                Mode.COMMAND -> {
+                    val text = all.firstOrNull().orEmpty()
+                    if (text.isBlank()) {
+                        AssistantBus.update { it.copy(status = "Kuch suna nahi, Boss.") }
+                        scheduleHide()
+                        listenForWake()
+                    } else runCommand(text)
+                }
+                else -> Unit
+            }
+        }
+
+        override fun onError(error: Int) {
+            when (mode) {
+                Mode.WAKE -> {
+                    val wait = when (error) {
+                        SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_CLIENT -> {
+                            destroyRecognizer(); 1200L
+                        }
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
+                            AssistantBus.update { it.copy(status = "Microphone permission chahiye") }; 10_000L
+                        }
+                        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER -> 3000L
+                        else -> 200L
+                    }
+                    main.postDelayed({ if (mode == Mode.WAKE) listenForWake() }, wait)
+                }
+                Mode.COMMAND -> {
+                    AssistantBus.update { it.copy(status = "Kuch suna nahi, Boss. Mic dabaiye ya phir 'Ultron' boliye.") }
+                    scheduleHide()
+                    listenForWake()
+                }
+                else -> Unit
+            }
+        }
+    }
+
+    // ---------------- assistant flow ----------------
+
+    private fun onWake(rest: String) {
+        mode = Mode.BUSY
+        runCatching { recognizer?.cancel() }
+        voice.interrupt()
+        AssistantBus.set(AssistantState(phase = AssistantPhase.LISTENING, status = "Yes, Boss?"))
+        showOverlay()
+        if (rest.split(' ').count { it.isNotBlank() } >= 2) {
+            runCommand(rest)
+        } else {
+            scope.launch {
+                speakAndWait(listOf("Yes Boss?", "Ji Boss?", "At your service, Boss.").random())
+                listenForCommand()
+            }
+        }
+    }
+
+    private fun runCommand(text: String) {
+        mode = Mode.BUSY
+        runCatching { recognizer?.cancel() }
+        hideJob?.cancel()
+        agentJob?.cancel()
+        AssistantBus.update { it.copy(phase = AssistantPhase.THINKING, heard = text, reply = "", status = "Soch raha hoon…", actions = emptyList()) }
+        showOverlay()
+        agentJob = scope.launch {
+            val result = runCatching {
+                agent.run(text) { s -> AssistantBus.update { st -> st.copy(status = s) } }
+            }.getOrElse { e ->
+                com.example.agent.AgentResult("Sorry Boss, problem aa gayi: ${e.message?.take(140)}", emptyList())
+            }
+            AssistantBus.update {
+                it.copy(phase = AssistantPhase.SPEAKING, reply = result.reply, actions = result.actions, status = "")
+            }
+            speakAndWait(result.reply)
+            AssistantBus.update { it.copy(phase = AssistantPhase.DONE) }
+            scheduleHide()
+            listenForWake()
+        }
+    }
+
+    private suspend fun speakAndWait(text: String) {
+        if (text.isBlank()) return
+        voice.speak(
+            text = text,
+            voiceId = settings.selectedVoiceId,
+            preferHindiLocale = settings.speechLanguage == SpeechLanguageMode.HINDI
+        )
+        delay(300)
+        withTimeoutOrNull(90_000) {
+            while (voice.outputState.value.isSpeaking || voice.outputState.value.isSynthesizing) delay(150)
+        }
+    }
+
+    private fun scheduleHide() {
+        hideJob?.cancel()
+        hideJob = scope.launch {
+            delay(9000)
+            if (AssistantBus.state.value.phase == AssistantPhase.DONE ||
+                AssistantBus.state.value.phase == AssistantPhase.LISTENING && mode == Mode.WAKE
+            ) hideOverlay()
+        }
+    }
+
+    private fun showOverlay() {
+        val canDraw = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)
+        if (!canDraw && !UltronOverlayActivity.isVisible) {
+            Log.w(TAG, "Overlay permission missing — assistant works by voice only")
+        }
+        if (UltronOverlayActivity.isVisible) return
+        runCatching {
+            startActivity(
+                Intent(this, UltronOverlayActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            )
+        }.onFailure { Log.e(TAG, "Overlay launch blocked", it) }
+    }
+
+    private fun hideOverlay() {
+        AssistantBus.update { it.copy(phase = AssistantPhase.HIDDEN) }
+    }
+}

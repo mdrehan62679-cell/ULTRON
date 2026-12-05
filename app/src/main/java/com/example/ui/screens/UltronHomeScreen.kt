@@ -335,7 +335,7 @@ fun UltronHomeScreen(
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text(
-                                text = "ULTRON Neural Core Ready, Rehan Sir",
+                                text = "ULTRON Online — Ready, Boss",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = HoloCyan
                             )

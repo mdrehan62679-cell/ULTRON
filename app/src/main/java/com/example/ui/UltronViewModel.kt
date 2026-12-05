@@ -138,7 +138,7 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
 
     companion object {
         const val EXACT_RECEPTIONIST_GREETING =
-            "Hello! Rehan sir abhi busy hain. Kya aap mujhe bata sakte hain ki aapne kyun call kiya? Main unhe bata dunga."
+            "Hello! Boss abhi busy hain. Kya aap mujhe bata sakte hain ki aapne kyun call kiya? Main unhe bata dunga."
     }
 
     private val appContext = application.applicationContext
@@ -148,6 +148,7 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
 
     val deviceController = AndroidDeviceController(appContext)
     val voiceEngine = ElevenLabsVoiceEngine(appContext)
+    private val agent = com.example.agent.UltronAgent(appContext)
     val recognizer = VoiceRecognizerController(appContext)
 
     private val geminiClient = GeminiBrainClient()
@@ -387,34 +388,12 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
                 var actionLabel = ""
                 var actionPayload = ""
 
-                aiRouter.routeAndExecute(
-                    userMessage = trimmed,
-                    recentHistory = recentHistory,
-                    recalledMemories = recalled,
-                    settings = currentSettings
-                ).collect { chunk ->
-                    finalPlan = chunk.plan
-                    finalProvider = chunk.providerLabel
-                    finalSources = chunk.webSources
-
-                    if (chunk.plan.route == "DEVICE_CONTROL" && chunk.plan.deviceAction != "NONE" && chunk.text.isBlank()) {
-                        val exec = executePlannedDeviceAction(chunk.plan)
-                        finalReply = exec.replyText
-                        finalProvider = "Android Device Control"
-                        actionType = exec.actionType
-                        actionLabel = exec.actionLabel
-                        actionPayload = exec.actionPayload
-                    } else {
-                        finalReply = chunk.text
-                        _uiState.update {
-                            it.copy(
-                                streamingReply = chunk.text,
-                                activeProviderLabel = chunk.providerLabel,
-                                streamingSources = chunk.webSources
-                            )
-                        }
-                    }
+                val agentResult = agent.run(trimmed) { status ->
+                    _uiState.update { it.copy(streamingReply = status, activeProviderLabel = "ULTRON Agent") }
                 }
+                finalReply = agentResult.reply
+                finalProvider = if (agentResult.actions.isEmpty()) "ULTRON • Gemini"
+                else "ULTRON • " + agentResult.actions.joinToString(" | ") { it.substringBefore(" →") }
 
                 // Auto-save durable user-approved memories if flagged by planner
                 if (finalPlan.shouldSaveMemory && finalPlan.memoryFact.isNotBlank()) {
@@ -433,7 +412,7 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
                 }
 
                 if (finalReply.isBlank()) {
-                    finalReply = "Command processed, Rehan sir."
+                    finalReply = "Command processed, Boss."
                 }
 
                 repository.addMessage(
@@ -602,7 +581,7 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
                 } else {
                     val items = capturedNotifications.value.take(5)
                     if (items.isEmpty()) {
-                        DeviceExecutionOutcome("Abhi koi recent captured notification nahi hai, Rehan sir.")
+                        DeviceExecutionOutcome("Abhi koi recent captured notification nahi hai, Boss.")
                     } else {
                         val summary = items.joinToString("\n") { "• ${it.title}: ${it.text}" }
                         DeviceExecutionOutcome("Aapki recent notifications yeh hain:\n$summary")
@@ -615,7 +594,7 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
                     "Control tab open kar diya hai. Wahan 'Select Document' par tap karke apni file safely pick karein (gallery bilkul access nahi hogi)."
                 )
             }
-            else -> DeviceExecutionOutcome("Command received, Rehan sir.")
+            else -> DeviceExecutionOutcome("Command received, Boss.")
         }
     }
 

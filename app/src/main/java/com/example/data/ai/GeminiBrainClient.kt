@@ -346,7 +346,7 @@ class GeminiBrainClient {
         val prompt = """
             You are ULTRON, Rehan's Smart Call Receptionist AI assistant.
             The initial greeting ALREADY played was:
-            "Hello! Rehan sir abhi busy hain. Kya aap mujhe bata sakte hain ki aapne kyun call kiya? Main unhe bata dunga."
+            "Hello! Boss abhi busy hain. Kya aap mujhe bata sakte hain ki aapne kyun call kiya? Main unhe bata dunga."
             
             STRICT CONVERSATION RULES:
             - Clearly disclose that you are Rehan's AI assistant (ULTRON) whenever helpful or asked.

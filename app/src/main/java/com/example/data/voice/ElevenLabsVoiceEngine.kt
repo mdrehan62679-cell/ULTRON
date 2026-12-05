@@ -49,10 +49,11 @@ class ElevenLabsVoiceEngine(
 ) {
     companion object {
         val AVAILABLE_VOICES = listOf(
+            VoiceOption("onwK4e9ZLuTAKqWW03F9", "Daniel (ULTRON default)", "British AI butler • calm, deep, JARVIS-style"),
+            VoiceOption("JBFqnCBsd6RMkjVDRZzb", "George", "Warm British narrator"),
             VoiceOption("pNInz6obpgDQGcFmaJgB", "Adam", "Deep Baritone • Multilingual"),
             VoiceOption("nPczCjzI2devNBz1zQrb", "Brian", "Calm Executive • Multilingual"),
             VoiceOption("ErXwobaYiN019PkySvjV", "Antoni", "Crisp Precision • Multilingual"),
-            VoiceOption("onwK4e9ZLuTAKqWW03F9", "Daniel", "Authoritative • Multilingual"),
             VoiceOption("21m00Tcm4TlvDq8ikWAM", "Rachel", "Clear Analytical • Multilingual"),
             VoiceOption("9BWtsMINqrJLrRacOk9x", "Aria", "Natural Conversational")
         )
@@ -96,8 +97,8 @@ class ElevenLabsVoiceEngine(
                     Locale.US
                 }
                 tts?.language = preferred
-                tts?.setPitch(0.92f)
-                tts?.setSpeechRate(1.02f)
+                tts?.setPitch(0.8f)
+                tts?.setSpeechRate(0.98f)
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {
                         _outputState.value = _outputState.value.copy(
@@ -159,7 +160,7 @@ class ElevenLabsVoiceEngine(
                     put(
                         "voice_settings",
                         JSONObject().apply {
-                            put("stability", 0.45)
+                            put("stability", 0.55)
                             put("similarity_boost", 0.78)
                             put("use_speaker_boost", true)
                         }
