@@ -85,13 +85,25 @@ class UltronVoiceForegroundService : Service() {
     private lateinit var voice: ElevenLabsVoiceEngine
     private var settings = UltronSettings()
     private var agentJob: Job? = null
+    private var lastAlternatives: List<String> = emptyList()
     private var hideJob: Job? = null
     private var started = false
+    private var vosk: VoskWakeEngine? = null
+    private var voskOk = false
+    private val tone by lazy { runCatching { android.media.ToneGenerator(AudioManager.STREAM_MUSIC, 55) }.getOrNull() }
 
     override fun onCreate() {
         super.onCreate()
-        agent = UltronAgent(applicationContext)
+        agent = UltronAgent.get(applicationContext)
         voice = ElevenLabsVoiceEngine(applicationContext)
+        vosk = VoskWakeEngine(applicationContext) { heard ->
+            main.post { if (mode == Mode.WAKE) onWake("") }
+        }.also { engine ->
+            engine.load { ok ->
+                voskOk = ok
+                main.post { if (mode == Mode.WAKE) listenForWake() }
+            }
+        }
         scope.launch {
             UltronPreferencesRepository(applicationContext).settingsFlow.collect {
                 settings = it
@@ -141,6 +153,7 @@ class UltronVoiceForegroundService : Service() {
 
     private fun shutdown() {
         mode = Mode.OFF
+        vosk?.stop()
         destroyRecognizer()
         voice.interrupt()
         hideOverlay()
@@ -154,6 +167,8 @@ class UltronVoiceForegroundService : Service() {
         mode = Mode.OFF
         destroyRecognizer()
         voice.release()
+        vosk?.release()
+        tone?.release()
         scope.cancel()
         UltronServiceBus.setForegroundVoiceActive(false)
         AssistantBus.setWakeActive(false)
@@ -192,7 +207,11 @@ class UltronVoiceForegroundService : Service() {
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
             if (command) {
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1800L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1200L)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+                if (ApiKeys.offline) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             }
         }
         // Silence the "ding" some recognizers play on every restart while waiting for the wake word.
@@ -218,10 +237,14 @@ class UltronVoiceForegroundService : Service() {
     private fun listenForWake() {
         if (!started) return
         mode = Mode.WAKE
+        runCatching { recognizer?.cancel() }
+        if (voskOk && vosk?.start() == true) return
+        // Fallback when the offline model is missing: online recognizer loop.
         startRecognizer(command = false)
     }
 
     private fun listenForCommand() {
+        vosk?.stop()
         mode = Mode.COMMAND
         hideJob?.cancel()
         AssistantBus.update { it.copy(phase = AssistantPhase.LISTENING, heard = "", status = "Boliye, Boss…") }
@@ -266,6 +289,7 @@ class UltronVoiceForegroundService : Service() {
                 }
                 Mode.COMMAND -> {
                     val text = all.firstOrNull().orEmpty()
+                    lastAlternatives = all.take(4)
                     if (text.isBlank()) {
                         AssistantBus.update { it.copy(status = "Kuch suna nahi, Boss.") }
                         scheduleHide()
@@ -312,10 +336,8 @@ class UltronVoiceForegroundService : Service() {
         if (rest.split(' ').count { it.isNotBlank() } >= 2) {
             runCommand(rest)
         } else {
-            scope.launch {
-                speakAndWait(listOf("Yes Boss?", "Ji Boss?", "At your service, Boss.").random())
-                listenForCommand()
-            }
+            runCatching { tone?.startTone(android.media.ToneGenerator.TONE_PROP_ACK, 120) }
+            main.postDelayed({ listenForCommand() }, 180)
         }
     }
 
@@ -328,7 +350,7 @@ class UltronVoiceForegroundService : Service() {
         showOverlay()
         agentJob = scope.launch {
             val result = runCatching {
-                agent.run(text) { s -> AssistantBus.update { st -> st.copy(status = s) } }
+                agent.run(text, lastAlternatives.also { lastAlternatives = emptyList() }) { s -> AssistantBus.update { st -> st.copy(status = s) } }
             }.getOrElse { e ->
                 com.example.agent.AgentResult("Sorry Boss, problem aa gayi: ${e.message?.take(140)}", emptyList())
             }

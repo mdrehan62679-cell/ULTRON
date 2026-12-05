@@ -148,7 +148,7 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
 
     val deviceController = AndroidDeviceController(appContext)
     val voiceEngine = ElevenLabsVoiceEngine(appContext)
-    private val agent = com.example.agent.UltronAgent(appContext)
+    private val agent = com.example.agent.UltronAgent.get(appContext)
     val recognizer = VoiceRecognizerController(appContext)
 
     private val geminiClient = GeminiBrainClient()

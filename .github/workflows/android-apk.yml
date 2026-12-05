@@ -28,21 +28,25 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      # app/build.gradle.kts signs debug builds with ${rootDir}/debug.keystore
-      - name: Generate debug keystore
-        run: |
-          keytool -genkeypair -v \
-            -keystore debug.keystore \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
+      # Same signing key every build, so new versions install over old ones.
+      - name: Use fixed signing key
+        run: cp ultron-signing.keystore debug.keystore
 
-      # Optional: add these in Settings > Secrets and variables > Actions.
-      # Without them the app still builds; the matching features stay off.
+      - name: Bundle offline wake-word model (Vosk)
+        run: |
+          set -e
+          mkdir -p app/src/main/assets
+          cd app/src/main/assets
+          for m in vosk-model-small-en-in-0.4 vosk-model-small-en-us-0.15; do
+            if curl -fsSL -o model.zip "https://alphacephei.com/vosk/models/$m.zip"; then
+              unzip -q model.zip && rm model.zip
+              rm -rf model-en-in && mv "$m" model-en-in
+              echo "$m-$(date +%s)" > model-en-in/uuid
+              echo "Bundled $m"; break
+            fi
+          done
+          du -sh model-en-in || echo "::warning::Vosk model missing - wake word falls back to online recognizer"
+
       - name: Write API keys and Firebase config from secrets
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
@@ -55,9 +59,6 @@ jobs:
           } > .env
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then
             printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
-            echo "google-services.json written"
-          else
-            echo "::warning::GOOGLE_SERVICES_JSON secret not set - Gemini (Firebase AI Logic) will not work in this APK"
           fi
 
       - name: Build APK
@@ -74,8 +75,77 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  emulator-test:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ULTRON-APK
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run ULTRON on an Android phone emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            mkdir -p shots
+            adb install -r -g ULTRON.apk
+            adb logcat -c
+            adb shell am start -n com.example/.MainActivity ; sleep 12 ; adb exec-out screencap -p > shots/1_paywall.png
+            adb shell am force-stop com.example
+            adb shell am start -n com.example/.MainActivity --es ultron_test_code 7HJW-HQDX-UMHC ; sleep 12 ; adb exec-out screencap -p > shots/2_home_unlocked.png
+            adb shell am start -n com.example/.MainActivity --ez ultron_demo_overlay true ; sleep 8 ; adb exec-out screencap -p > shots/3_hologram_overlay.png
+            adb shell am force-stop com.example
+            adb shell am start -n com.example/.MainActivity --es ultron_test_command "time kya hua hai" ; sleep 10 ; adb exec-out screencap -p > shots/4_command_time.png
+            adb shell am force-stop com.example
+            adb shell am start -n com.example/.MainActivity --es ultron_test_command "torch on karo" ; sleep 8 ; adb exec-out screencap -p > shots/5_command_torch.png
+            adb shell am force-stop com.example
+            adb shell am start -n com.example/.MainActivity --es ultron_test_command "write a 2 line poem about rain" ; sleep 10 ; adb exec-out screencap -p > shots/6_command_ai_nokey.png
+            adb logcat -d -s UltronTest:I AndroidRuntime:E VoskWake:* UltronWake:* > shots/logcat.txt || true
+            adb logcat -d | grep -E "FATAL EXCEPTION|com.example" | tail -n 200 > shots/crashes.txt || true
+
+      - name: Upload test screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ULTRON-test-results
+          path: shots
+
+      - name: Publish test results to branch test-results
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd shots || exit 0
+          git init -q
+          git config user.name "ULTRON CI"
+          git config user.email "ci@users.noreply.github.com"
+          git checkout -q -b test-results
+          git add -A
+          git commit -qm "Emulator test results for ${{ github.sha }}"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" test-results
+
+  release:
+    needs: [build, emulator-test]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ULTRON-APK
       - name: Publish release (direct download for your phone)
-        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}

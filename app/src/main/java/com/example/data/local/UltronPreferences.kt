@@ -42,6 +42,8 @@ data class UltronSettings(
     val geminiModel: String = "",
     val elevenLabsApiKey: String = "",
     val deepSeekApiKey: String = "",
+    val claudeApiKey: String = "",
+    val offlineMode: Boolean = false,
     // False until saved settings have been read from storage.
     val loaded: Boolean = false
 ) {
@@ -69,6 +71,8 @@ class UltronPreferencesRepository(context: Context) {
         val GEMINI_MODEL = stringPreferencesKey("gemini_model")
         val ELEVEN_KEY = stringPreferencesKey("elevenlabs_api_key")
         val DEEPSEEK_KEY = stringPreferencesKey("deepseek_api_key")
+        val CLAUDE_KEY = stringPreferencesKey("claude_api_key")
+        val OFFLINE = booleanPreferencesKey("offline_mode")
     }
 
     val settingsFlow: Flow<UltronSettings> = store.data.map { p ->
@@ -92,6 +96,8 @@ class UltronPreferencesRepository(context: Context) {
             geminiModel = p[Keys.GEMINI_MODEL] ?: "",
             elevenLabsApiKey = p[Keys.ELEVEN_KEY] ?: "",
             deepSeekApiKey = p[Keys.DEEPSEEK_KEY] ?: "",
+            claudeApiKey = p[Keys.CLAUDE_KEY] ?: "",
+            offlineMode = p[Keys.OFFLINE] ?: false,
             loaded = true
         )
     }
@@ -118,6 +124,9 @@ class UltronPreferencesRepository(context: Context) {
         if (voiceId.isNotBlank()) it[Keys.VOICE_ID] = voiceId.trim()
         it[Keys.DEEPSEEK_KEY] = deepSeekApiKey.trim()
     }
+
+    suspend fun setClaudeKey(key: String) = store.edit { it[Keys.CLAUDE_KEY] = key.trim() }
+    suspend fun setOfflineMode(enabled: Boolean) = store.edit { it[Keys.OFFLINE] = enabled }
 
     suspend fun setBackgroundVoiceEnabled(enabled: Boolean) = store.edit { it[Keys.BACKGROUND_VOICE] = enabled }
 }

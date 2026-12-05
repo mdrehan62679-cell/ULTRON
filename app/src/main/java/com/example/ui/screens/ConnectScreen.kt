@@ -41,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,6 +79,9 @@ fun ConnectDialog(
     var eleven by remember { mutableStateOf(settings.elevenLabsApiKey) }
     var voiceId by remember { mutableStateOf(settings.selectedVoiceId) }
     var deepSeek by remember { mutableStateOf(settings.deepSeekApiKey) }
+    var claude by remember { mutableStateOf(settings.claudeApiKey) }
+    var offline by remember { mutableStateOf(settings.offlineMode) }
+    val prefScope = androidx.compose.runtime.rememberCoroutineScope()
     var showKeys by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
@@ -147,8 +151,36 @@ fun ConnectDialog(
                 KeyField("DeepSeek API key", deepSeek, showKeys, secret = true) { deepSeek = it }
             }
 
+            SectionCard("ANTHROPIC CLAUDE (optional — coding, app building, writing)") {
+                KeyField("Claude API key", claude, showKeys, secret = true) { claude = it }
+                Text(
+                    "ULTRON khud chunega: coding/apps → Claude, web research → Gemini, backup → DeepSeek.",
+                    style = MaterialTheme.typography.bodySmall, color = SteelBlue
+                )
+                TextButton(onClick = { open("https://console.anthropic.com/settings/keys") }) {
+                    Text("Get a Claude key", color = HoloCyan)
+                }
+            }
+
+            SectionCard("OFFLINE MODE") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Sirf phone ke kaam, bina internet (call, apps, alarm, torch, music)",
+                        style = MaterialTheme.typography.bodySmall, color = SteelBlue,
+                        modifier = Modifier.weight(1f)
+                    )
+                    androidx.compose.material3.Switch(checked = offline, onCheckedChange = { offline = it })
+                }
+            }
+
             Button(
-                onClick = { onSaveAndTest(gemini.trim(), model.trim(), eleven.trim(), voiceId.trim(), deepSeek.trim()) },
+                onClick = {
+                    val repo = com.example.data.local.UltronPreferencesRepository(context)
+                    com.example.data.local.ApiKeys.userClaude = claude.trim()
+                    com.example.data.local.ApiKeys.offline = offline
+                    prefScope.launch { repo.setClaudeKey(claude); repo.setOfflineMode(offline) }
+                    onSaveAndTest(gemini.trim(), model.trim(), eleven.trim(), voiceId.trim(), deepSeek.trim())
+                },
                 enabled = !status.testing,
                 colors = ButtonDefaults.buttonColors(containerColor = HoloCyan, contentColor = HoloVoid),
                 modifier = Modifier

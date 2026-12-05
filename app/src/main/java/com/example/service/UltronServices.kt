@@ -72,6 +72,7 @@ class UltronCallScreeningService : CallScreeningService() {
 
         val callerNumber = callDetails.handle?.schemeSpecificPart.orEmpty().ifBlank { "Unknown Number" }
         UltronServiceBus.publishIncomingCall(callerNumber)
+        runCatching { CallAnnouncer.announce(applicationContext, callerNumber) }
         UltronNotificationManager.sendIncomingCallReceptionistPrompt(applicationContext, callerNumber)
 
         // Allow the call through without auto-blocking unknown callers as spam.
@@ -97,6 +98,11 @@ class UltronNotificationListenerService : NotificationListenerService() {
         val title = extras.getCharSequence("android.title")?.toString().orEmpty().trim()
         val text = extras.getCharSequence("android.text")?.toString().orEmpty().trim()
         if (title.isBlank() && text.isBlank()) return
+        val big = extras.getCharSequence("android.bigText")?.toString().orEmpty().trim()
+        com.example.agent.NotificationStore.add(
+            applicationContext,
+            com.example.agent.NotificationStore.Item(notification.packageName, title, big.ifBlank { text }.take(600), notification.postTime)
+        )
 
         UltronServiceBus.pushNotification(
             CapturedDeviceNotification(

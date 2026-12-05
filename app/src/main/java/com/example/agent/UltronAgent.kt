@@ -1,184 +1,192 @@
 package com.example.agent
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.util.Base64
 import android.util.Log
 import com.example.data.local.ApiKeys
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 private const val TAG = "UltronAgent"
-private const val BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
-data class AgentResult(val reply: String, val actions: List<String>)
+data class AgentResult(val reply: String, val actions: List<String>, val brain: String = "")
 
 /**
- * ULTRON's brain: Gemini with function calling. Gemini decides which tools to
- * run (open apps, call, PPT, image, research, build an app…), ULTRON runs them on
- * the phone and Gemini writes the final spoken answer for the Boss.
+ * ULTRON's brain. One shared instance = one continuous conversation for the app
+ * and the floating assistant.
+ *  1. Instant path: common phone commands understood offline, no AI wait.
+ *  2. Orchestrator: Gemini (or Claude if Gemini fails) decides which tools/agents to use.
+ *  3. Experts: coding → Claude, live facts → Gemini+Google Search, backup → DeepSeek.
  */
-class UltronAgent(private val context: Context) {
+class UltronAgent private constructor(private val context: Context) {
 
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(150, TimeUnit.SECONDS)
-        .writeTimeout(60, TimeUnit.SECONDS)
-        .build()
+    companion object {
+        @Volatile private var instance: UltronAgent? = null
+        fun get(context: Context): UltronAgent =
+            instance ?: synchronized(this) { instance ?: UltronAgent(context.applicationContext).also { instance = it } }
+    }
 
     private val phone = PhoneActions(context)
-    private val history = mutableListOf<JSONObject>()
+    val memory = MemoryStore(context)
+    private val turns: MutableList<Pair<String, String>> = memory.loadTurns()
+    private val mutex = Mutex()
 
-    private fun models(): List<String> =
-        listOf(ApiKeys.geminiModel, "gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash")
-            .filter { it.isNotBlank() }.distinct()
+    // ---------------- public API ----------------
+
+    suspend fun run(
+        userText: String,
+        alternatives: List<String> = emptyList(),
+        onStatus: (String) -> Unit = {}
+    ): AgentResult = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val text = userText.trim()
+            // 1) instant offline path
+            val quick = IntentParser.parse(text) ?: alternatives.firstNotNullOfOrNull { IntentParser.parse(it) }
+            if (quick != null) {
+                val reply = runCatching { executeQuick(quick) }.getOrElse { "Boss, ye kaam nahi ho paya: ${it.message}" }
+                remember(text, reply)
+                return@withLock AgentResult(reply, listOf(quick.javaClass.simpleName + " → done"), "ULTRON Instant")
+            }
+
+            if (ApiKeys.offline || !online()) {
+                val reply = "Boss, abhi main offline hoon. Phone ke kaam — call, apps kholna, gaana, alarm, timer, torch, volume — turant kar sakta hoon. Baaki ke liye internet chahiye."
+                return@withLock AgentResult(reply, emptyList(), "ULTRON Offline")
+            }
+            if (!AiProviders.hasGemini() && !AiProviders.hasClaude() && !AiProviders.hasDeepSeek()) {
+                return@withLock AgentResult(
+                    "Boss, mera AI brain connected nahi hai. Connect mein Gemini key daal dijiye (free) — Claude key bhi daal sakte hain.",
+                    emptyList()
+                )
+            }
+
+            val heard = if (alternatives.size > 1)
+                "$text\n(Speech-recognition alternatives, pick the one that makes sense: ${alternatives.joinToString(" | ")})"
+            else text
+
+            val actions = mutableListOf<String>()
+            val result = try {
+                if (AiProviders.hasGemini()) geminiLoop(heard, actions, onStatus)
+                else if (AiProviders.hasClaude()) claudeLoop(heard, actions, onStatus)
+                else AgentResult(AiProviders.deepSeekText(conversationAsText(heard), systemPrompt()), actions, "DeepSeek")
+            } catch (e: Exception) {
+                Log.w(TAG, "primary brain failed", e)
+                if (AiProviders.hasClaude() && AiProviders.hasGemini()) {
+                    onStatus("Backup AI (Claude) se kar raha hoon…")
+                    runCatching { claudeLoop(heard, actions, onStatus) }.getOrElse { err(it) }
+                } else if (AiProviders.hasDeepSeek()) {
+                    runCatching { AgentResult(AiProviders.deepSeekText(conversationAsText(heard), systemPrompt()), actions, "DeepSeek") }
+                        .getOrElse { err(it) }
+                } else err(e)
+            }
+            remember(text, result.reply)
+            result
+        }
+    }
+
+    fun newConversation() {
+        synchronized(turns) { turns.clear() }
+        memory.clearConversation()
+    }
+
+    private fun err(e: Throwable) = AgentResult("Sorry Boss, AI se connect nahi ho paya: ${e.message?.take(160)}", emptyList())
+
+    private fun remember(user: String, reply: String) {
+        synchronized(turns) {
+            turns += "user" to user
+            turns += "assistant" to reply
+            while (turns.size > 60) turns.removeAt(0)
+            memory.saveTurns(turns)
+        }
+    }
+
+    private fun online(): Boolean {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    // ---------------- prompt ----------------
 
     private fun systemPrompt(): String {
         val now = SimpleDateFormat("EEEE, d MMMM yyyy, h:mm a", Locale.ENGLISH).format(Date())
+        val facts = memory.facts()
+        val factBlock = if (facts.isEmpty()) "" else "\nWhat you know about the Boss (long-term memory):\n- " + facts.takeLast(60).joinToString("\n- ")
         return """
-            You are ULTRON, a brilliant, loyal personal AI assistant living on the user's Android phone,
-            with the composed, witty, polite style of a high-end British AI butler.
-            ALWAYS address the user as "Boss". Reply in the language the Boss uses (Hindi, Hinglish or English);
-            for Hindi use natural Hinglish in Latin script. Keep spoken replies short (1-3 sentences) unless
-            the Boss asks for detail — your words are read aloud.
-            Current time: $now.
-            You can act on the phone using the provided tools. Always prefer DOING the task with a tool over
-            explaining how. Chain several tools if needed (e.g. research then create_presentation).
-            For presentations, call create_presentation once with a rich topic description; it researches and
-            designs the slides itself. For pictures call generate_image. For "make me an app/game/tool" call build_app.
-            Never invent results: report exactly what the tools returned. If something truly cannot be done on
-            Android (e.g. sending an email with no tap), do the closest thing (prepare the draft) and say so briefly.
+            You are ULTRON — the Boss's personal AI, living on their Android phone. Calm, sharp, witty and loyal,
+            like a premium British AI butler. ALWAYS call the user "Boss".
+            LANGUAGE: reply in the Boss's language. For Hindi/Hinglish write natural, grammatically correct Hinglish
+            in Latin script (e.g. "Ho gaya Boss, YouTube khul gaya."). Never mix Devanagari and Latin in one reply.
+            Spoken replies: 1–2 short sentences unless the Boss asks for detail. No markdown, no emojis, no lists in speech.
+            Current time: $now.$factBlock
+
+            HOW TO WORK:
+            - Act, don't explain: use tools to actually do things. Chain tools when needed.
+            - You lead a team of AI agents: ask_expert routes to Claude (coding/writing/reasoning),
+              Gemini+Google Search (live facts) or DeepSeek (backup). Use research for anything current.
+            - create_presentation, generate_image, build_app are full pipelines — call them once with rich details.
+            - When the Boss shares a lasting personal fact or preference, call remember_fact.
+            - read_notifications reads recent Gmail/WhatsApp/SMS notifications.
+            - Report exactly what tools returned; never invent results. If Android blocks something
+              (e.g. silently sending email), do the closest thing and say so in one line.
         """.trimIndent()
     }
 
-    // ---------------- tool declarations ----------------
+    private fun recentTurns(): List<Pair<String, String>> = synchronized(turns) { turns.takeLast(16).toList() }
 
-    private fun fn(name: String, desc: String, vararg params: Triple<String, String, String>, required: List<String> = params.map { it.first }): JSONObject {
-        val props = JSONObject()
-        params.forEach { (n, type, d) -> props.put(n, JSONObject().put("type", type).put("description", d)) }
-        return JSONObject().put("name", name).put("description", desc)
-            .put("parameters", JSONObject().put("type", "OBJECT").put("properties", props).put("required", JSONArray(required)))
-    }
+    private fun conversationAsText(current: String): String =
+        recentTurns().joinToString("\n") { (r, t) -> (if (r == "user") "Boss: " else "ULTRON: ") + t } + "\nBoss: $current"
 
-    private fun s(n: String, d: String) = Triple(n, "STRING", d)
-    private fun i(n: String, d: String) = Triple(n, "INTEGER", d)
-    private fun b(n: String, d: String) = Triple(n, "BOOLEAN", d)
+    // ---------------- tools ----------------
 
-    private val tools: JSONArray by lazy {
-        JSONArray().put(
-            JSONObject().put(
-                "functionDeclarations", JSONArray()
-                    .put(fn("open_app", "Open any installed app by its name.", s("name", "App name, e.g. Instagram")))
-                    .put(fn("make_call", "Phone call a contact name or number.", s("target", "Contact name or phone number")))
-                    .put(fn("send_sms", "Prepare an SMS.", s("target", "Contact name or number"), s("message", "Text")))
-                    .put(fn("send_whatsapp", "Open WhatsApp chat with a prepared message.", s("target", "Contact name or number (may be empty)"), s("message", "Text")))
-                    .put(fn("compose_email", "Prepare an email in Gmail.", s("to", "Email address(es)"), s("subject", "Subject"), s("body", "Full email body written for the Boss")))
-                    .put(fn("play_youtube", "Search/play a video on YouTube.", s("query", "What to play")))
-                    .put(fn("play_music", "Play a song/artist/playlist on Spotify.", s("query", "Song, artist or playlist")))
-                    .put(fn("media_control", "Control music playing now.", s("command", "play | pause | next | previous")))
-                    .put(fn("navigate", "Start Google Maps navigation.", s("place", "Destination")))
-                    .put(fn("open_website", "Open a website or URL.", s("url", "URL or domain")))
-                    .put(fn("google_search", "Open Google search results in the browser.", s("query", "Search text")))
-                    .put(fn("set_alarm", "Set an alarm.", i("hour", "0-23"), i("minute", "0-59"), s("label", "Label")))
-                    .put(fn("set_timer", "Start a countdown timer.", i("seconds", "Duration in seconds"), s("label", "Label")))
-                    .put(fn("flashlight", "Turn torch on/off.", b("on", "true = on")))
-                    .put(fn("volume", "Change volume.", s("direction", "up | down | mute | max")))
-                    .put(fn("open_settings", "Open a phone settings page.", s("target", "wifi, bluetooth, display, sound, battery…")))
-                    .put(fn("research", "Deep research on the live web (Google Search grounded). Returns a summary with sources.", s("question", "What to research")))
-                    .put(fn("create_presentation", "Create a designed PowerPoint (.pptx) with animations and open it.",
-                        s("topic", "Topic and any details/audience"), i("slides", "Number of content slides, default 8"),
-                        s("style", "futuristic | corporate | vibrant | nature | minimal"), b("cover_image", "Generate an AI cover image"),
-                        required = listOf("topic")))
-                    .put(fn("generate_image", "Generate an AI image from a description and save it to the gallery.", s("prompt", "Detailed image description")))
-                    .put(fn("build_app", "Write a complete working mini app/game/tool (HTML+JS) and launch it on the phone.", s("idea", "What the app should do")))
-            )
-        )
-    }
+    private fun p(n: String, d: String, req: Boolean = true) = ToolParam(n, "string", d, req)
+    private fun pi(n: String, d: String, req: Boolean = true) = ToolParam(n, "integer", d, req)
+    private fun pb(n: String, d: String, req: Boolean = true) = ToolParam(n, "boolean", d, req)
 
-    // ---------------- main loop ----------------
-
-    suspend fun run(userText: String, onStatus: (String) -> Unit = {}): AgentResult = withContext(Dispatchers.IO) {
-        if (!ApiKeys.isUsable(ApiKeys.gemini)) {
-            return@withContext AgentResult(
-                "Boss, mera brain abhi connected nahi hai. Settings mein jaakar Gemini API key daal dijiye — aistudio.google.com se free milti hai.",
-                emptyList()
-            )
-        }
-        val actions = mutableListOf<String>()
-        history += JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", userText)))
-        trimHistory()
-
-        repeat(6) {
-            val body = JSONObject()
-                .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemPrompt()))))
-                .put("contents", JSONArray(history))
-                .put("tools", tools)
-            val resp = generate(body)
-            val content = resp.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")
-                ?: return@withContext AgentResult("Boss, jawab nahi mila — ek baar phir boliye.", actions)
-            if (!content.has("role")) content.put("role", "model")
-            history += content
-            val parts = content.optJSONArray("parts") ?: JSONArray()
-            val calls = (0 until parts.length()).mapNotNull { parts.optJSONObject(it)?.optJSONObject("functionCall") }
-            if (calls.isEmpty()) {
-                val text = (0 until parts.length()).joinToString("") { idx ->
-                    val p = parts.optJSONObject(idx)
-                    if (p?.optBoolean("thought") == true) "" else p?.optString("text").orEmpty()
-                }.trim()
-                return@withContext AgentResult(text.ifBlank { "Ho gaya, Boss." }, actions)
-            }
-            val responses = JSONArray()
-            for (call in calls) {
-                val name = call.optString("name")
-                val args = call.optJSONObject("args") ?: JSONObject()
-                onStatus(statusFor(name))
-                val result = try {
-                    execute(name, args)
-                } catch (e: Exception) {
-                    Log.e(TAG, "tool $name failed", e)
-                    "ERROR: ${e.message}"
-                }
-                actions += "$name → ${result.take(120)}"
-                responses.put(
-                    JSONObject().put(
-                        "functionResponse",
-                        JSONObject().put("name", name).put("response", JSONObject().put("result", result))
-                    )
-                )
-            }
-            history += JSONObject().put("role", "user").put("parts", responses)
-            onStatus("Soch raha hoon…")
-        }
-        AgentResult("Boss, kaam ho gaya.", actions)
-    }
-
-    fun reset() = history.clear()
-
-    private fun trimHistory() {
-        // Keep the last ~20 turns, always starting on a plain user text turn.
-        while (history.size > 20) history.removeAt(0)
-        while (history.isNotEmpty()) {
-            val first = history[0]
-            val p0 = first.optJSONArray("parts")?.optJSONObject(0)
-            if (first.optString("role") == "user" && p0?.has("text") == true) break
-            history.removeAt(0)
-        }
-    }
+    private val toolDefs: List<ToolDef> = listOf(
+        ToolDef("open_app", "Open any installed app by name.", listOf(p("name", "App name"))),
+        ToolDef("make_call", "Phone call a contact or number.", listOf(p("target", "Contact name or number"))),
+        ToolDef("send_sms", "Prepare an SMS.", listOf(p("target", "Contact or number"), p("message", "Text"))),
+        ToolDef("send_whatsapp", "Open WhatsApp chat with a prepared message.", listOf(p("target", "Contact or number", false), p("message", "Text"))),
+        ToolDef("compose_email", "Prepare an email in Gmail.", listOf(p("to", "Address(es)"), p("subject", "Subject"), p("body", "Full email body"))),
+        ToolDef("read_notifications", "Read recent notifications (emails, messages) captured on the phone.", listOf(p("app", "gmail | whatsapp | sms | all"))),
+        ToolDef("play_youtube", "Search/play on YouTube.", listOf(p("query", "What to play"))),
+        ToolDef("play_music", "Play a song/artist/playlist on Spotify.", listOf(p("query", "Song/artist/playlist"))),
+        ToolDef("media_control", "Control current music.", listOf(p("command", "play | pause | next | previous"))),
+        ToolDef("navigate", "Start Google Maps navigation.", listOf(p("place", "Destination"))),
+        ToolDef("open_website", "Open a URL.", listOf(p("url", "URL or domain"))),
+        ToolDef("set_alarm", "Set an alarm.", listOf(pi("hour", "0-23"), pi("minute", "0-59"), p("label", "Label", false))),
+        ToolDef("set_timer", "Start a timer.", listOf(pi("seconds", "Duration in seconds"), p("label", "Label", false))),
+        ToolDef("flashlight", "Torch on/off.", listOf(pb("on", "true = on"))),
+        ToolDef("volume", "Change volume.", listOf(p("direction", "up | down | mute | max"))),
+        ToolDef("open_settings", "Open a settings page.", listOf(p("target", "wifi, bluetooth, display, battery…"))),
+        ToolDef("research", "Live web research with Google Search. Returns facts with sources.", listOf(p("question", "What to research"))),
+        ToolDef("ask_expert", "Delegate a hard task to the best AI agent (Claude for code/writing/reasoning, Gemini+Web for live info, DeepSeek backup). Returns the expert's full answer.",
+            listOf(p("task", "Complete task description with all context"), p("kind", "coding | writing | reasoning | research | general"))),
+        ToolDef("create_presentation", "Research, design and open an animated PowerPoint (.pptx).",
+            listOf(p("topic", "Topic, audience, details"), pi("slides", "Content slides (default 8)", false),
+                p("style", "futuristic | corporate | vibrant | nature | minimal", false), pb("cover_image", "AI cover image", false))),
+        ToolDef("generate_image", "Generate an AI image and save it to the gallery.", listOf(p("prompt", "Detailed description"))),
+        ToolDef("build_app", "Write a complete working mini app/game/tool and launch it on the phone.", listOf(p("idea", "What the app should do"))),
+        ToolDef("remember_fact", "Save a lasting fact/preference about the Boss to long-term memory.", listOf(p("fact", "The fact, short"))),
+        ToolDef("forget_fact", "Delete memories containing a keyword.", listOf(p("keyword", "Keyword")))
+    )
 
     private fun statusFor(tool: String) = when (tool) {
         "create_presentation" -> "Presentation design kar raha hoon…"
         "generate_image" -> "Image bana raha hoon…"
         "research" -> "Web par research kar raha hoon…"
         "build_app" -> "App code kar raha hoon…"
+        "ask_expert" -> "Expert AI agent se kaam karwa raha hoon…"
         else -> "Kaam kar raha hoon…"
     }
 
@@ -188,88 +196,157 @@ class UltronAgent(private val context: Context) {
         "send_sms" -> phone.sms(a.optString("target"), a.optString("message"))
         "send_whatsapp" -> phone.whatsapp(a.optString("target"), a.optString("message"))
         "compose_email" -> phone.email(a.optString("to"), a.optString("subject"), a.optString("body"))
+        "read_notifications" -> notificationsText(a.optString("app", "all"))
         "play_youtube" -> phone.youtube(a.optString("query"))
         "play_music" -> phone.spotify(a.optString("query"))
         "media_control" -> phone.media(a.optString("command"))
         "navigate" -> phone.navigate(a.optString("place"))
         "open_website" -> phone.openUrl(a.optString("url"))
-        "google_search" -> phone.googleSearch(a.optString("query"))
         "set_alarm" -> phone.setAlarm(a.optInt("hour"), a.optInt("minute"), a.optString("label", "ULTRON"))
         "set_timer" -> phone.setTimer(a.optInt("seconds", 60), a.optString("label", "ULTRON"))
         "flashlight" -> phone.flashlight(a.optBoolean("on", true))
         "volume" -> phone.volume(a.optString("direction", "up"))
         "open_settings" -> phone.settings(a.optString("target"))
         "research" -> research(a.optString("question"))
+        "ask_expert" -> AiProviders.expert(a.optString("task"), a.optString("kind", "general")).let { (who, ans) -> "[$who] $ans" }
         "create_presentation" -> createPresentation(
             a.optString("topic"), a.optInt("slides", 8).coerceIn(3, 15),
-            a.optString("style", "futuristic"), a.optBoolean("cover_image", true)
+            a.optString("style", "futuristic").ifBlank { "futuristic" }, a.optBoolean("cover_image", true)
         )
         "generate_image" -> generateImage(a.optString("prompt"))
         "build_app" -> buildApp(a.optString("idea"))
+        "remember_fact" -> memory.addFact(a.optString("fact"))
+        "forget_fact" -> memory.forget(a.optString("keyword"))
         else -> "Unknown tool $name"
     }
 
-    // ---------------- Gemini HTTP ----------------
-
-    private fun post(model: String, body: JSONObject): Pair<Int, String> {
-        val req = Request.Builder()
-            .url("$BASE/$model:generateContent")
-            .addHeader("x-goog-api-key", ApiKeys.gemini)
-            .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
-            .build()
-        http.newCall(req).execute().use { r -> return r.code to (r.body?.string().orEmpty()) }
-    }
-
-    /** Calls generateContent, falling back across model names when one is unavailable. */
-    private fun generate(body: JSONObject, modelList: List<String> = models()): JSONObject {
-        var lastError = "no model"
-        for (m in modelList) {
-            val (code, raw) = post(m, body)
-            if (code in 200..299) return JSONObject(raw)
-            lastError = "HTTP $code: " + runCatching {
-                JSONObject(raw).optJSONObject("error")?.optString("message")
-            }.getOrNull().orEmpty().take(200)
-            Log.w(TAG, "model $m failed: $lastError")
-            if (code == 400 && !raw.contains("not found", true) && !raw.contains("not supported", true)) break
-            if (code == 401 || code == 403) break
+    private suspend fun runTool(name: String, args: JSONObject, actions: MutableList<String>, onStatus: (String) -> Unit): String {
+        onStatus(statusFor(name))
+        val result = try { execute(name, args) } catch (e: Exception) {
+            Log.e(TAG, "tool $name failed", e); "ERROR: ${e.message}"
         }
-        throw IllegalStateException("Gemini error — $lastError")
+        actions += "$name → ${result.take(110)}"
+        return result.take(12000)
     }
 
-    private fun textOf(resp: JSONObject): String {
-        val parts = resp.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts") ?: return ""
-        return (0 until parts.length()).joinToString("") {
-            val p = parts.optJSONObject(it)
-            if (p?.optBoolean("thought") == true) "" else p?.optString("text").orEmpty()
+    // ---------------- Gemini orchestrator ----------------
+
+    private suspend fun geminiLoop(heard: String, actions: MutableList<String>, onStatus: (String) -> Unit): AgentResult {
+        val contents = JSONArray()
+        recentTurns().forEach { (r, t) ->
+            contents.put(JSONObject().put("role", if (r == "user") "user" else "model").put("parts", JSONArray().put(JSONObject().put("text", t))))
         }
-    }
-
-    private fun simple(prompt: String, json: Boolean = false, search: Boolean = false): String {
-        val body = JSONObject().put("contents", JSONArray().put(
-            JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt)))
-        ))
-        if (json) body.put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
-        if (search) body.put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
-        val resp = generate(body)
-        var text = textOf(resp)
-        if (search) {
-            val chunks = resp.optJSONArray("candidates")?.optJSONObject(0)
-                ?.optJSONObject("groundingMetadata")?.optJSONArray("groundingChunks")
-            if (chunks != null && chunks.length() > 0) {
-                val src = (0 until minOf(5, chunks.length())).mapNotNull {
-                    chunks.optJSONObject(it)?.optJSONObject("web")?.optString("title")
-                }.filter { it.isNotBlank() }
-                if (src.isNotEmpty()) text += "\nSources: " + src.joinToString(", ")
+        contents.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", heard))))
+        val tools = AiProviders.geminiTools(toolDefs)
+        repeat(7) {
+            val body = JSONObject()
+                .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemPrompt()))))
+                .put("contents", contents)
+                .put("tools", tools)
+            val resp = AiProviders.gemini(body)
+            val content = resp.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")
+                ?: throw IllegalStateException("empty Gemini response")
+            if (!content.has("role")) content.put("role", "model")
+            contents.put(content)
+            val parts = content.optJSONArray("parts") ?: JSONArray()
+            val calls = (0 until parts.length()).mapNotNull { parts.optJSONObject(it)?.optJSONObject("functionCall") }
+            if (calls.isEmpty()) {
+                val text = AiProviders.geminiTextOf(resp).trim()
+                return AgentResult(text.ifBlank { "Ho gaya, Boss." }, actions, "Gemini")
             }
+            val responses = JSONArray()
+            for (call in calls) {
+                val name = call.optString("name")
+                val result = runTool(name, call.optJSONObject("args") ?: JSONObject(), actions, onStatus)
+                responses.put(JSONObject().put("functionResponse", JSONObject().put("name", name).put("response", JSONObject().put("result", result))))
+            }
+            contents.put(JSONObject().put("role", "user").put("parts", responses))
+            onStatus("Soch raha hoon…")
         }
-        return text
+        return AgentResult("Ho gaya, Boss.", actions, "Gemini")
     }
 
-    // ---------------- tools that use Gemini ----------------
+    // ---------------- Claude orchestrator ----------------
+
+    private suspend fun claudeLoop(heard: String, actions: MutableList<String>, onStatus: (String) -> Unit): AgentResult {
+        val messages = JSONArray()
+        var lastRole = ""
+        recentTurns().forEach { (r, t) ->
+            val role = if (r == "user") "user" else "assistant"
+            if (messages.length() == 0 && role != "user") return@forEach
+            if (role == lastRole) return@forEach
+            messages.put(JSONObject().put("role", role).put("content", t)); lastRole = role
+        }
+        if (lastRole == "user") messages.put(JSONObject().put("role", "assistant").put("content", "Ji Boss."))
+        messages.put(JSONObject().put("role", "user").put("content", heard))
+        val tools = AiProviders.claudeTools(toolDefs)
+        repeat(7) {
+            val resp = AiProviders.claude(
+                JSONObject().put("model", AiProviders.CLAUDE_FAST).put("max_tokens", 2048)
+                    .put("system", systemPrompt()).put("tools", tools).put("messages", messages)
+            )
+            val content = resp.optJSONArray("content") ?: JSONArray()
+            messages.put(JSONObject().put("role", "assistant").put("content", content))
+            val uses = (0 until content.length()).mapNotNull { content.optJSONObject(it) }.filter { it.optString("type") == "tool_use" }
+            if (uses.isEmpty()) {
+                val text = (0 until content.length()).joinToString("") {
+                    val c = content.optJSONObject(it); if (c?.optString("type") == "text") c.optString("text") else ""
+                }.trim()
+                return AgentResult(text.ifBlank { "Ho gaya, Boss." }, actions, "Claude")
+            }
+            val results = JSONArray()
+            for (u in uses) {
+                val r = runTool(u.optString("name"), u.optJSONObject("input") ?: JSONObject(), actions, onStatus)
+                results.put(JSONObject().put("type", "tool_result").put("tool_use_id", u.optString("id")).put("content", r))
+            }
+            messages.put(JSONObject().put("role", "user").put("content", results))
+            onStatus("Soch raha hoon…")
+        }
+        return AgentResult("Ho gaya, Boss.", actions, "Claude")
+    }
+
+    // ---------------- instant commands ----------------
+
+    private suspend fun executeQuick(q: QuickIntent): String = when (q) {
+        is QuickIntent.OpenApp -> phone.openApp(q.app)
+        is QuickIntent.Call -> phone.call(q.target)
+        is QuickIntent.YouTube -> phone.youtube(q.query)
+        is QuickIntent.Music -> phone.spotify(q.query)
+        is QuickIntent.Media -> phone.media(q.command)
+        is QuickIntent.Torch -> phone.flashlight(q.on)
+        is QuickIntent.Volume -> phone.volume(q.direction)
+        is QuickIntent.Alarm -> phone.setAlarm(q.hour, q.minute, "ULTRON")
+        is QuickIntent.Timer -> phone.setTimer(q.seconds, "ULTRON")
+        is QuickIntent.Navigate -> phone.navigate(q.place)
+        is QuickIntent.Search -> phone.googleSearch(q.query)
+        QuickIntent.Time -> "Boss, abhi " + SimpleDateFormat("h:mm a", Locale.ENGLISH).format(Date()) + " baj rahe hain."
+        QuickIntent.Date -> "Boss, aaj " + SimpleDateFormat("EEEE, d MMMM yyyy", Locale.ENGLISH).format(Calendar.getInstance().time) + " hai."
+        is QuickIntent.ReadNotifications -> notificationsSpoken(q.app)
+    }
+
+    private fun notificationsText(app: String): String {
+        val items = NotificationStore.recent(context, app)
+        if (items.isEmpty()) return "No recent ${if (app == "all") "notifications" else app} captured. (Notification access must be ON for ULTRON.)"
+        return items.joinToString("\n") {
+            val ago = ((System.currentTimeMillis() - it.time) / 60000).coerceAtLeast(0)
+            "[${it.app.substringAfterLast('.')}, ${ago}m ago] ${it.title}: ${it.text}"
+        }
+    }
+
+    private fun notificationsSpoken(app: String): String {
+        val items = NotificationStore.recent(context, app, 5)
+        if (items.isEmpty()) return "Boss, koi naya ${if (app == "gmail") "mail" else "message"} nahi mila. Agar aaya hai toh ULTRON ko Notification access dena hoga."
+        val label = if (app == "gmail") "mails" else "messages"
+        return "Boss, aapke latest $label: " + items.joinToString(". ") { "${it.title} — ${it.text.take(140)}" } + "."
+    }
+
+    // ---------------- pipelines ----------------
 
     private fun research(question: String): String =
-        simple("Research this thoroughly using up-to-date web information and give a clear, factual summary with key numbers and dates:\n$question", search = true)
-            .ifBlank { "No research result." }
+        AiProviders.expert(
+            "Research this thoroughly using up-to-date web information and give a clear, factual summary with key numbers and dates:\n$question",
+            "research"
+        ).second.ifBlank { "No research result." }
 
     private fun createPresentation(topic: String, count: Int, style: String, coverImage: Boolean): String {
         val facts = runCatching { research("Key facts, latest data and examples for a presentation about: $topic") }.getOrDefault("")
@@ -278,12 +355,13 @@ class UltronAgent(private val context: Context) {
             Use these researched facts where useful:
             $facts
 
-            Return ONLY JSON: {"title": string, "subtitle": string,
-             "slides": [{"title": string, "bullets": [string, ...]}]}
-            Exactly $count content slides. 3-5 bullets each, each bullet max 14 words, punchy and specific
-            (numbers, examples). Use the language the topic is written in (English by default).
+            Return ONLY JSON: {"title": string, "subtitle": string, "slides": [{"title": string, "bullets": [string, ...]}]}
+            Exactly $count content slides. 3-5 bullets each, max 14 words per bullet, specific (numbers, examples),
+            correct grammar. Use the language the topic is written in (English by default).
         """.trimIndent()
-        val json = JSONObject(cleanJson(simple(prompt, json = true)))
+        val raw = if (AiProviders.hasGemini()) AiProviders.geminiText(prompt, json = true)
+        else AiProviders.expert(prompt, "writing").second
+        val json = JSONObject(cleanJson(raw))
         val arr = json.optJSONArray("slides") ?: JSONArray()
         val slides = (0 until arr.length()).map { idx ->
             val o = arr.getJSONObject(idx)
@@ -292,7 +370,7 @@ class UltronAgent(private val context: Context) {
         }
         if (slides.isEmpty()) return "ERROR: could not design slides"
         val title = json.optString("title", topic)
-        val cover = if (coverImage) runCatching {
+        val cover = if (coverImage && AiProviders.hasGemini()) runCatching {
             imageBytes("Cinematic, high-quality cover artwork for a presentation titled '$title'. No text, no letters. $style style, dramatic lighting.")
         }.getOrNull() else null
         val bytes = PptxBuilder.build(
@@ -302,29 +380,28 @@ class UltronAgent(private val context: Context) {
         val mime = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
         val uri = phone.saveFile(bytes, fileName, mime)
         val opened = phone.openFile(uri, mime)
-        return "Saved ${slides.size + 2} slides as Downloads/ULTRON/$fileName" +
+        return "Saved ${slides.size + 2} animated slides as Downloads/ULTRON/$fileName" +
             (if (cover != null) " with AI cover image" else "") +
-            (if (opened) ", opened it." else ". No PPT viewer installed — install PowerPoint or Google Slides to open it.")
+            (if (opened) ", opened it." else ". Install PowerPoint or Google Slides to open it.")
     }
 
-    /** Returns image bytes and mime type. */
     private fun imageBytes(prompt: String): Pair<ByteArray, String> {
         val body = JSONObject()
             .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
             .put("generationConfig", JSONObject().put("responseModalities", JSONArray().put("TEXT").put("IMAGE")))
-        val resp = generate(body, listOf("gemini-2.5-flash-image", "gemini-2.5-flash-image-preview", "gemini-2.0-flash-preview-image-generation"))
+        val resp = AiProviders.gemini(body, listOf("gemini-2.5-flash-image", "gemini-2.5-flash-image-preview", "gemini-2.0-flash-preview-image-generation"), fast = false)
         val parts = resp.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
             ?: throw IllegalStateException("no image returned")
         for (k in 0 until parts.length()) {
-            val p = parts.optJSONObject(k) ?: continue
-            val inline = p.optJSONObject("inlineData") ?: p.optJSONObject("inline_data") ?: continue
+            val part = parts.optJSONObject(k) ?: continue
+            val inline = part.optJSONObject("inlineData") ?: part.optJSONObject("inline_data") ?: continue
             val data = inline.optString("data")
             if (data.isNotBlank()) {
                 val mime = inline.optString("mimeType", inline.optString("mime_type", "image/png"))
                 return Base64.decode(data, Base64.DEFAULT) to mime
             }
         }
-        throw IllegalStateException("model returned no image (image generation may need a paid Gemini key)")
+        throw IllegalStateException("model returned no image (image generation may need billing on the Gemini key)")
     }
 
     private fun generateImage(prompt: String): String {
@@ -338,30 +415,35 @@ class UltronAgent(private val context: Context) {
 
     private fun buildApp(idea: String): String {
         val prompt = """
-            You are an expert developer. Build this as ONE complete, self-contained HTML file with inline CSS and
-            JavaScript (no external libraries, no network): $idea
-            Requirements: mobile-first, touch friendly, beautiful modern dark UI, fully working logic,
-            save data in localStorage if useful. Output ONLY the HTML code, starting with <!DOCTYPE html>.
+            Build this as ONE complete, self-contained HTML file with inline CSS and JavaScript
+            (no external libraries, no network): $idea
+            Requirements: mobile-first, touch friendly, beautiful modern dark futuristic UI, fully working logic,
+            no placeholders, save data in localStorage if useful. Output ONLY the HTML, starting with <!DOCTYPE html>.
         """.trimIndent()
-        var html = simple(prompt).trim()
-        html = html.removePrefix("```html").removePrefix("```").removeSuffix("```").trim()
+        val (who, raw) = AiProviders.expert(prompt, "coding", "You are a world-class senior front-end engineer.")
+        var html = raw.trim()
+        val start = html.indexOf("<!DOCTYPE", ignoreCase = true).takeIf { it >= 0 } ?: html.indexOf("<html", ignoreCase = true)
+        if (start > 0) html = html.substring(start)
+        html = html.substringBeforeLast("```").trim()
         if (!html.contains("<html", true)) return "ERROR: app code generation failed"
         val name = safeName(idea.take(40))
         MiniAppStore.save(context, name, html)
-        val i = android.content.Intent(context, MiniAppActivity::class.java)
-            .putExtra(MiniAppActivity.EXTRA_NAME, name)
-            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(i)
-        phone.saveFile(html.toByteArray(), "$name.html", "text/html")
-        return "Built and launched app '$name'. Also saved as Downloads/ULTRON/$name.html. It stays in ULTRON > My Apps."
+        context.startActivity(
+            android.content.Intent(context, MiniAppActivity::class.java)
+                .putExtra(MiniAppActivity.EXTRA_NAME, name)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        runCatching { phone.saveFile(html.toByteArray(), "$name.html", "text/html") }
+        return "Built by $who and launched app '$name'. Saved in ULTRON > Apps and Downloads/ULTRON/$name.html."
     }
 
     private fun cleanJson(raw: String): String {
         val t = raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
-        val start = t.indexOf('{'); val end = t.lastIndexOf('}')
-        return if (start >= 0 && end > start) t.substring(start, end + 1) else t
+        val s = t.indexOf('{'); val e = t.lastIndexOf('}')
+        return if (s >= 0 && e > s) t.substring(s, e + 1) else t
     }
 
     private fun safeName(s: String): String =
-        s.replace(Regex("[^A-Za-z0-9 _-]"), "").trim().replace(Regex("\\s+"), "_").take(50).ifBlank { "ULTRON_${System.currentTimeMillis()}" }
+        s.replace(Regex("[^A-Za-z0-9 _-]"), "").trim().replace(Regex("\\s+"), "_").take(50)
+            .ifBlank { "ULTRON_${System.currentTimeMillis()}" }
 }

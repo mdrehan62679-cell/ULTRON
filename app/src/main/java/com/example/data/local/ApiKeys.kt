@@ -11,6 +11,8 @@ object ApiKeys {
     @Volatile var userGeminiModel: String = ""
     @Volatile var userElevenLabs: String = ""
     @Volatile var userDeepSeek: String = ""
+    @Volatile var userClaude: String = ""
+    @Volatile var offline: Boolean = false
 
     fun isUsable(key: String): Boolean {
         val k = key.trim()
@@ -28,11 +30,14 @@ object ApiKeys {
     val geminiModel: String get() = userGeminiModel.trim()
     val elevenLabs: String get() = pick(userElevenLabs, BuildConfig.ELEVENLABS_API_KEY)
     val deepSeek: String get() = pick(userDeepSeek, BuildConfig.DEEPSEEK_API_KEY)
+    val claude: String get() = pick(userClaude, "")
 
     fun apply(settings: UltronSettings) {
         userGemini = settings.geminiApiKey
         userGeminiModel = settings.geminiModel
         userElevenLabs = settings.elevenLabsApiKey
         userDeepSeek = settings.deepSeekApiKey
+        userClaude = settings.claudeApiKey
+        offline = settings.offlineMode
     }
 }

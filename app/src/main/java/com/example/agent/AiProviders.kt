@@ -1,0 +1,210 @@
+package com.example.agent
+
+import com.example.data.local.ApiKeys
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
+
+/** A tool parameter in a provider-neutral form. */
+data class ToolParam(val name: String, val type: String, val desc: String, val required: Boolean = true)
+data class ToolDef(val name: String, val desc: String, val params: List<ToolParam>)
+
+/**
+ * The AI team behind ULTRON. Gemini (fast, free, web search), Claude (coding,
+ * writing, careful reasoning) and DeepSeek (backup). All plain HTTPS calls.
+ */
+object AiProviders {
+    val http: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(120, TimeUnit.SECONDS)
+        .writeTimeout(60, TimeUnit.SECONDS)
+        .build()
+
+    private val JSON = "application/json; charset=utf-8".toMediaType()
+
+    const val CLAUDE_FAST = "claude-haiku-5-5"
+    const val CLAUDE_SMART = "claude-sonnet-5-5"
+
+    fun hasGemini() = ApiKeys.isUsable(ApiKeys.gemini)
+    fun hasClaude() = ApiKeys.isUsable(ApiKeys.claude)
+    fun hasDeepSeek() = ApiKeys.isUsable(ApiKeys.deepSeek)
+
+    fun post(url: String, headers: Map<String, String>, body: JSONObject): Pair<Int, String> {
+        val b = Request.Builder().url(url)
+        headers.forEach { (k, v) -> b.addHeader(k, v) }
+        b.post(body.toString().toRequestBody(JSON))
+        http.newCall(b.build()).execute().use { r -> return r.code to (r.body?.string().orEmpty()) }
+    }
+
+    private fun errorMessage(raw: String): String = runCatching {
+        val o = JSONObject(raw)
+        o.optJSONObject("error")?.optString("message") ?: o.optString("message")
+    }.getOrNull().orEmpty().take(200)
+
+    // ---------------- tool schema rendering ----------------
+
+    fun geminiTools(defs: List<ToolDef>): JSONArray {
+        val fns = JSONArray()
+        defs.forEach { d ->
+            val props = JSONObject()
+            d.params.forEach { p -> props.put(p.name, JSONObject().put("type", p.type.uppercase()).put("description", p.desc)) }
+            fns.put(
+                JSONObject().put("name", d.name).put("description", d.desc).put(
+                    "parameters",
+                    JSONObject().put("type", "OBJECT").put("properties", props)
+                        .put("required", JSONArray(d.params.filter { it.required }.map { it.name }))
+                )
+            )
+        }
+        return JSONArray().put(JSONObject().put("functionDeclarations", fns))
+    }
+
+    fun claudeTools(defs: List<ToolDef>): JSONArray {
+        val arr = JSONArray()
+        defs.forEach { d ->
+            val props = JSONObject()
+            d.params.forEach { p -> props.put(p.name, JSONObject().put("type", p.type.lowercase()).put("description", p.desc)) }
+            arr.put(
+                JSONObject().put("name", d.name).put("description", d.desc).put(
+                    "input_schema",
+                    JSONObject().put("type", "object").put("properties", props)
+                        .put("required", JSONArray(d.params.filter { it.required }.map { it.name }))
+                )
+            )
+        }
+        return arr
+    }
+
+    // ---------------- Claude ----------------
+
+    fun claude(body: JSONObject): JSONObject {
+        val (code, raw) = post(
+            "https://api.anthropic.com/v1/messages",
+            mapOf("x-api-key" to ApiKeys.claude, "anthropic-version" to "2023-06-01"),
+            body
+        )
+        if (code !in 200..299) throw IllegalStateException("Claude HTTP $code: ${errorMessage(raw)}")
+        return JSONObject(raw)
+    }
+
+    fun claudeText(prompt: String, system: String = "", smart: Boolean = true, maxTokens: Int = 8000): String {
+        val body = JSONObject()
+            .put("model", if (smart) CLAUDE_SMART else CLAUDE_FAST)
+            .put("max_tokens", maxTokens)
+            .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
+        if (system.isNotBlank()) body.put("system", system)
+        val resp = claude(body)
+        val content = resp.optJSONArray("content") ?: return ""
+        return (0 until content.length()).joinToString("") {
+            val c = content.optJSONObject(it)
+            if (c?.optString("type") == "text") c.optString("text") else ""
+        }
+    }
+
+    // ---------------- DeepSeek ----------------
+
+    fun deepSeekText(prompt: String, system: String = ""): String {
+        val messages = JSONArray()
+        if (system.isNotBlank()) messages.put(JSONObject().put("role", "system").put("content", system))
+        messages.put(JSONObject().put("role", "user").put("content", prompt))
+        val (code, raw) = post(
+            "https://api.deepseek.com/chat/completions",
+            mapOf("Authorization" to "Bearer ${ApiKeys.deepSeek}"),
+            JSONObject().put("model", "deepseek-chat").put("messages", messages)
+        )
+        if (code !in 200..299) throw IllegalStateException("DeepSeek HTTP $code: ${errorMessage(raw)}")
+        return JSONObject(raw).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty()
+    }
+
+    // ---------------- Gemini ----------------
+
+    private const val GEMINI = "https://generativelanguage.googleapis.com/v1beta/models"
+
+    fun geminiModels(): List<String> =
+        listOf(ApiKeys.geminiModel, "gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash")
+            .filter { it.isNotBlank() }.distinct()
+
+    /** generateContent with model fallback; turns off slow "thinking" on 2.5 models for speed. */
+    fun gemini(body: JSONObject, models: List<String> = geminiModels(), fast: Boolean = true): JSONObject {
+        var lastError = "no model"
+        for (m in models) {
+            val b = JSONObject(body.toString())
+            if (fast && m.contains("2.5") && !m.contains("image")) {
+                val gc = b.optJSONObject("generationConfig") ?: JSONObject()
+                gc.put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
+                b.put("generationConfig", gc)
+            }
+            val (code, raw) = post("$GEMINI/$m:generateContent", mapOf("x-goog-api-key" to ApiKeys.gemini), b)
+            if (code in 200..299) return JSONObject(raw)
+            lastError = "HTTP $code: ${errorMessage(raw)}"
+            if (code == 401 || code == 403) break
+            if (code == 400 && !raw.contains("not found", true) && !raw.contains("not supported", true) &&
+                !raw.contains("thinking", true)
+            ) break
+        }
+        throw IllegalStateException("Gemini — $lastError")
+    }
+
+    fun geminiTextOf(resp: JSONObject): String {
+        val parts = resp.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts") ?: return ""
+        return (0 until parts.length()).joinToString("") {
+            val p = parts.optJSONObject(it)
+            if (p?.optBoolean("thought") == true) "" else p?.optString("text").orEmpty()
+        }
+    }
+
+    fun geminiText(prompt: String, json: Boolean = false, search: Boolean = false, fast: Boolean = true): String {
+        val body = JSONObject().put(
+            "contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt))))
+        )
+        if (json) body.put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
+        if (search) body.put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
+        val resp = gemini(body, fast = fast)
+        var text = geminiTextOf(resp)
+        if (search) {
+            val chunks = resp.optJSONArray("candidates")?.optJSONObject(0)
+                ?.optJSONObject("groundingMetadata")?.optJSONArray("groundingChunks")
+            if (chunks != null && chunks.length() > 0) {
+                val src = (0 until minOf(5, chunks.length())).mapNotNull {
+                    chunks.optJSONObject(it)?.optJSONObject("web")?.optString("title")
+                }.filter { it.isNotBlank() }
+                if (src.isNotEmpty()) text += "\nSources: " + src.joinToString(", ")
+            }
+        }
+        return text
+    }
+
+    // ---------------- routing ----------------
+
+    /**
+     * Picks the best available AI for a kind of work.
+     * coding/app → Claude › Gemini › DeepSeek; writing/reasoning → Claude › DeepSeek › Gemini;
+     * anything live/factual → Gemini with Google Search.
+     */
+    fun expert(task: String, kind: String, system: String = ""): Pair<String, String> {
+        val order = when (kind.lowercase()) {
+            "coding", "code", "app" -> listOf("claude", "gemini", "deepseek")
+            "research", "news", "live" -> listOf("gemini-search", "claude", "deepseek")
+            "writing", "reasoning", "math", "analysis" -> listOf("claude", "deepseek", "gemini")
+            else -> listOf("gemini", "claude", "deepseek")
+        }
+        var last: Exception? = null
+        for (p in order) {
+            try {
+                when (p) {
+                    "claude" -> if (hasClaude()) return "Claude" to claudeText(task, system)
+                    "deepseek" -> if (hasDeepSeek()) return "DeepSeek" to deepSeekText(task, system)
+                    "gemini" -> if (hasGemini()) return "Gemini" to geminiText(if (system.isBlank()) task else "$system\n\n$task", fast = false)
+                    "gemini-search" -> if (hasGemini()) return "Gemini+Web" to geminiText(task, search = true)
+                }
+            } catch (e: Exception) {
+                last = e
+            }
+        }
+        throw last ?: IllegalStateException("No AI key connected. Add a Gemini or Claude key in Connect.")
+    }
+}

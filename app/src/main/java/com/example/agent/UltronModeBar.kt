@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -51,6 +52,15 @@ private fun granted(c: Context, p: String) = ContextCompat.checkSelfPermission(c
 fun UltronModeBar(active: Boolean, onToggle: (Boolean) -> Unit) {
     val context = LocalContext.current
     var hint by remember { mutableStateOf("") }
+    var ownerOpen by remember { mutableStateOf(false) }
+    val isOwner = remember { com.example.license.License.isOwner(context) }
+    val roleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
+    if (ownerOpen) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { ownerOpen = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) { com.example.license.OwnerPanel(onClose = { ownerOpen = false }) }
+    }
 
     fun finishEnable() {
         if (!granted(context, Manifest.permission.RECORD_AUDIO)) {
@@ -76,6 +86,22 @@ fun UltronModeBar(active: Boolean, onToggle: (Boolean) -> Unit) {
                 )
             }
         }
+        // Read Gmail/WhatsApp notifications aloud
+        val listeners = androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(context)
+        if (!listeners.contains(context.packageName)) {
+            runCatching {
+                context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }
+        // Announce callers
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val rm = context.getSystemService(android.app.role.RoleManager::class.java)
+            if (rm != null && rm.isRoleAvailable(android.app.role.RoleManager.ROLE_CALL_SCREENING) &&
+                !rm.isRoleHeld(android.app.role.RoleManager.ROLE_CALL_SCREENING)
+            ) {
+                runCatching { roleLauncher.launch(rm.createRequestRoleIntent(android.app.role.RoleManager.ROLE_CALL_SCREENING)) }
+            }
+        }
         hint = ""
         onToggle(true)
     }
@@ -99,6 +125,7 @@ fun UltronModeBar(active: Boolean, onToggle: (Boolean) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        HologramOrb(Modifier.size(38.dp), energy = if (active) 0.4f else 0f)
         androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
             Text(
                 if (active) "ULTRON MODE • ON" else "ULTRON MODE • OFF",
@@ -108,6 +135,12 @@ fun UltronModeBar(active: Boolean, onToggle: (Boolean) -> Unit) {
             Text(
                 hint.ifBlank { if (active) "Kabhi bhi boliye \"Ultron\"…" else "ON karein — phir kahin se bhi \"Ultron\" boliye" },
                 color = Color(0xFF9FB7D0), fontSize = 11.sp
+            )
+        }
+        if (isOwner) {
+            Text(
+                "Owner", color = Color(0xFFFFC857), fontSize = 12.sp,
+                modifier = Modifier.clickable { ownerOpen = true }.padding(6.dp)
             )
         }
         Text(

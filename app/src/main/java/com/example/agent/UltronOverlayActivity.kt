@@ -5,17 +5,10 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,7 +26,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,7 +36,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -56,50 +48,45 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.PI
-import kotlin.math.sin
-
-private val Cyan = Color(0xFF00E5FF)
-private val Blue = Color(0xFF2979FF)
-private val Violet = Color(0xFF8E5CFF)
-private val Pink = Color(0xFFFF4D9D)
-private val Red = Color(0xFFFF3B3B)
-private val Panel = Color(0xF0050D1C)
 
 /**
- * The floating ULTRON panel — pops up over any app when you say "Ultron",
- * Gemini-style: glowing animated edge, live transcript, answer and actions.
+ * Floating ULTRON: a single holographic circle in the middle of the screen with the
+ * live transcript/answer under it, and a typing bar at the bottom.
  */
 class UltronOverlayActivity : ComponentActivity() {
     companion object {
         @Volatile var isVisible = false
+        const val EXTRA_DEMO = "demo"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
-        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        if (intent.getBooleanExtra(EXTRA_DEMO, false)) {
+            AssistantBus.set(
+                AssistantState(
+                    phase = AssistantPhase.SPEAKING,
+                    heard = "Ultron, YouTube pe Arijit Singh ke gaane chalao",
+                    reply = "Ho gaya Boss, YouTube par Arijit Singh chal raha hai.",
+                    actions = listOf("YouTube → done"), micLevel = 0.6f
+                )
+            )
+        }
         setContent {
             val state by AssistantBus.state.collectAsState()
-            LaunchedEffect(state.phase) {
-                if (state.phase == AssistantPhase.HIDDEN) finish()
-            }
-            OverlayScreen(
+            LaunchedEffect(state.phase) { if (state.phase == AssistantPhase.HIDDEN) finish() }
+            HoloOverlay(
                 state = state,
                 onDismiss = { AssistantBus.send(OverlayEvent.Dismiss); finish() },
                 onMic = { AssistantBus.send(OverlayEvent.ListenAgain) },
@@ -114,207 +101,94 @@ class UltronOverlayActivity : ComponentActivity() {
 }
 
 @Composable
-private fun OverlayScreen(
-    state: AssistantState,
-    onDismiss: () -> Unit,
-    onMic: () -> Unit,
-    onTyped: (String) -> Unit
-) {
-    val glow = rememberInfiniteTransition(label = "glow")
-    val spin by glow.animateFloat(0f, 360f, infiniteRepeatable(tween(4000, easing = LinearEasing)), label = "spin")
-    val pulse by glow.animateFloat(0.55f, 1f, infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse")
-    val wave by glow.animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "wave")
-    val mic by animateFloatAsState(state.micLevel, label = "mic")
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { visible = true }
+private fun HoloOverlay(state: AssistantState, onDismiss: () -> Unit, onMic: () -> Unit, onTyped: (String) -> Unit) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    val energy by animateFloatAsState(
+        when (state.phase) {
+            AssistantPhase.LISTENING -> state.micLevel
+            AssistantPhase.SPEAKING -> 0.55f
+            else -> 0f
+        }, label = "energy"
+    )
 
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000814), Color(0xDD000814))))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss)
+            .background(Brush.radialGradient(listOf(Color(0xCC021428), Color(0xEE01060F))))
+            .clickable(remember { MutableInteractionSource() }, null, onClick = onDismiss)
     ) {
-        // Screen-edge glow like Gemini
-        Canvas(Modifier.fillMaxSize()) {
-            val colors = listOf(Cyan, Blue, Violet, Pink, Cyan)
-            val alpha = if (state.phase == AssistantPhase.THINKING) pulse else 0.75f
-            drawRect(
-                brush = Brush.sweepGradient(colors.map { it.copy(alpha = alpha) }, center = Offset(size.width / 2, size.height)),
-                style = Stroke(width = 10.dp.toPx())
-            )
-            drawRect(
-                brush = Brush.verticalGradient(
-                    listOf(Color.Transparent, Violet.copy(alpha = 0.18f * alpha), Cyan.copy(alpha = 0.35f * alpha)),
-                    startY = size.height * 0.55f, endY = size.height
-                )
-            )
-        }
-
-        AnimatedVisibility(
-            visible = visible,
-            enter = slideInVertically(tween(380)) { it / 2 } + fadeIn(tween(300)),
-            modifier = Modifier.align(Alignment.BottomCenter)
+        Column(
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            Spacer(Modifier.weight(0.6f))
+            AnimatedVisibility(shown, enter = scaleIn(tween(420), initialScale = 0.6f) + fadeIn(tween(300))) {
+                HologramOrb(Modifier.size(250.dp), energy = energy, thinking = state.phase == AssistantPhase.THINKING)
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                when (state.phase) {
+                    AssistantPhase.LISTENING -> "L I S T E N I N G"
+                    AssistantPhase.THINKING -> "P R O C E S S I N G"
+                    AssistantPhase.SPEAKING -> "R E S P O N D I N G"
+                    else -> "U L T R O N"
+                },
+                color = Holo.Cyan, fontSize = 12.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(14.dp))
             Column(
-                Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .imePadding()
-                    .padding(12.dp)
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Box {
-                    // animated glowing border
-                    Box(
-                        Modifier
-                            .matchParentSize()
-                            .blur(18.dp)
-                            .background(
-                                Brush.sweepGradient(listOf(Cyan, Violet, Pink, Blue, Cyan)),
-                                RoundedCornerShape(28.dp)
-                            )
-                    )
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(28.dp))
-                            .border(
-                                1.5.dp,
-                                Brush.sweepGradient(listOf(Cyan, Violet, Pink, Blue, Cyan)),
-                                RoundedCornerShape(28.dp)
-                            )
-                            .background(Panel)
-                            .padding(18.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            ArcReactor(spin, pulse, state.phase)
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text("U L T R O N", color = Cyan, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
-                                Text(
-                                    when (state.phase) {
-                                        AssistantPhase.LISTENING -> "LISTENING"
-                                        AssistantPhase.THINKING -> "PROCESSING"
-                                        AssistantPhase.SPEAKING -> "RESPONDING"
-                                        else -> "ONLINE"
-                                    },
-                                    color = Color(0xFF7FA6C9), fontSize = 10.sp, fontFamily = FontFamily.Monospace
-                                )
-                            }
-                            Icon(
-                                Icons.Default.Close, "Close", tint = Color(0xFF7FA6C9),
-                                modifier = Modifier.size(28.dp).clip(CircleShape).clickable(onClick = onDismiss).padding(4.dp)
-                            )
-                        }
-                        Spacer(Modifier.height(14.dp))
-
-                        if (state.heard.isNotBlank()) {
-                            Text("“${state.heard}”", color = Color(0xFFB8CCE4), fontSize = 15.sp)
-                            Spacer(Modifier.height(10.dp))
-                        }
-
-                        val scroll = rememberScrollState()
-                        Column(Modifier.heightIn(max = 260.dp).verticalScroll(scroll)) {
-                            if (state.reply.isNotBlank()) {
-                                Text(state.reply, color = Color.White, fontSize = 18.sp, lineHeight = 25.sp)
-                            } else if (state.status.isNotBlank()) {
-                                Text(state.status, color = Color.White.copy(alpha = pulse), fontSize = 17.sp)
-                            }
-                            state.actions.forEach {
-                                Spacer(Modifier.height(6.dp))
-                                Text("▸ $it", color = Cyan.copy(alpha = 0.85f), fontSize = 12.sp, fontFamily = FontFamily.Monospace)
-                            }
-                        }
-
-                        Spacer(Modifier.height(14.dp))
-                        // live waveform
-                        Canvas(Modifier.fillMaxWidth().height(36.dp)) {
-                            val bars = 36
-                            val gap = size.width / bars
-                            val active = state.phase == AssistantPhase.LISTENING || state.phase == AssistantPhase.SPEAKING
-                            for (b in 0 until bars) {
-                                val base = if (state.phase == AssistantPhase.LISTENING) 0.15f + mic * 0.85f else 0.5f
-                                val amp = if (active) (0.25f + 0.75f * ((sin(wave + b * 0.45f) + 1f) / 2f)) * base else 0.08f
-                                val h = size.height * amp.coerceIn(0.06f, 1f)
-                                val x = b * gap + gap / 2
-                                val t = b / bars.toFloat()
-                                val c = if (t < 0.5f) lerpColor(Cyan, Violet, t * 2) else lerpColor(Violet, Pink, (t - 0.5f) * 2)
-                                drawLine(c, Offset(x, size.height / 2 - h / 2), Offset(x, size.height / 2 + h / 2), strokeWidth = gap * 0.5f, cap = StrokeCap.Round)
-                            }
-                        }
-
-                        Spacer(Modifier.height(12.dp))
-                        InputRow(onMic = onMic, onTyped = onTyped)
-                    }
+                if (state.heard.isNotBlank()) {
+                    Text("“${state.heard}”", color = Holo.Ice.copy(alpha = 0.75f), fontSize = 14.sp, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(8.dp))
+                }
+                val main = state.reply.ifBlank { state.status }
+                if (main.isNotBlank()) {
+                    Text(main, color = Color.White, fontSize = 18.sp, lineHeight = 25.sp, textAlign = TextAlign.Center)
                 }
             }
+            Spacer(Modifier.weight(1f))
+            HoloInput(onMic, onTyped)
         }
     }
 }
 
 @Composable
-private fun InputRow(onMic: () -> Unit, onTyped: (String) -> Unit) {
+private fun HoloInput(onMic: () -> Unit, onTyped: (String) -> Unit) {
     var text by remember { mutableStateOf("") }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(
-            Modifier
-                .weight(1f)
-                .clip(RoundedCornerShape(22.dp))
-                .background(Color(0xFF0C1C33))
-                .border(1.dp, Color(0x3300E5FF), RoundedCornerShape(22.dp))
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            if (text.isEmpty()) Text("Ask ULTRON anything…", color = Color(0xFF5F7E9E), fontSize = 15.sp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(remember { MutableInteractionSource() }, null) {}
+            .clip(RoundedCornerShape(28.dp))
+            .border(1.dp, Brush.horizontalGradient(listOf(Holo.Cyan, Holo.Violet, Holo.Pink)), RoundedCornerShape(28.dp))
+            .background(Color(0xB3061A33))
+            .padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(Modifier.weight(1f)) {
+            if (text.isEmpty()) Text("Type to ULTRON…", color = Holo.Ice.copy(alpha = 0.45f), fontSize = 15.sp)
             BasicTextField(
-                value = text,
-                onValueChange = { text = it },
-                singleLine = true,
+                value = text, onValueChange = { text = it }, singleLine = true,
                 textStyle = TextStyle(color = Color.White, fontSize = 15.sp),
-                cursorBrush = SolidColor(Cyan),
+                cursorBrush = SolidColor(Holo.Cyan),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { if (text.isNotBlank()) { onTyped(text); text = "" } }),
                 modifier = Modifier.fillMaxWidth()
             )
         }
-        val sendMode = text.isNotBlank()
+        val send = text.isNotBlank()
         Box(
-            Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(Cyan, Violet)))
-                .clickable { if (sendMode) { onTyped(text); text = "" } else onMic() },
+            Modifier.size(44.dp).clip(CircleShape)
+                .background(Brush.linearGradient(listOf(Holo.Cyan, Holo.Violet)))
+                .clickable { if (send) { onTyped(text); text = "" } else onMic() },
             contentAlignment = Alignment.Center
         ) {
-            Icon(if (sendMode) Icons.AutoMirrored.Filled.Send else Icons.Default.Mic, null, tint = Color.White)
+            Icon(if (send) Icons.AutoMirrored.Filled.Send else Icons.Default.Mic, null, tint = Color.White)
         }
     }
 }
-
-@Composable
-private fun ArcReactor(spin: Float, pulse: Float, phase: AssistantPhase) {
-    val core = if (phase == AssistantPhase.THINKING) Violet else Cyan
-    Canvas(Modifier.size(46.dp)) {
-        val r = size.minDimension / 2
-        drawCircle(Brush.radialGradient(listOf(core.copy(alpha = 0.9f * pulse), Color.Transparent)), r)
-        rotate(spin) {
-            drawArc(Cyan, 0f, 110f, false, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
-            drawArc(Pink, 140f, 70f, false, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
-            drawArc(Violet, 240f, 90f, false, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
-        }
-        rotate(-spin * 1.6f) {
-            drawArc(Red.copy(alpha = 0.8f), 30f, 60f, false,
-                topLeft = Offset(r * 0.35f, r * 0.35f),
-                size = androidx.compose.ui.geometry.Size(r * 1.3f, r * 1.3f),
-                style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
-        }
-        drawCircle(Color.White, r * 0.16f)
-    }
-}
-
-private fun lerpColor(a: Color, b: Color, t: Float) = Color(
-    red = a.red + (b.red - a.red) * t,
-    green = a.green + (b.green - a.green) * t,
-    blue = a.blue + (b.blue - a.blue) * t,
-    alpha = 1f
-)
-

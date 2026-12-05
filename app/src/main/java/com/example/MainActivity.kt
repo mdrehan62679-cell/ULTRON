@@ -6,6 +6,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import com.example.data.ai.configureAppCheck
@@ -31,9 +35,37 @@ class MainActivity : ComponentActivity() {
 
         handleLaunchIntent(intent)
 
+        // Test hooks used by the automated emulator run (owner code is required, so no bypass).
+        intent?.getStringExtra("ultron_test_code")?.let { com.example.license.License.redeem(this, it) }
+        intent?.getStringExtra("ultron_test_command")?.let { cmd ->
+            com.example.agent.AssistantBus.set(
+                com.example.agent.AssistantState(phase = com.example.agent.AssistantPhase.THINKING, heard = cmd, status = "Soch raha hoon…")
+            )
+            startActivity(android.content.Intent(this, com.example.agent.UltronOverlayActivity::class.java))
+            lifecycleScope.launch {
+                val r = com.example.agent.UltronAgent.get(this@MainActivity).run(cmd)
+                android.util.Log.i("UltronTest", "COMMAND=" + cmd + " | BRAIN=" + r.brain + " | REPLY=" + r.reply + " | ACTIONS=" + r.actions)
+                com.example.agent.AssistantBus.update {
+                    it.copy(phase = com.example.agent.AssistantPhase.DONE, reply = r.reply, actions = r.actions, status = "")
+                }
+            }
+        }
+        if (intent?.getBooleanExtra("ultron_demo_overlay", false) == true) {
+            startActivity(
+                android.content.Intent(this, com.example.agent.UltronOverlayActivity::class.java)
+                    .putExtra(com.example.agent.UltronOverlayActivity.EXTRA_DEMO, true)
+            )
+        }
         setContent {
             UltronTheme {
-                UltronApp(viewModel = viewModel)
+                var unlocked by androidx.compose.runtime.remember {
+                    androidx.compose.runtime.mutableStateOf(com.example.license.License.isUnlocked(this))
+                }
+                if (unlocked) {
+                    UltronApp(viewModel = viewModel)
+                } else {
+                    com.example.license.PaywallScreen(onUnlocked = { unlocked = true })
+                }
             }
         }
     }
