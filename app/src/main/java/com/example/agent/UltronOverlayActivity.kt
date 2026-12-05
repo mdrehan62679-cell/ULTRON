@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -115,7 +116,7 @@ private fun HoloOverlay(state: AssistantState, onDismiss: () -> Unit, onMic: () 
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.radialGradient(listOf(Color(0xCC021428), Color(0xEE01060F))))
+            .background(Brush.radialGradient(listOf(Color(0xF2021428), Color(0xFA01060F))))
             .clickable(remember { MutableInteractionSource() }, null, onClick = onDismiss)
     ) {
         Column(
@@ -123,9 +124,11 @@ private fun HoloOverlay(state: AssistantState, onDismiss: () -> Unit, onMic: () 
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(Modifier.weight(0.6f))
-            AnimatedVisibility(shown, enter = scaleIn(tween(420), initialScale = 0.6f) + fadeIn(tween(300))) {
-                HologramOrb(Modifier.size(250.dp), energy = energy, thinking = state.phase == AssistantPhase.THINKING)
-            }
+            val appear by animateFloatAsState(if (shown) 1f else 0.6f, tween(420), label = "appear")
+            HologramOrb(
+                Modifier.size(250.dp).graphicsLayer { scaleX = appear; scaleY = appear },
+                energy = energy, thinking = state.phase == AssistantPhase.THINKING
+            )
             Spacer(Modifier.height(10.dp))
             Text(
                 when (state.phase) {

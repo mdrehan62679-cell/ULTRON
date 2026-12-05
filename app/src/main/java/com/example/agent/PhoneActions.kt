@@ -146,7 +146,7 @@ class PhoneActions(private val context: Context) {
         cm.setTorchMode(id, on)
         if (on) "Flashlight on, Boss." else "Flashlight off."
     } catch (e: Exception) {
-        "Flashlight control nahi ho paya: ${e.message}"
+        "Boss, is phone par flashlight nahi mili."
     }
 
     fun volume(direction: String): String = device.adjustVolumeCommand(direction).message

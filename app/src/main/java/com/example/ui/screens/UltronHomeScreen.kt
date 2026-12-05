@@ -258,7 +258,7 @@ fun UltronHomeScreen(
                 }
             } else {
                 Text(
-                    text = "Wake phrase: \"${settings.wakeWord}\" • Tap orb to speak Hindi / Hinglish / English",
+                    text = "Wake word: \"Ultron\" (ULTRON MODE ON) • Tap orb to speak Hindi / Hinglish / English",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -341,7 +341,7 @@ fun UltronHomeScreen(
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "Main Hindi, Hinglish, aur English samajhta hun. Automatically route karta hun: Google Gemini everyday tasks ke liye, DeepSeek + Live Web technical research ke liye, aur Native Android APIs phone control ke liye.",
+                                text = "Main Hindi, Hinglish aur English samajhta hun. Phone ke kaam turant (offline bhi), aur baaki ke liye apni AI team khud chunta hun: Gemini + Google Search live info ke liye, Claude coding aur writing ke liye, DeepSeek backup ke liye. Aapki baatein main yaad rakhta hun.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

@@ -41,8 +41,9 @@ class MainActivity : ComponentActivity() {
             com.example.agent.AssistantBus.set(
                 com.example.agent.AssistantState(phase = com.example.agent.AssistantPhase.THINKING, heard = cmd, status = "Soch raha hoon…")
             )
-            startActivity(android.content.Intent(this, com.example.agent.UltronOverlayActivity::class.java))
             lifecycleScope.launch {
+                kotlinx.coroutines.delay(2500)
+                startActivity(android.content.Intent(this@MainActivity, com.example.agent.UltronOverlayActivity::class.java))
                 val r = com.example.agent.UltronAgent.get(this@MainActivity).run(cmd)
                 android.util.Log.i("UltronTest", "COMMAND=" + cmd + " | BRAIN=" + r.brain + " | REPLY=" + r.reply + " | ACTIONS=" + r.actions)
                 com.example.agent.AssistantBus.update {
@@ -51,10 +52,10 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (intent?.getBooleanExtra("ultron_demo_overlay", false) == true) {
-            startActivity(
+            window.decorView.postDelayed({ startActivity(
                 android.content.Intent(this, com.example.agent.UltronOverlayActivity::class.java)
                     .putExtra(com.example.agent.UltronOverlayActivity.EXTRA_DEMO, true)
-            )
+            ) }, 2500)
         }
         setContent {
             UltronTheme {

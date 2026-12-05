@@ -30,7 +30,7 @@ data class UltronSettings(
     val selectedVoiceId: String = ElevenLabsVoiceEngine.AVAILABLE_VOICES.first().id,
     val autoSpeakReplies: Boolean = true,
     val continuousListening: Boolean = false,
-    val wakeWord: String = "Hello Ultron",
+    val wakeWord: String = "Ultron",
     val speechLanguage: SpeechLanguageMode = SpeechLanguageMode.HINDI,
     val preferDeepSeekForResearch: Boolean = true,
     val enableWebSearch: Boolean = true,
