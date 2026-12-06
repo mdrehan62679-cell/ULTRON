@@ -30,7 +30,12 @@ object ApiKeys {
     val geminiModel: String get() = userGeminiModel.trim()
     /** Optional voice-ID connection from Voice Studio. Empty = free on-device voice. */
     @Volatile var studioEleven: String = ""
-    val elevenLabs: String get() = pick(userElevenLabs, studioEleven)
+    val elevenLabs: String get() = when {
+        isUsable(userElevenLabs) -> userElevenLabs.trim()
+        isUsable(studioEleven) -> studioEleven.trim()
+        isUsable(BuildConfig.ELEVENLABS_API_KEY) -> BuildConfig.ELEVENLABS_API_KEY.trim()
+        else -> ""
+    }
     val deepSeek: String get() = pick(userDeepSeek, BuildConfig.DEEPSEEK_API_KEY)
     /** Paid Claude removed — ULTRON uses free Gemini (+ optional DeepSeek). */
     val claude: String get() = ""

@@ -124,7 +124,7 @@ fun ConnectDialog(
                 }
             }
             Text(
-                "Paste your keys once. They are saved only on this phone and sent only to Google (free Gemini).",
+                "Paste your keys once. They are saved only on this phone and sent only to Google and ElevenLabs.",
                 style = MaterialTheme.typography.bodySmall,
                 color = SteelBlue
             )
@@ -135,6 +135,15 @@ fun ConnectDialog(
                 StatusLine(status.geminiOk, status.geminiMessage)
                 TextButton(onClick = { open("https://aistudio.google.com/app/apikey") }) {
                     Text("Get a free Gemini key", color = HoloCyan)
+                }
+            }
+
+            SectionCard("ELEVENLABS VOICE") {
+                KeyField("ElevenLabs API key", eleven, showKeys, secret = true) { eleven = it }
+                KeyField("Voice ID", voiceId, true, secret = false) { voiceId = it }
+                StatusLine(status.elevenLabsOk, status.elevenLabsMessage)
+                TextButton(onClick = { open("https://elevenlabs.io/app/voice-library") }) {
+                    Text("Find voice IDs on ElevenLabs", color = HoloCyan)
                 }
             }
 

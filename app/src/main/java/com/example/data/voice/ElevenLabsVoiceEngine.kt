@@ -49,9 +49,9 @@ class ElevenLabsVoiceEngine(
 ) {
     companion object {
         val AVAILABLE_VOICES = listOf(
-            VoiceOption("onwK4e9ZLuTAKqWW03F9", "Daniel (ULTRON default)", "British AI butler • calm, deep, JARVIS-style"),
+            VoiceOption("pNInz6obpgDQGcFmaJgB", "Adam (ULTRON default)", "Deep baritone • calm • multilingual"),
+            VoiceOption("onwK4e9ZLuTAKqWW03F9", "Daniel", "British AI butler • calm, deep, JARVIS-style"),
             VoiceOption("JBFqnCBsd6RMkjVDRZzb", "George", "Warm British narrator"),
-            VoiceOption("pNInz6obpgDQGcFmaJgB", "Adam", "Deep Baritone • Multilingual"),
             VoiceOption("nPczCjzI2devNBz1zQrb", "Brian", "Calm Executive • Multilingual"),
             VoiceOption("ErXwobaYiN019PkySvjV", "Antoni", "Crisp Precision • Multilingual"),
             VoiceOption("21m00Tcm4TlvDq8ikWAM", "Rachel", "Clear Analytical • Multilingual"),
@@ -131,7 +131,9 @@ class ElevenLabsVoiceEngine(
     suspend fun speak(text: String, voiceId: String, preferHindiLocale: Boolean = false) {
         if (com.example.data.local.ApiKeys.studioEleven.isBlank())
             com.example.data.local.ApiKeys.studioEleven = com.example.jarvis.VoiceStudioPrefs.elevenKey(context)
-        val studioVoice = com.example.jarvis.VoiceStudioPrefs.voiceId(context).ifBlank { voiceId }
+        val studioVoice = com.example.jarvis.VoiceStudioPrefs.voiceId(context).ifBlank {
+            if (voiceId.isBlank() || voiceId == "onwK4e9ZLuTAKqWW03F9") "pNInz6obpgDQGcFmaJgB" else voiceId  // Adam: deep baritone
+        }
         val clean = sanitize(text)
         if (clean.isBlank()) return
         interrupt()

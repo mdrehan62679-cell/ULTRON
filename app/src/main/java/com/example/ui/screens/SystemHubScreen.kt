@@ -329,7 +329,7 @@ fun SystemHubScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("VOICE (FREE VOICE STUDIO)", style = MaterialTheme.typography.labelLarge, color = HoloCyan)
+                                    Text("VOICE & ELEVENLABS SYNTHESIS", style = MaterialTheme.typography.labelLarge, color = HoloCyan)
                                     FilledTonalButton(onClick = onTestVoice) {
                                         Icon(Icons.Filled.VolumeUp, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
@@ -337,10 +337,21 @@ fun SystemHubScreen(
                                     }
                                 }
                                 ProviderStatusRow(
-                                    "Free phone voice",
-                                    "Upar 'Voice' button se Voice Studio kholkar awaaz, pitch aur speed chuniye",
-                                    SignalEmerald
+                                    "ElevenLabs Multilingual v2",
+                                    if (isElevenLabsConfigured) "ACTIVE" else "PHONE VOICE FALLBACK (add ElevenLabs key in Connect)",
+                                    if (isElevenLabsConfigured) SignalEmerald else SignalAmber
                                 )
+
+                                Text("Voice Profile", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(ElevenLabsVoiceEngine.AVAILABLE_VOICES) { voice ->
+                                        FilterChip(
+                                            selected = settings.selectedVoiceId == voice.id,
+                                            onClick = { onSetVoiceId(voice.id) },
+                                            label = { Text(voice.displayName, style = MaterialTheme.typography.labelSmall) }
+                                        )
+                                    }
+                                }
 
                                 Text("Speech Recognition Language", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
