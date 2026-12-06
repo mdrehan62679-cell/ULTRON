@@ -322,7 +322,9 @@ class UltronAgent private constructor(private val context: Context) {
             for (call in calls) {
                 val name = call.optString("name")
                 val result = runTool(name, call.optJSONObject("args") ?: JSONObject(), actions, onStatus)
-                responses.put(JSONObject().put("functionResponse", JSONObject().put("name", name).put("response", JSONObject().put("result", result))))
+                val fr = JSONObject().put("name", name).put("response", JSONObject().put("result", result))
+                call.optString("id").takeIf { it.isNotEmpty() }?.let { fr.put("id", it) }  // Gemini 3.x needs the call id echoed back
+                responses.put(JSONObject().put("functionResponse", fr))
             }
             contents.put(JSONObject().put("role", "user").put("parts", responses))
             onStatus("Soch raha hoon…")
@@ -455,7 +457,7 @@ class UltronAgent private constructor(private val context: Context) {
         val body = JSONObject()
             .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
             .put("generationConfig", JSONObject().put("responseModalities", JSONArray().put("TEXT").put("IMAGE")))
-        val resp = AiProviders.gemini(body, listOf("gemini-2.5-flash-image", "gemini-2.5-flash-image-preview", "gemini-2.0-flash-preview-image-generation"), fast = false)
+        val resp = AiProviders.gemini(body, listOf("gemini-3.1-flash-image", "gemini-3.1-flash-lite-image", "gemini-2.5-flash-image"), fast = false)
         val parts = resp.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
             ?: throw IllegalStateException("no image returned")
         for (k in 0 until parts.length()) {

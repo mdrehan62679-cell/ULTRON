@@ -127,14 +127,14 @@ object AiProviders {
     /** The last model that answered — tried first so we never waste a round-trip on a 404 model again. */
     @Volatile var workingModel: String = ""
 
-    /** Fastest models first (flash-lite answers short questions in well under a second). */
+    /** Gemini 3.8 Flash first (newest Flash), then cheaper/free fallbacks. */
     fun geminiModels(): List<String> =
-        listOf(workingModel, "gemini-2.5-flash-lite", ApiKeys.geminiModel, "gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash")
+        listOf(workingModel, ApiKeys.geminiModel, "gemini-3.8-flash", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-flash-latest", "gemini-2.5-flash")
             .filter { it.isNotBlank() }.distinct()
 
-    /** Stronger models first, for heavy jobs (slides, apps, research). */
+    /** Strongest models first, for heavy jobs (slides, apps, research). */
     fun geminiSmartModels(): List<String> =
-        listOf(ApiKeys.geminiModel, "gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash", "gemini-2.5-flash-lite")
+        listOf(ApiKeys.geminiModel, "gemini-3.8-flash", "gemini-3.6-flash", "gemini-flash-latest", "gemini-3.1-flash-lite", "gemini-2.5-flash")
             .filter { it.isNotBlank() }.distinct()
 
     /** Opens the TLS connection to Google ahead of time so the real request skips the handshake. */
@@ -146,16 +146,21 @@ object AiProviders {
 
     private fun fastBody(body: JSONObject, m: String, fast: Boolean): JSONObject {
         val b = JSONObject(body.toString())
-        if (fast && m.contains("2.5") && !m.contains("image")) {
-            val gc = b.optJSONObject("generationConfig") ?: JSONObject()
+        if (m.contains("image")) return b
+        val gc = b.optJSONObject("generationConfig") ?: JSONObject()
+        if (m.startsWith("gemini-3") || m.contains("flash-latest")) {
+            // Gemini 3.x: "minimal" is not allowed on 3.8; "low" is the fastest accepted level.
+            gc.put("thinkingConfig", JSONObject().put("thinkingLevel", if (fast) "low" else "medium"))
+            gc.remove("temperature"); gc.remove("topP"); gc.remove("topK")
+        } else if (fast && m.contains("2.5")) {
             gc.put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
-            b.put("generationConfig", gc)
         }
+        if (gc.length() > 0) b.put("generationConfig", gc)
         return b
     }
 
     private fun shouldTryNext(code: Int, raw: String): Boolean {
-        if (code == 401 || code == 403) return false
+        if (code == 401) return false
         if (code == 400 && !raw.contains("not found", true) && !raw.contains("not supported", true) &&
             !raw.contains("thinking", true)
         ) return false
