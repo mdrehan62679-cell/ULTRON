@@ -111,6 +111,11 @@ fun VoiceStudioScreen(onClose: () -> Unit) {
         Text("ULTRON VOICE STUDIO", color = Holo.Cyan, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
         Text("Bilkul free, phone ke andar. Awaaz, gehraai (pitch) aur raftaar (speed) chuniye.", color = Holo.Ice, fontSize = 13.sp)
 
+        val active = com.example.data.local.ApiKeys.elevenLabs.isNotBlank() || elKey.isNotBlank()
+        Text(
+            if (!active) "Abhi: PHONE VOICE (Android jaisi). ElevenLabs key nahi hai." else "ElevenLabs key mili. Neeche Test Voice ID dabakar check kijiye.",
+            color = if (active) Holo.Cyan else Holo.Pink, fontWeight = FontWeight.Bold, fontSize = 13.sp
+        )
         Text("Voice ID connect (optional)", color = Holo.Violet, fontWeight = FontWeight.Bold)
         Text(
             "ElevenLabs ke free account se apni pasand ki awaaz ka Voice ID yahan jodiye. Khaali chhodenge to free phone voice chalegi.",
@@ -120,8 +125,8 @@ fun VoiceStudioScreen(onClose: () -> Unit) {
         IdField("Voice ID", elVoice) { elVoice = it }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                "Daniel (deep calm) daalo", color = Holo.Cyan, fontSize = 12.sp,
-                modifier = Modifier.border(1.dp, Holo.Cyan, RoundedCornerShape(12.dp)).clickable { elVoice = "onwK4e9ZLuTAKqWW03F9" }.padding(10.dp)
+                "Adam (deep) daalo", color = Holo.Cyan, fontSize = 12.sp,
+                modifier = Modifier.border(1.dp, Holo.Cyan, RoundedCornerShape(12.dp)).clickable { elVoice = "pNInz6obpgDQGcFmaJgB" }.padding(10.dp)
             )
             Text(
                 if (testing) "Test ho raha hai…" else "▶ Test Voice ID", color = Holo.Pink, fontSize = 12.sp,

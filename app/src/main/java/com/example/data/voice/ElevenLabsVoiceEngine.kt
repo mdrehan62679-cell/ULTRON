@@ -48,6 +48,8 @@ class ElevenLabsVoiceEngine(
     private val context: Context
 ) {
     companion object {
+        /** Why ElevenLabs is not being used right now ("" = it is working). */
+        @Volatile var lastError: String = ""
         val AVAILABLE_VOICES = listOf(
             VoiceOption("pNInz6obpgDQGcFmaJgB", "Adam (ULTRON default)", "Deep baritone • calm • multilingual"),
             VoiceOption("onwK4e9ZLuTAKqWW03F9", "Daniel", "British AI butler • calm, deep, JARVIS-style"),
@@ -147,12 +149,14 @@ class ElevenLabsVoiceEngine(
             )
             val mp3 = synthesizeElevenLabs(clean, studioVoice)
             if (mp3 != null) {
+                lastError = ""
                 playFile(mp3)
                 return
             }
             speakDeviceTts(clean, preferHindiLocale, "ElevenLabs unavailable — using Device TTS")
         } else {
-            speakDeviceTts(clean, preferHindiLocale, "Device TTS active (add ELEVENLABS_API_KEY in Secrets)")
+            lastError = "ElevenLabs API key daali nahi gayi — Connect screen mein key daaliye"
+            speakDeviceTts(clean, preferHindiLocale, "Device TTS active (no ElevenLabs key)")
         }
     }
 
@@ -183,6 +187,13 @@ class ElevenLabsVoiceEngine(
                 httpClient.newCall(req).execute().use { res ->
                     if (!res.isSuccessful) {
                         Log.e(TAG, "ElevenLabs error HTTP ${res.code}")
+                        lastError = when (res.code) {
+                            401 -> "ElevenLabs key galat hai (401)"
+                            402, 403 -> "Ye voice aapke ElevenLabs plan mein allowed nahi (${res.code})"
+                            404 -> "Voice ID nahi mila (404)"
+                            429 -> "ElevenLabs free limit khatam (429)"
+                            else -> "ElevenLabs error HTTP ${res.code}"
+                        }
                         return@withContext null
                     }
                     val bytes = res.body?.bytes() ?: return@withContext null
@@ -195,6 +206,7 @@ class ElevenLabsVoiceEngine(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "ElevenLabs synthesis exception", e)
+                lastError = "ElevenLabs tak internet nahi pahuncha"
                 null
             }
         }

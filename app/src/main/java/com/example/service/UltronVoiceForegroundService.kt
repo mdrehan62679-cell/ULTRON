@@ -419,6 +419,8 @@ class UltronVoiceForegroundService : Service() {
         withTimeoutOrNull(2_500) { while (ackTts?.isSpeaking == true) delay(40) }
     }
 
+    private var lastToast = ""
+
     private suspend fun speakAndWait(text: String) {
         if (text.isBlank()) return
         voice.speak(
@@ -426,6 +428,11 @@ class UltronVoiceForegroundService : Service() {
             voiceId = settings.selectedVoiceId,
             preferHindiLocale = settings.speechLanguage == SpeechLanguageMode.HINDI
         )
+        val err = ElevenLabsVoiceEngine.lastError
+        if (err.isNotBlank() && err != lastToast) {
+            lastToast = err
+            main.post { android.widget.Toast.makeText(applicationContext, "Awaaz: $err — phone voice use ho rahi hai", android.widget.Toast.LENGTH_LONG).show() }
+        }
         withTimeoutOrNull(400) { while (!voice.outputState.value.isSpeaking && !voice.outputState.value.isSynthesizing) delay(20) }
         withTimeoutOrNull(90_000) {
             while (voice.outputState.value.isSpeaking || voice.outputState.value.isSynthesizing) delay(150)
