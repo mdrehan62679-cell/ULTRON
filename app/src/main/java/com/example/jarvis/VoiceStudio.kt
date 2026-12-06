@@ -99,7 +99,7 @@ fun VoiceStudioScreen(onClose: () -> Unit) {
 
         Text("Presets", color = Holo.Violet, fontWeight = FontWeight.Bold)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Jarvis" to (0.85f to 1.0f), "Deep" to (0.6f to 0.9f), "Calm" to (0.75f to 0.92f), "Fast" to (0.95f to 1.25f)).forEach { (n, v) ->
+            listOf("Deep Calm" to (0.5f to 0.85f), "Jarvis" to (0.85f to 1.0f), "Deep" to (0.6f to 0.9f), "Calm" to (0.75f to 0.92f), "Fast" to (0.95f to 1.25f)).forEach { (n, v) ->
                 Text(
                     n, color = Color.White, fontSize = 13.sp,
                     modifier = Modifier.border(1.dp, Holo.Cyan, RoundedCornerShape(12.dp))

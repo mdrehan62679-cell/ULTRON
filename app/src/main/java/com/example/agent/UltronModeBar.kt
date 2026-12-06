@@ -124,7 +124,7 @@ fun UltronModeBar(active: Boolean, onToggle: (Boolean) -> Unit) {
         finishEnable()
     }
 
-    Row(
+    Column(
         Modifier
             .fillMaxWidth()
             .statusBarsPadding()
@@ -135,10 +135,9 @@ fun UltronModeBar(active: Boolean, onToggle: (Boolean) -> Unit) {
                 RoundedCornerShape(16.dp)
             )
             .background(Color(0xCC050D1C), RoundedCornerShape(16.dp))
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         HologramOrb(Modifier.size(38.dp), energy = if (active) 0.4f else 0f)
         androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
             Text(
@@ -151,6 +150,23 @@ fun UltronModeBar(active: Boolean, onToggle: (Boolean) -> Unit) {
                 color = Color(0xFF9FB7D0), fontSize = 11.sp
             )
         }
+        Switch(
+            checked = active,
+            onCheckedChange = { on ->
+                if (!on) { onToggle(false); return@Switch }
+                val perms = mutableListOf(
+                    Manifest.permission.RECORD_AUDIO,
+                    Manifest.permission.READ_CONTACTS,
+                    Manifest.permission.CALL_PHONE
+                )
+                if (Build.VERSION.SDK_INT >= 33) perms += Manifest.permission.POST_NOTIFICATIONS
+                val missing = perms.filter { !granted(context, it) }
+                if (missing.isEmpty()) finishEnable() else launcher.launch(missing.toTypedArray())
+            },
+            colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF00B8D4), checkedThumbColor = Color.White)
+        )
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
         if (isOwner) {
             Text(
                 "Owner", color = Color(0xFFFFC857), fontSize = 12.sp,
@@ -177,20 +193,6 @@ fun UltronModeBar(active: Boolean, onToggle: (Boolean) -> Unit) {
                 modifier = Modifier.clickable { UltronVoiceForegroundService.activate(context) }.padding(6.dp)
             )
         }
-        Switch(
-            checked = active,
-            onCheckedChange = { on ->
-                if (!on) { onToggle(false); return@Switch }
-                val perms = mutableListOf(
-                    Manifest.permission.RECORD_AUDIO,
-                    Manifest.permission.READ_CONTACTS,
-                    Manifest.permission.CALL_PHONE
-                )
-                if (Build.VERSION.SDK_INT >= 33) perms += Manifest.permission.POST_NOTIFICATIONS
-                val missing = perms.filter { !granted(context, it) }
-                if (missing.isEmpty()) finishEnable() else launcher.launch(missing.toTypedArray())
-            },
-            colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF00B8D4), checkedThumbColor = Color.White)
-        )
+        }
     }
 }
