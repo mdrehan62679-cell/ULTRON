@@ -28,8 +28,9 @@ object ApiKeys {
 
     val gemini: String get() = pick(userGemini, "")
     val geminiModel: String get() = userGeminiModel.trim()
-    /** Paid ElevenLabs removed — ULTRON now uses the free on-device Voice Studio. */
-    val elevenLabs: String get() = ""
+    /** Optional voice-ID connection from Voice Studio. Empty = free on-device voice. */
+    @Volatile var studioEleven: String = ""
+    val elevenLabs: String get() = pick(userElevenLabs, studioEleven)
     val deepSeek: String get() = pick(userDeepSeek, BuildConfig.DEEPSEEK_API_KEY)
     /** Paid Claude removed — ULTRON uses free Gemini (+ optional DeepSeek). */
     val claude: String get() = ""

@@ -37,13 +37,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.agent.Holo
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 
 /** Saved settings of ULTRON's free on-device Voice Studio (replaces paid ElevenLabs). */
 object VoiceStudioPrefs {
     private fun sp(c: Context) = c.applicationContext.getSharedPreferences("voice_studio", Context.MODE_PRIVATE)
     fun voiceName(c: Context): String = sp(c).getString("voice", "") ?: ""
-    fun pitch(c: Context): Float = sp(c).getFloat("pitch", 0.8f)
-    fun rate(c: Context): Float = sp(c).getFloat("rate", 1.0f)
+    fun pitch(c: Context): Float = sp(c).getFloat("pitch", 0.5f)
+    fun rate(c: Context): Float = sp(c).getFloat("rate", 0.85f)
+    fun elevenKey(c: Context): String = sp(c).getString("el_key", "") ?: ""
+    fun voiceId(c: Context): String = sp(c).getString("el_voice", "") ?: ""
+    fun saveVoiceId(c: Context, key: String, id: String) {
+        sp(c).edit().putString("el_key", key.trim()).putString("el_voice", id.trim()).apply()
+        com.example.data.local.ApiKeys.studioEleven = key.trim()
+    }
     fun save(c: Context, voice: String, pitch: Float, rate: Float) {
         sp(c).edit().putString("voice", voice).putFloat("pitch", pitch).putFloat("rate", rate).apply()
     }
@@ -66,6 +76,10 @@ fun VoiceStudioScreen(onClose: () -> Unit) {
     var chosen by remember { mutableStateOf(VoiceStudioPrefs.voiceName(context)) }
     var voices by remember { mutableStateOf<List<Voice>>(emptyList()) }
     var note by remember { mutableStateOf("") }
+    var elKey by remember { mutableStateOf(VoiceStudioPrefs.elevenKey(context)) }
+    var elVoice by remember { mutableStateOf(VoiceStudioPrefs.voiceId(context)) }
+    var testing by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val engine = remember { arrayOfNulls<TextToSpeech>(1) }
     DisposableEffect(Unit) {
         engine[0] = TextToSpeech(context.applicationContext) { st ->
@@ -96,6 +110,31 @@ fun VoiceStudioScreen(onClose: () -> Unit) {
     ) {
         Text("ULTRON VOICE STUDIO", color = Holo.Cyan, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
         Text("Bilkul free, phone ke andar. Awaaz, gehraai (pitch) aur raftaar (speed) chuniye.", color = Holo.Ice, fontSize = 13.sp)
+
+        Text("Voice ID connect (optional)", color = Holo.Violet, fontWeight = FontWeight.Bold)
+        Text(
+            "ElevenLabs ke free account se apni pasand ki awaaz ka Voice ID yahan jodiye. Khaali chhodenge to free phone voice chalegi.",
+            color = Holo.Ice, fontSize = 12.sp
+        )
+        IdField("ElevenLabs API key", elKey, secret = true) { elKey = it }
+        IdField("Voice ID", elVoice) { elVoice = it }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "Daniel (deep calm) daalo", color = Holo.Cyan, fontSize = 12.sp,
+                modifier = Modifier.border(1.dp, Holo.Cyan, RoundedCornerShape(12.dp)).clickable { elVoice = "onwK4e9ZLuTAKqWW03F9" }.padding(10.dp)
+            )
+            Text(
+                if (testing) "Test ho raha hai…" else "▶ Test Voice ID", color = Holo.Pink, fontSize = 12.sp,
+                modifier = Modifier.border(1.dp, Holo.Pink, RoundedCornerShape(12.dp)).clickable {
+                    if (testing) return@clickable
+                    testing = true; note = ""
+                    scope.launch {
+                        note = withContext(Dispatchers.IO) { testVoiceId(context, elKey.trim(), elVoice.trim()) }
+                        testing = false
+                    }
+                }.padding(10.dp)
+            )
+        }
 
         Text("Presets", color = Holo.Violet, fontWeight = FontWeight.Bold)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -132,11 +171,58 @@ fun VoiceStudioScreen(onClose: () -> Unit) {
                 .background(Brush.horizontalGradient(listOf(Holo.Cyan, Holo.Violet)), RoundedCornerShape(16.dp))
                 .clickable {
                     VoiceStudioPrefs.save(context, chosen, pitch, rate)
-                    note = "Save ho gaya Boss! ULTRON ab isi awaaz mein bolega."
+                    VoiceStudioPrefs.saveVoiceId(context, elKey, elVoice)
+                    note = if (elKey.isNotBlank() && elVoice.isNotBlank()) "Save ho gaya Boss! ULTRON ab is Voice ID se bolega (agar ID na chali to phone voice)."
+                    else "Save ho gaya Boss! ULTRON ab isi awaaz mein bolega."
                 },
             contentAlignment = Alignment.Center
         ) { Text("Save voice", color = Color.White, fontWeight = FontWeight.Bold) }
         if (note.isNotBlank()) Text(note, color = Holo.Pink)
         Text("Close", color = Holo.Ice, modifier = Modifier.clickable(onClick = onClose).padding(8.dp))
     }
+}
+
+@Composable
+private fun IdField(label: String, value: String, secret: Boolean = false, onChange: (String) -> Unit) {
+    Column {
+        Text(label, color = Holo.Ice, fontSize = 12.sp)
+        Box(
+            Modifier.fillMaxWidth().border(1.dp, Holo.Cyan.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                .background(Color(0xFF061A33), RoundedCornerShape(12.dp)).padding(12.dp)
+        ) {
+            androidx.compose.foundation.text.BasicTextField(
+                value, onChange, singleLine = true,
+                visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation()
+                else androidx.compose.ui.text.input.VisualTransformation.None,
+                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 15.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(Holo.Cyan), modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+/** Speaks a short line with the given ElevenLabs voice ID and reports what happened. */
+private fun testVoiceId(context: Context, key: String, id: String): String {
+    if (key.isBlank() || id.isBlank()) return "API key aur Voice ID dono daaliye."
+    val body = org.json.JSONObject()
+        .put("text", "Namaste Boss. Main ULTRON hoon. Ye meri nayi gehri aur shaant awaaz hai.")
+        .put("model_id", "eleven_multilingual_v2")
+    val req = okhttp3.Request.Builder()
+        .url("https://api.elevenlabs.io/v1/text-to-speech/$id?output_format=mp3_44100_128")
+        .addHeader("xi-api-key", key).addHeader("Accept", "audio/mpeg")
+        .post(okhttp3.RequestBody.create("application/json".toMediaTypeOrNull(), body.toString())).build()
+    return try {
+        com.example.agent.AiProviders.http.newCall(req).execute().use { r ->
+            if (!r.isSuccessful) when (r.code) {
+                401 -> "API key galat hai (HTTP 401)."
+                402, 403 -> "Ye voice aapke free plan mein allowed nahi (HTTP ${r.code}). Library se koi free/default voice ka ID lijiye."
+                404 -> "Ye Voice ID nahi mila (HTTP 404). ID dobara check kijiye."
+                else -> "Voice test fail (HTTP ${r.code})."
+            } else {
+                val f = java.io.File(context.cacheDir, "voice_id_test.mp3").apply { writeBytes(r.body!!.bytes()) }
+                android.media.MediaPlayer().apply { setDataSource(f.absolutePath); prepare(); start() }
+                "Voice ID chal gaya Boss! Ab Save voice dabaiye."
+            }
+        }
+    } catch (e: Exception) { "Test fail: ${e.message?.take(100)}" }
 }

@@ -129,6 +129,9 @@ class ElevenLabsVoiceEngine(
     }
 
     suspend fun speak(text: String, voiceId: String, preferHindiLocale: Boolean = false) {
+        if (com.example.data.local.ApiKeys.studioEleven.isBlank())
+            com.example.data.local.ApiKeys.studioEleven = com.example.jarvis.VoiceStudioPrefs.elevenKey(context)
+        val studioVoice = com.example.jarvis.VoiceStudioPrefs.voiceId(context).ifBlank { voiceId }
         val clean = sanitize(text)
         if (clean.isBlank()) return
         interrupt()
@@ -140,7 +143,7 @@ class ElevenLabsVoiceEngine(
                 engineKind = SpeechEngineKind.ELEVENLABS,
                 statusMessage = "Synthesizing ElevenLabs voice…"
             )
-            val mp3 = synthesizeElevenLabs(clean, voiceId)
+            val mp3 = synthesizeElevenLabs(clean, studioVoice)
             if (mp3 != null) {
                 playFile(mp3)
                 return
