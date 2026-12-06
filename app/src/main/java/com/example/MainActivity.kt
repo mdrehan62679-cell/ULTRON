@@ -61,6 +61,13 @@ class MainActivity : ComponentActivity() {
                 t("note_save") { ft.saveNote(this@MainActivity, "Test Note", "Hello from ULTRON", "test") }
                 t("note_search") { ft.searchNotes(this@MainActivity, "ULTRON") }
                 t("gmail_unconfigured") { ft.gmail(this@MainActivity, true, 3, "") }
+                ft.WEB_TOOLS.forEach { (n, v) ->
+                    t("site $n") {
+                        val r = okhttp3.Request.Builder().url(v.first).header("User-Agent", "Mozilla/5.0 ULTRON").build()
+                        com.example.agent.AiProviders.http.newCall(r).execute().use { "HTTP " + it.code }
+                    }
+                }
+                t("guide") { ft.GUIDE.length.toString() + " chars" }
                 t("skills") { "count=" + ft.SKILLS.size + " tools=" + ft.WEB_TOOLS.size }
             }
         }

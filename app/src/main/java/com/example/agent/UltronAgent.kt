@@ -192,9 +192,10 @@ class UltronAgent private constructor(private val context: Context) {
         ToolDef("save_note", "Save a note into the Obsidian-style markdown vault.", listOf(p("title", "Title"), p("content", "Note body"), p("tags", "Comma separated tags", false))),
         ToolDef("search_notes", "Search saved Obsidian notes.", listOf(p("query", "Search text; empty = latest notes", false))),
         ToolDef("n8n_trigger", "Trigger the Boss's n8n automation workflow via webhook.", listOf(p("payload", "Message or JSON to send"))),
-        ToolDef("open_free_tool", "Open a free AI tool (Hedra, Hailuo, MiniMax, Vista, Ideogram, Open Code, Cline, Obsidian, Google Meet, n8n, Gemini). If a prompt is given it is copied to clipboard.",
+        ToolDef("open_free_tool", "Open a free AI tool (Hedra, Hailuo, MiniMax, Vista, Ideogram, Open Code, Cline, Aider, goose, Codex CLI, ComfyUI, Zed, Slidev, Presenton, Obsidian, Google Meet, n8n, Gemini). If a prompt is given it is copied to clipboard.",
             listOf(p("name", "Tool name"), p("prompt", "Ready-to-paste prompt for that tool", false))),
         ToolDef("run_skill", "Run a built-in skill: ${com.example.jarvis.FreeTools.SKILLS.keys.joinToString()}.", listOf(p("name", "Skill name"), p("input", "Input text/context"))),
+        ToolDef("free_tools_guide", "Explain which free AI tool/feature to use for which job (coding agents, slides, video, voice, notes).", emptyList()),
         ToolDef("morning_digest", "Boss's spoken briefing: weather + news + unread email.", emptyList()),
         ToolDef("meeting_notes", "Turn a meeting transcript/notes into structured minutes and save to Obsidian.", listOf(p("transcript", "Transcript or raw notes"))),
         ToolDef("design_ui", "Open Design: design a beautiful UI/website/poster prototype and open it as an app.", listOf(p("idea", "What to design"))),
@@ -247,6 +248,7 @@ class UltronAgent private constructor(private val context: Context) {
         "n8n_trigger" -> com.example.jarvis.FreeTools.n8n(context, a.optString("payload"))
         "open_free_tool" -> com.example.jarvis.FreeTools.openWebTool(context, a.optString("name"), a.optString("prompt"))
         "run_skill" -> com.example.jarvis.FreeTools.runSkill(a.optString("name"), a.optString("input"))
+        "free_tools_guide" -> com.example.jarvis.FreeTools.GUIDE
         "morning_digest" -> com.example.jarvis.FreeTools.digest(context)
         "meeting_notes" -> com.example.jarvis.FreeTools.meetingNotes(context, a.optString("transcript"))
         "design_ui" -> buildApp("A stunning, polished UI design prototype (Open Design style, interactive): " + a.optString("idea"))

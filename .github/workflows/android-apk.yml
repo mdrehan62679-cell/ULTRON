@@ -115,7 +115,7 @@ jobs:
             adb shell am force-stop com.aistudio.ultron.kxvqzm
             adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --es ultron_test_command "'youtube pe arijit singh ke gaane chalao'" ; sleep 10 ; adb exec-out screencap -p > shots/6_command_ai_nokey.png
             adb shell am force-stop com.aistudio.ultron.kxvqzm
-            adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --ez ultron_test_free true ; sleep 25 ; adb exec-out screencap -p > shots/7_free_tools.png
+            adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --ez ultron_test_free true ; sleep 70 ; adb exec-out screencap -p > shots/7_free_tools.png
             adb logcat -d -s UltronTest:I AndroidRuntime:E VoskWake:* UltronWake:* > shots/logcat.txt || true
             adb logcat -d | grep -E "FATAL EXCEPTION|com.example|ultron" | tail -n 200 > shots/crashes.txt || true
 

@@ -150,12 +150,34 @@ object FreeTools {
         "Obsidian" to ("https://obsidian.md" to "md.obsidian"),
         "Google Meet" to ("https://meet.google.com" to "com.google.android.apps.tachyon"),
         "n8n" to ("https://n8n.io" to ""),
-        "LanguageTool" to ("https://languagetool.org" to "")
+        "LanguageTool" to ("https://languagetool.org" to ""),
+        "ComfyUI" to ("https://github.com/Comfy-Org/ComfyUI" to ""),
+        "Codex CLI" to ("https://github.com/openai/codex" to ""),
+        "VoiceStudio PC" to ("https://github.com/debpalash/VoiceStudio" to ""),
+        "Zed" to ("https://github.com/zed-industries/zed" to ""),
+        "Voicebox" to ("https://github.com/jamiepine/voicebox" to ""),
+        "goose" to ("https://github.com/aaif-goose/goose" to ""),
+        "Aider" to ("https://github.com/Aider-AI/aider" to ""),
+        "Slidev" to ("https://github.com/slidevjs/slidev" to ""),
+        "Presenton" to ("https://github.com/presenton/presenton" to ""),
+        "Tabby" to ("https://github.com/TabbyML/tabby" to "")
     )
+
+    /** What to use for which job, and what ULTRON does itself when a tool only runs on a PC/server. */
+    const val GUIDE = "ULTRON ke free tools — kaam ke hisaab se:\n" +
+        "• Coding agent (OpenCode, Cline, Aider, goose, Codex CLI, Zed): laptop tools hain. Phone par ULTRON ka code_agent yahi kaam karta hai (code likhkar file mein save). Laptop ke liye link khul jata hai.\n" +
+        "• Presentation (Presenton, Slidev): ULTRON khud animated .pptx banata hai (create_presentation).\n" +
+        "• Meeting notes: meeting_notes tool, notes Obsidian format mein.\n" +
+        "• Read aloud / voice: Voice Studio + ElevenLabs voice ID, ya phone ki free awaaz.\n" +
+        "• Image: Nano Banana (generate_image). Video/ComfyUI/Hedra/Hailuo: web par kholte hain, ULTRON prompt likh deta hai.\n" +
+        "• Grammar: LanguageTool. Notes: Obsidian. Automation: n8n.\n" +
+        "• Tabby, HomeGlow: server tools hain, phone mein nahi chalte."
+
+    private fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
 
     /** Opens a free AI tool; if [prompt] is given, ULTRON copies it to the clipboard so Boss can paste it there. */
     fun openWebTool(c: Context, name: String, prompt: String = ""): String {
-        val key = WEB_TOOLS.keys.firstOrNull { it.equals(name.trim(), true) || name.contains(it, true) }
+        val key = WEB_TOOLS.keys.firstOrNull { norm(it) == norm(name) } ?: WEB_TOOLS.keys.firstOrNull { norm(name).contains(norm(it)) }
             ?: return "'$name' meri free tools list mein nahi hai. Options: ${WEB_TOOLS.keys.joinToString()}"
         val (url, pkg) = WEB_TOOLS.getValue(key)
         if (prompt.isNotBlank()) runCatching {
