@@ -124,7 +124,7 @@ fun ConnectDialog(
                 }
             }
             Text(
-                "Paste your keys once. They are saved only on this phone and sent only to Google and ElevenLabs.",
+                "Paste your keys once. They are saved only on this phone and sent only to Google (free Gemini).",
                 style = MaterialTheme.typography.bodySmall,
                 color = SteelBlue
             )
@@ -138,28 +138,8 @@ fun ConnectDialog(
                 }
             }
 
-            SectionCard("ELEVENLABS VOICE") {
-                KeyField("ElevenLabs API key", eleven, showKeys, secret = true) { eleven = it }
-                KeyField("Voice ID", voiceId, true, secret = false) { voiceId = it }
-                StatusLine(status.elevenLabsOk, status.elevenLabsMessage)
-                TextButton(onClick = { open("https://elevenlabs.io/app/voice-library") }) {
-                    Text("Find voice IDs on ElevenLabs", color = HoloCyan)
-                }
-            }
-
             SectionCard("DEEPSEEK (optional, for deep research)") {
                 KeyField("DeepSeek API key", deepSeek, showKeys, secret = true) { deepSeek = it }
-            }
-
-            SectionCard("ANTHROPIC CLAUDE (optional — coding, app building, writing)") {
-                KeyField("Claude API key", claude, showKeys, secret = true) { claude = it }
-                Text(
-                    "ULTRON khud chunega: coding/apps → Claude, web research → Gemini, backup → DeepSeek.",
-                    style = MaterialTheme.typography.bodySmall, color = SteelBlue
-                )
-                TextButton(onClick = { open("https://console.anthropic.com/settings/keys") }) {
-                    Text("Get a Claude key", color = HoloCyan)
-                }
             }
 
             SectionCard("OFFLINE MODE") {

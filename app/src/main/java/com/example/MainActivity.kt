@@ -51,6 +51,19 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        if (intent?.getBooleanExtra("ultron_test_free", false) == true) {
+            lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                val ft = com.example.jarvis.FreeTools
+                fun t(n: String, f: () -> String) = android.util.Log.i("UltronTest", "FREE $n = " + runCatching(f).getOrElse { "FAIL " + it }.take(240).replace("\n", " / "))
+                t("weather") { ft.weather("Bengaluru") }
+                t("news") { ft.news("India", 3) }
+                t("grammar") { ft.grammar("He go to school yesterday and buyed a apple.") }
+                t("note_save") { ft.saveNote(this@MainActivity, "Test Note", "Hello from ULTRON", "test") }
+                t("note_search") { ft.searchNotes(this@MainActivity, "ULTRON") }
+                t("gmail_unconfigured") { ft.gmail(this@MainActivity, true, 3, "") }
+                t("skills") { "count=" + ft.SKILLS.size + " tools=" + ft.WEB_TOOLS.size }
+            }
+        }
         if (intent?.getBooleanExtra("ultron_demo_overlay", false) == true) {
             window.decorView.postDelayed({ startActivity(
                 android.content.Intent(this, com.example.agent.UltronOverlayActivity::class.java)

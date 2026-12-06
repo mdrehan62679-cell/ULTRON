@@ -253,6 +253,7 @@ class ElevenLabsVoiceEngine(
         if ((tts?.isLanguageAvailable(targetLocale) ?: -1) >= TextToSpeech.LANG_AVAILABLE) {
             tts?.language = targetLocale
         }
+        tts?.let { com.example.jarvis.VoiceStudioPrefs.apply(context, it) }
         _outputState.value = VoiceOutputState(
             isSynthesizing = false,
             isSpeaking = true,

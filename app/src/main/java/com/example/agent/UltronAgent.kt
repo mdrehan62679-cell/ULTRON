@@ -137,7 +137,10 @@ class UltronAgent private constructor(private val context: Context) {
               Gemini+Google Search (live facts) or DeepSeek (backup). Use research for anything current.
             - create_presentation, generate_image, build_app are full pipelines — call them once with rich details.
             - When the Boss shares a lasting personal fact or preference, call remember_fact.
-            - read_notifications reads recent Gmail/WhatsApp/SMS notifications.
+            - read_notifications reads recent Gmail/WhatsApp/SMS notifications; read_gmail reads the real inbox.
+            - Free tools you have: weather, news, grammar_check (LanguageTool), save_note/search_notes (Obsidian vault),
+              n8n_trigger, run_skill (20 skills), morning_digest, meeting_notes, design_ui (Open Design), code_agent (Open Code/Cline),
+              generate_image (Nano Banana), open_free_tool (Hedra, Hailuo, MiniMax, Vista, Ideogram — web-only tools: write the best prompt and open them).
             - Report exactly what tools returned; never invent results. If Android blocks something
               (e.g. silently sending email), do the closest thing and say so in one line.
         """.trimIndent()
@@ -180,7 +183,23 @@ class UltronAgent private constructor(private val context: Context) {
         ToolDef("generate_image", "Generate an AI image and save it to the gallery.", listOf(p("prompt", "Detailed description"))),
         ToolDef("build_app", "Write a complete working mini app/game/tool and launch it on the phone.", listOf(p("idea", "What the app should do"))),
         ToolDef("remember_fact", "Save a lasting fact/preference about the Boss to long-term memory.", listOf(p("fact", "The fact, short"))),
-        ToolDef("forget_fact", "Delete memories containing a keyword.", listOf(p("keyword", "Keyword")))
+        ToolDef("forget_fact", "Delete memories containing a keyword.", listOf(p("keyword", "Keyword"))),
+        ToolDef("weather", "Live weather and today's forecast for a city (free Open-Meteo).", listOf(p("city", "City name; empty = Boss's default city", false))),
+        ToolDef("news", "Latest news headlines on a topic (Google News).", listOf(p("topic", "Topic, e.g. cricket, AI, India"))),
+        ToolDef("read_gmail", "Read the Boss's real Gmail inbox (needs Gmail App Password in Hub). Use for 'mere emails padho'.",
+            listOf(pb("unread_only", "true = only unread", false), pi("limit", "How many emails, default 5", false), p("query", "Optional sender/subject filter", false))),
+        ToolDef("grammar_check", "Check and fix grammar/spelling with LanguageTool (free). Returns corrected text.", listOf(p("text", "Text to check"))),
+        ToolDef("save_note", "Save a note into the Obsidian-style markdown vault.", listOf(p("title", "Title"), p("content", "Note body"), p("tags", "Comma separated tags", false))),
+        ToolDef("search_notes", "Search saved Obsidian notes.", listOf(p("query", "Search text; empty = latest notes", false))),
+        ToolDef("n8n_trigger", "Trigger the Boss's n8n automation workflow via webhook.", listOf(p("payload", "Message or JSON to send"))),
+        ToolDef("open_free_tool", "Open a free AI tool (Hedra, Hailuo, MiniMax, Vista, Ideogram, Open Code, Cline, Obsidian, Google Meet, n8n, Gemini). If a prompt is given it is copied to clipboard.",
+            listOf(p("name", "Tool name"), p("prompt", "Ready-to-paste prompt for that tool", false))),
+        ToolDef("run_skill", "Run a built-in skill: ${com.example.jarvis.FreeTools.SKILLS.keys.joinToString()}.", listOf(p("name", "Skill name"), p("input", "Input text/context"))),
+        ToolDef("morning_digest", "Boss's spoken briefing: weather + news + unread email.", emptyList()),
+        ToolDef("meeting_notes", "Turn a meeting transcript/notes into structured minutes and save to Obsidian.", listOf(p("transcript", "Transcript or raw notes"))),
+        ToolDef("design_ui", "Open Design: design a beautiful UI/website/poster prototype and open it as an app.", listOf(p("idea", "What to design"))),
+        ToolDef("code_agent", "Open Code / Cline style coding agent: write code for a task and save it as a file in Downloads/ULTRON.",
+            listOf(p("task", "Complete coding task"), p("filename", "File name with extension, e.g. app.py")))
     )
 
     private fun statusFor(tool: String) = when (tool) {
@@ -219,6 +238,19 @@ class UltronAgent private constructor(private val context: Context) {
         "build_app" -> buildApp(a.optString("idea"))
         "remember_fact" -> memory.addFact(a.optString("fact"))
         "forget_fact" -> memory.forget(a.optString("keyword"))
+        "weather" -> com.example.jarvis.FreeTools.weather(a.optString("city").ifBlank { com.example.jarvis.JarvisPrefs(context).city })
+        "news" -> com.example.jarvis.FreeTools.news(a.optString("topic"))
+        "read_gmail" -> com.example.jarvis.FreeTools.gmail(context, a.optBoolean("unread_only", true), a.optInt("limit", 5), a.optString("query"))
+        "grammar_check" -> com.example.jarvis.FreeTools.grammar(a.optString("text"))
+        "save_note" -> com.example.jarvis.FreeTools.saveNote(context, a.optString("title"), a.optString("content"), a.optString("tags"))
+        "search_notes" -> com.example.jarvis.FreeTools.searchNotes(context, a.optString("query"))
+        "n8n_trigger" -> com.example.jarvis.FreeTools.n8n(context, a.optString("payload"))
+        "open_free_tool" -> com.example.jarvis.FreeTools.openWebTool(context, a.optString("name"), a.optString("prompt"))
+        "run_skill" -> com.example.jarvis.FreeTools.runSkill(a.optString("name"), a.optString("input"))
+        "morning_digest" -> com.example.jarvis.FreeTools.digest(context)
+        "meeting_notes" -> com.example.jarvis.FreeTools.meetingNotes(context, a.optString("transcript"))
+        "design_ui" -> buildApp("A stunning, polished UI design prototype (Open Design style, interactive): " + a.optString("idea"))
+        "code_agent" -> codeAgent(a.optString("task"), a.optString("filename", "code.txt").ifBlank { "code.txt" })
         else -> "Unknown tool $name"
     }
 
@@ -469,6 +501,18 @@ class UltronAgent private constructor(private val context: Context) {
         )
         runCatching { phone.saveFile(html.toByteArray(), "$name.html", "text/html") }
         return "Built by $who and launched app '$name'. Saved in ULTRON > Apps and Downloads/ULTRON/$name.html."
+    }
+
+    private fun codeAgent(task: String, filename: String): String {
+        val (who, raw) = AiProviders.expert(
+            "$task\nOutput ONLY the complete code for the file '$filename', no explanation.", "coding",
+            "You are an expert software engineer (Open Code / Cline style)."
+        )
+        val t0 = raw.trim()
+        val code = (if (t0.startsWith("```")) t0.substringAfter("\n", t0).substringBeforeLast("```") else t0).trim().ifBlank { t0 }
+        val name = safeName(filename.substringBeforeLast('.')) + "." + filename.substringAfterLast('.', "txt").take(6)
+        runCatching { phone.saveFile(code.toByteArray(), name, "application/octet-stream") }
+        return "Code likha ($who) aur Downloads/ULTRON/$name mein save kiya. Shuruaat:\n" + code.take(500)
     }
 
     private fun cleanJson(raw: String): String {

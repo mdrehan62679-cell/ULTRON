@@ -58,7 +58,14 @@ fun UltronModeBar(active: Boolean, onToggle: (Boolean) -> Unit) {
         androidx.compose.ui.window.Dialog(
             onDismissRequest = { voiceOpen = false },
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-        ) { VoiceDesignerScreen(onClose = { voiceOpen = false }) }
+        ) { com.example.jarvis.VoiceStudioScreen(onClose = { voiceOpen = false }) }
+    }
+    var hubOpen by remember { mutableStateOf(false) }
+    if (hubOpen) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { hubOpen = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) { com.example.jarvis.JarvisHubScreen(onClose = { hubOpen = false }, onVoice = { hubOpen = false; voiceOpen = true }) }
     }
     val isOwner = remember { com.example.license.License.isOwner(context) }
     val roleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
@@ -150,6 +157,10 @@ fun UltronModeBar(active: Boolean, onToggle: (Boolean) -> Unit) {
                 modifier = Modifier.clickable { ownerOpen = true }.padding(6.dp)
             )
         }
+        Text(
+            "Hub", color = Color(0xFF7CFFB2), fontSize = 12.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.clickable { hubOpen = true }.padding(6.dp)
+        )
         Text(
             "Voice", color = Color(0xFFB388FF), fontSize = 12.sp,
             modifier = Modifier.clickable { voiceOpen = true }.padding(6.dp)

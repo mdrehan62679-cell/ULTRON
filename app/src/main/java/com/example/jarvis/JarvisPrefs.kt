@@ -27,8 +27,7 @@ class JarvisPrefs(context: Context) {
     val pairCode: String
         get() = s("pair_code").ifBlank { (100000 + java.security.SecureRandom().nextInt(900000)).toString().also { put("pair_code", it) } }
 
-    var offlineModelUrl: String
-        get() = s("offline_url", OfflineBrain.DEFAULT_MODEL_URL); set(v) = put("offline_url", v.trim())
+    var n8nUrl: String get() = s("n8n_url"); set(v) = put("n8n_url", v.trim())
 
     fun array(key: String): JSONArray = runCatching { JSONArray(s(key, "[]")) }.getOrDefault(JSONArray())
     fun saveArray(key: String, a: JSONArray) = put(key, a.toString())
