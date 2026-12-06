@@ -195,6 +195,14 @@ class UltronAgent private constructor(private val context: Context) {
         ToolDef("open_free_tool", "Open a free AI tool (Hedra, Hailuo, MiniMax, Vista, Ideogram, Open Code, Cline, Aider, goose, Codex CLI, ComfyUI, Zed, Slidev, Presenton, Obsidian, Google Meet, n8n, Gemini). If a prompt is given it is copied to clipboard.",
             listOf(p("name", "Tool name"), p("prompt", "Ready-to-paste prompt for that tool", false))),
         ToolDef("run_skill", "Run a built-in skill: ${com.example.jarvis.FreeTools.SKILLS.keys.joinToString()}.", listOf(p("name", "Skill name"), p("input", "Input text/context"))),
+        ToolDef("create_document", "Create a Word (.docx), PDF or Excel (.xlsx) file and open it. Use for reports, assignments, letters, resumes, project reports, tables, budgets, marksheets.",
+            listOf(p("request", "Exactly what the document/sheet should contain"), p("kind", "word, pdf or excel"), pb("research", "true if live web facts are needed", false))),
+        ToolDef("design_poster", "Canva-like: design a poster/Instagram post/thumbnail/banner/logo and open it in the Design Studio editor so Boss can edit and export PNG.",
+            listOf(p("idea", "What to design, with the text to show"), p("size", "instagram, story, thumbnail, poster, banner or logo", false))),
+        ToolDef("open_design_studio", "Open the blank Design Studio (Canva-like editor).", emptyList()),
+        ToolDef("open_eee_lab", "Open the EEE Lab: ready simulations (Ohm/series-parallel, RC/RL transient, RLC resonance, AC phasors, 3-phase, rectifier, transformer, DC motor, PID).", emptyList()),
+        ToolDef("simulate_eee", "Build a custom interactive EEE/electronics/physics simulation (sliders + live graphs) for a project, e.g. buck converter, solar panel I-V curve, BJT amplifier, induction motor.", listOf(p("topic", "What to simulate, with parameters"))),
+        ToolDef("build_website", "Build a complete responsive multi-section website and open it (also saved to Downloads).", listOf(p("brief", "Business/topic and what the site needs"))),
         ToolDef("free_tools_guide", "Explain which free AI tool/feature to use for which job (coding agents, slides, video, voice, notes).", emptyList()),
         ToolDef("morning_digest", "Boss's spoken briefing: weather + news + unread email.", emptyList()),
         ToolDef("meeting_notes", "Turn a meeting transcript/notes into structured minutes and save to Obsidian.", listOf(p("transcript", "Transcript or raw notes"))),
@@ -248,6 +256,14 @@ class UltronAgent private constructor(private val context: Context) {
         "n8n_trigger" -> com.example.jarvis.FreeTools.n8n(context, a.optString("payload"))
         "open_free_tool" -> com.example.jarvis.FreeTools.openWebTool(context, a.optString("name"), a.optString("prompt"))
         "run_skill" -> com.example.jarvis.FreeTools.runSkill(a.optString("name"), a.optString("input"))
+        "create_document" -> createDocument(a.optString("request"), a.optString("kind", "word"), a.optBoolean("research", false))
+        "design_poster" -> designPoster(a.optString("idea"), a.optString("size", "instagram"))
+        "open_design_studio" -> openAsset("design_editor.html", "Design_Studio", null)
+        "open_eee_lab" -> openAsset("eee_lab.html", "EEE_Lab", null)
+        "simulate_eee" -> buildApp("An interactive ELECTRICAL/ELECTRONICS SIMULATION for a student project: " + a.optString("topic") +
+            ". Use <canvas> live graphs and range sliders for every parameter, show computed values (voltage, current, power, efficiency, etc.) with correct physics formulas and units, " +
+            "recompute on every slider change, plus a short 'theory' panel with the equations used.")
+        "build_website" -> buildApp("A complete, professional, responsive multi-section WEBSITE (sticky nav, hero, features, about, gallery/cards, pricing or testimonials, contact form, footer, smooth scroll, animations) for: " + a.optString("brief"))
         "free_tools_guide" -> com.example.jarvis.FreeTools.GUIDE
         "morning_digest" -> com.example.jarvis.FreeTools.digest(context)
         "meeting_notes" -> com.example.jarvis.FreeTools.meetingNotes(context, a.optString("transcript"))
@@ -505,6 +521,89 @@ class UltronAgent private constructor(private val context: Context) {
         )
         runCatching { phone.saveFile(html.toByteArray(), "$name.html", "text/html") }
         return "Built by $who and launched app '$name'. Saved in ULTRON > Apps and Downloads/ULTRON/$name.html."
+    }
+
+    private fun launchMini(name: String) = context.startActivity(
+        android.content.Intent(context, MiniAppActivity::class.java).putExtra(MiniAppActivity.EXTRA_NAME, name).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    )
+
+    /** Copies a bundled page into My Apps (optionally with a design injected) and opens it. */
+    private fun openAsset(asset: String, name: String, design: String?): String {
+        var html = context.assets.open(asset).bufferedReader().use { it.readText() }
+        if (design != null) html = html.replaceFirst("<script>\n(function(){", "<script>window.__DESIGN__=$design;</script>\n<script>\n(function(){")
+        MiniAppStore.save(context, name, html)
+        launchMini(name)
+        return "Opened '$name' (saved in ULTRON > Apps)."
+    }
+
+    private fun designPoster(idea: String, size: String): String {
+        val dim = when (size.lowercase()) {
+            "story", "reel" -> 1080 to 1920; "thumbnail", "youtube" -> 1280 to 720; "poster", "a4" -> 794 to 1123
+            "banner" -> 1200 to 628; "logo" -> 500 to 500; else -> 1080 to 1080
+        }
+        val prompt = """
+            Design a visually striking ${dim.first}x${dim.second} px graphic for: $idea
+            Return ONLY JSON: {"w":${dim.first},"h":${dim.second},"bg":"#hex","bg2":"#hex or null","els":[...]}
+            Each element: text -> {"type":"text","text":string,"x":n,"y":n,"w":n (box width),"size":n (font px),"font":"sans-serif|serif|monospace|Impact|cursive","color":"#hex","bold":bool,"italic":bool,"align":"left|center|right"}
+            shapes -> {"type":"rect|circle|star","x":n,"y":n,"w":n,"h":n,"fill":"#hex","fill2":"#hex or omit","radius":n,"op":10-100}
+            Use 6-10 elements: big bold headline, supporting line, call-to-action button (rect + text), decorative translucent circles. Keep all text inside the canvas, strong contrast, large type.
+            Use the language of the request. Elements are drawn in order (first = back).
+        """.trimIndent()
+        val raw = if (AiProviders.hasGemini()) AiProviders.geminiText(prompt, json = true) else AiProviders.expert(prompt, "general").second
+        val json = cleanJson(raw)
+        JSONObject(json)  // validate
+        return openAsset("design_editor.html", "Design_" + safeName(idea.take(24)), json.replace("</", "<\\/")) + " Edit karke ⬇ Save PNG dabaiye (Pictures/ULTRON)."
+    }
+
+    private fun createDocument(request: String, kind: String, research: Boolean): String {
+        val k = kind.lowercase()
+        if (k.startsWith("ex") || k.contains("sheet")) {
+            val prompt = """
+                Create the spreadsheet content for: $request
+                Return ONLY JSON: {"title": string, "sheets": [{"name": string, "rows": [[string|number, ...], ...]}]}
+                First row of each sheet = column headers. Use real formulas as strings starting with "=" (e.g. "=B2*C2", "=SUM(D2:D10)") for totals.
+                Realistic, complete data (at least 8 rows unless asked otherwise).
+            """.trimIndent()
+            val raw = if (AiProviders.hasGemini()) AiProviders.geminiText(prompt, json = true) else AiProviders.expert(prompt, "general").second
+            val j = JSONObject(cleanJson(raw))
+            val arr = j.optJSONArray("sheets") ?: JSONArray()
+            val sheets = (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i); val rows = o.optJSONArray("rows") ?: JSONArray()
+                OfficeBuilder.Sheet(o.optString("name", "Sheet${i + 1}"), (0 until rows.length()).map { r ->
+                    val row = rows.optJSONArray(r) ?: JSONArray()
+                    (0 until row.length()).map { c -> row.opt(c)?.toString().orEmpty().let { if (it == "null") "" else it } }
+                })
+            }
+            if (sheets.isEmpty()) return "ERROR: could not build the sheet"
+            val name = safeName(j.optString("title", request.take(30))) + ".xlsx"
+            return saveAndOpen(OfficeBuilder.buildXlsx(sheets), name, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Excel sheet (${sheets.size} sheet)")
+        }
+        val facts = if (research) runCatching { research("Facts, data and examples for: $request") }.getOrDefault("") else ""
+        val prompt = """
+            Write a complete, professional document for: $request
+            ${if (facts.isNotBlank()) "Use these researched facts:
+$facts
+" else ""}
+            Format in simple Markdown ONLY: first line "# Title", then "## Section" headings, normal paragraphs, "- " bullets, "1. " numbered steps,
+            and tables as | a | b | rows with a |---|---| separator when useful. Be thorough, specific and well-structured, correct grammar,
+            in the language of the request (English by default). No code fences.
+        """.trimIndent()
+        val md = (if (AiProviders.hasGemini()) AiProviders.geminiText(prompt, fast = false) else AiProviders.expert(prompt, "writing").second)
+            .trim().removePrefix("```markdown").removePrefix("```").removeSuffix("```").trim()
+        val title = md.lineSequence().firstOrNull { it.startsWith("# ") }?.removePrefix("# ")?.trim() ?: request.take(40)
+        val all = OfficeBuilder.parseMarkdown(md)
+        val blocks = if ((all.firstOrNull() as? Block.Heading)?.level == 1) all.drop(1) else all
+        val name = safeName(title)
+        return if (k.contains("pdf"))
+            saveAndOpen(PdfBuilder.build(title, blocks), "$name.pdf", "application/pdf", "PDF")
+        else saveAndOpen(OfficeBuilder.buildDocx(title, blocks), "$name.docx",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "Word document")
+    }
+
+    private fun saveAndOpen(bytes: ByteArray, name: String, mime: String, label: String): String {
+        val uri = phone.saveFile(bytes, name, mime)
+        val opened = phone.openFile(uri, mime)
+        return "$label bana diya: Downloads/ULTRON/$name" + (if (opened) " (khol diya)." else ". Ise kholne ke liye Word/Excel/PDF viewer app chahiye.")
     }
 
     private fun codeAgent(task: String, filename: String): String {

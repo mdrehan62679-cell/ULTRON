@@ -1,0 +1,70 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>ULTRON EEE Lab</title>
+<style>
+:root{--bg:#050d1c;--pn:#0a1c36;--ln:#1d4a7a;--cy:#00e5ff;--vi:#8e5cff;--pk:#ff4d9d;--tx:#e8f4ff;--gd:#ffc857}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,sans-serif}
+header{padding:10px 14px;color:var(--cy);font-weight:800;letter-spacing:2px;font-size:15px}
+nav{display:flex;gap:6px;overflow-x:auto;padding:0 10px 8px}
+nav button{flex:0 0 auto;background:#0f2b50;color:var(--tx);border:1px solid var(--ln);border-radius:20px;padding:8px 14px;font-size:13px}
+nav button.on{background:linear-gradient(90deg,var(--cy),var(--vi));border:0;font-weight:700;color:#fff}
+.card{margin:8px 10px;padding:12px;background:var(--pn);border:1px solid var(--ln);border-radius:14px}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px}.row label{flex:0 0 118px;color:#9fc3e8}
+.row input[type=range]{flex:1}.row span{flex:0 0 70px;text-align:right;color:var(--gd);font-family:monospace}
+canvas{width:100%;height:230px;background:#020814;border-radius:10px;display:block}
+.out{font-family:monospace;color:var(--cy);font-size:13px;line-height:1.6;margin-top:6px}
+select{background:#0f2b50;color:var(--tx);border:1px solid var(--ln);border-radius:8px;padding:6px}
+h3{margin:0 0 6px;font-size:14px;color:var(--gd)}.note{font-size:11px;color:#7fa6c9;margin-top:6px}
+</style></head><body>
+<header>ULTRON • EEE LAB</header>
+<nav id="nav"></nav><div id="view"></div>
+<script>
+var PI=Math.PI,$=function(i){return document.getElementById(i)};
+function fmt(v,u){var a=Math.abs(v);if(a===0)return '0 '+u;if(a>=1e6)return (v/1e6).toFixed(2)+' M'+u;if(a>=1e3)return (v/1e3).toFixed(2)+' k'+u;if(a>=1)return v.toFixed(2)+' '+u;if(a>=1e-3)return (v*1e3).toFixed(2)+' m'+u;if(a>=1e-6)return (v*1e6).toFixed(2)+' µ'+u;return (v*1e9).toFixed(2)+' n'+u}
+function slider(id,label,min,max,val,step,unit,log){return '<div class="row"><label>'+label+'</label><input type="range" id="'+id+'" min="'+min+'" max="'+max+'" step="'+(step||'any')+'" value="'+val+'"><span id="'+id+'v"></span></div>'}
+function gv(id,log,unit){var v=+$(id).value;if(log)v=Math.pow(10,v);$(id+'v').textContent=unit?fmt(v,unit):v.toFixed(2);return v}
+function plot(cv,series,opt){var c=cv.getContext('2d'),W=cv.width=cv.clientWidth*2,H=cv.height=cv.clientHeight*2;c.clearRect(0,0,W,H);c.font='20px monospace';
+ var x0=opt.x0,x1=opt.x1,mn=1e99,mx=-1e99;series.forEach(function(s){s.y.forEach(function(v){if(isFinite(v)){mn=Math.min(mn,v);mx=Math.max(mx,v)}})});if(opt.ymin!=null)mn=opt.ymin;if(opt.ymax!=null)mx=opt.ymax;if(mx-mn<1e-12){mx=mn+1}var pad=(mx-mn)*.08;mn-=pad;mx+=pad;
+ var L=70,B=40,T=14,R=14,pw=W-L-R,ph=H-T-B;c.strokeStyle='#14385f';c.lineWidth=1;c.fillStyle='#7fa6c9';
+ for(var i=0;i<=4;i++){var y=T+ph*i/4;c.beginPath();c.moveTo(L,y);c.lineTo(W-R,y);c.stroke();c.fillText((mx-(mx-mn)*i/4).toPrecision(3),4,y+6)}
+ for(var i=0;i<=4;i++){var x=L+pw*i/4;c.beginPath();c.moveTo(x,T);c.lineTo(x,T+ph);c.stroke();c.fillText((x0+(x1-x0)*i/4).toPrecision(3),x-20,H-12)}
+ if(mn<0&&mx>0){var zy=T+ph*(mx/(mx-mn));c.strokeStyle='#2a5e94';c.beginPath();c.moveTo(L,zy);c.lineTo(W-R,zy);c.stroke()}
+ series.forEach(function(s){c.strokeStyle=s.c;c.lineWidth=3;c.beginPath();var n=s.y.length;for(var i=0;i<n;i++){var x=L+pw*i/(n-1),y=T+ph*(mx-s.y[i])/(mx-mn);i?c.lineTo(x,y):c.moveTo(x,y)}c.stroke()});
+ var lx=L+10;series.forEach(function(s){c.fillStyle=s.c;c.fillText(s.n,lx,T+24);lx+=s.n.length*13+24});
+ if(opt.xl){c.fillStyle='#7fa6c9';c.fillText(opt.xl,W-R-opt.xl.length*12,H-12)}}
+var M={};
+M['Ohm / Network']=function(){return '<div class="card"><h3>Ohm\'s Law, Series & Parallel</h3>'+slider('v','Voltage (V)',1,48,12,0.5)+slider('r1','R1 (Ω)',1,1000,100,1)+slider('r2','R2 (Ω)',1,1000,220,1)+slider('r3','R3 (Ω)',1,1000,330,1)+'<div class="out" id="o"></div><div class="note">Series: R1+R2+R3. Parallel: 1/ΣR⁻¹. Power P = V·I.</div></div>'};
+M['Ohm / Network'].run=function(){var v=+gv('v'),a=+gv('r1'),b=+gv('r2'),c=+gv('r3');var rs=a+b+c,rp=1/(1/a+1/b+1/c);
+ $('o').innerHTML='SERIES: Rtotal='+rs.toFixed(1)+' Ω<br>I='+(v/rs*1000).toFixed(2)+' mA &nbsp;P='+(v*v/rs).toFixed(3)+' W<br>V1='+(v*a/rs).toFixed(2)+' V, V2='+(v*b/rs).toFixed(2)+' V, V3='+(v*c/rs).toFixed(2)+' V<br><br>PARALLEL: Rtotal='+rp.toFixed(2)+' Ω<br>Itotal='+(v/rp*1000).toFixed(2)+' mA &nbsp;P='+(v*v/rp).toFixed(3)+' W<br>I1='+(v/a*1000).toFixed(2)+' mA, I2='+(v/b*1000).toFixed(2)+' mA, I3='+(v/c*1000).toFixed(2)+' mA'};
+M['RC / RL Transient']=function(){return '<div class="card"><h3>RC & RL Step Response</h3><select id="kind"><option>RC charging</option><option>RC discharging</option><option>RL rise</option><option>RL decay</option></select>'+slider('v','Source (V)',1,24,10,0.5)+slider('r','R (log Ω)',1,5,3,0.01)+slider('x','C or L (log)',-9,-1,-5,0.01)+'<canvas id="plt"></canvas><div class="out" id="o"></div></div>'};
+M['RC / RL Transient'].run=function(){$('kind').onchange=M['RC / RL Transient'].run;var v=+gv('v'),r=gv('r',1,'Ω'),x=gv('x',1,'F or H'),k=$('kind').value,rc=k.indexOf('RC')==0,tau=rc?r*x:x/r;var N=200,t=[],y=[],y2=[];for(var i=0;i<N;i++){var tt=5*tau*i/(N-1);t.push(tt);var e=Math.exp(-tt/tau);var main=k=='RC charging'?v*(1-e):k=='RC discharging'?v*e:k=='RL rise'?v/r*(1-e):v/r*e;y.push(main)}
+ plot($('plt'),[{n:rc?'Vc (V)':'iL (A)',c:'#00e5ff',y:y}],{x0:0,x1:5*tau,xl:'t (s)'});$('o').innerHTML='τ = '+fmt(tau,'s')+'<br>99% settled in 5τ = '+fmt(5*tau,'s')};
+M['RLC Resonance']=function(){return '<div class="card"><h3>Series RLC — Frequency Response</h3>'+slider('r','R (Ω)',1,200,10,1)+slider('l','L (log H)',-5,-1,-3,0.01)+slider('c','C (log F)',-9,-4,-6.5,0.01)+'<canvas id="plt"></canvas><div class="out" id="o"></div></div>'};
+M['RLC Resonance'].run=function(){var R=+gv('r'),L=gv('l',1,'H'),C=gv('c',1,'F');var f0=1/(2*PI*Math.sqrt(L*C)),Q=Math.sqrt(L/C)/R,bw=f0/Q;var N=300,y=[],f1=f0*0.1,f2=f0*3;for(var i=0;i<N;i++){var f=f1+(f2-f1)*i/(N-1),w=2*PI*f,X=w*L-1/(w*C);y.push(1/Math.sqrt(R*R+X*X)*1000)}
+ plot($('plt'),[{n:'|I| (mA @1V)',c:'#ff4d9d',y:y}],{x0:f1,x1:f2,xl:'f (Hz)',ymin:0});$('o').innerHTML='f₀ = '+fmt(f0,'Hz')+'<br>Q = '+Q.toFixed(2)+' &nbsp;Bandwidth = '+fmt(bw,'Hz')+'<br>Imax = '+(1000/R).toFixed(1)+' mA at resonance'};
+M['AC & Phasors']=function(){return '<div class="card"><h3>AC Circuit — R + L + C (series)</h3>'+slider('v','Vrms (V)',1,240,230,1)+slider('f','Frequency (Hz)',10,500,50,1)+slider('r','R (Ω)',1,200,50,1)+slider('l','L (mH)',0,500,100,1)+slider('c','C (µF)',1,500,50,1)+'<canvas id="plt"></canvas><div class="out" id="o"></div></div>'};
+M['AC & Phasors'].run=function(){var V=+gv('v'),f=+gv('f'),R=+gv('r'),L=+gv('l')/1000,C=+gv('c')/1e6,w=2*PI*f,XL=w*L,XC=1/(w*C),X=XL-XC,Z=Math.hypot(R,X),ph=Math.atan2(X,R),I=V/Z;
+ $('lv').textContent=(+$('l').value)+' mH';var N=300,vt=[],it=[];for(var i=0;i<N;i++){var t=2/f*i/(N-1);vt.push(V*1.414*Math.sin(w*t));it.push(I*1.414*Math.sin(w*t-ph)*(V*1.414/Math.max(I*1.414,1e-9))*0+I*1.414*Math.sin(w*t-ph))}
+ var sc=V*1.414/Math.max(I*1.414,1e-9);plot($('plt'),[{n:'v(t)',c:'#00e5ff',y:vt},{n:'i(t) ×'+sc.toFixed(0),c:'#ffc857',y:it.map(function(a){return a*sc})}],{x0:0,x1:2/f*1000,xl:'t (ms)'});
+ $('o').innerHTML='XL='+XL.toFixed(1)+' Ω, XC='+XC.toFixed(1)+' Ω<br>|Z|='+Z.toFixed(1)+' Ω, φ='+(ph*180/PI).toFixed(1)+'° ('+(X>0?'lagging/inductive':X<0?'leading/capacitive':'resistive')+')<br>I='+I.toFixed(3)+' A, PF='+Math.cos(ph).toFixed(3)+'<br>P='+(V*I*Math.cos(ph)).toFixed(1)+' W, Q='+(V*I*Math.sin(ph)).toFixed(1)+' VAR, S='+(V*I).toFixed(1)+' VA'};
+M['3-Phase']=function(){return '<div class="card"><h3>3-Phase Supply</h3>'+slider('v','Line voltage VL (V)',100,690,415,1)+slider('r','Load R per phase (Ω)',5,200,40,1)+'<select id="cn"><option>Star (Y)</option><option>Delta (Δ)</option></select><canvas id="plt"></canvas><div class="out" id="o"></div></div>'};
+M['3-Phase'].run=function(){$('cn').onchange=M['3-Phase'].run;var VL=+gv('v'),R=+gv('r'),star=$('cn').value[0]=='S',Vph=star?VL/1.732:VL,Iph=Vph/R,IL=star?Iph:Iph*1.732,P=3*Vph*Iph;var N=300,a=[],b=[],c=[],pk=Vph*1.414;for(var i=0;i<N;i++){var t=i/(N-1)*2*PI;a.push(pk*Math.sin(t));b.push(pk*Math.sin(t-2*PI/3));c.push(pk*Math.sin(t+2*PI/3))}
+ plot($('plt'),[{n:'R',c:'#ff4d4d',y:a},{n:'Y',c:'#ffc857',y:b},{n:'B',c:'#4da3ff',y:c}],{x0:0,x1:360,xl:'angle °'});$('o').innerHTML='Vph='+Vph.toFixed(1)+' V, Iph='+Iph.toFixed(2)+' A, IL='+IL.toFixed(2)+' A<br>Total power P='+(P/1000).toFixed(2)+' kW (resistive, PF=1)'};
+M['Rectifier']=function(){return '<div class="card"><h3>Diode Rectifier + Filter</h3><select id="tp"><option>Half wave</option><option>Full wave</option></select>'+slider('v','Vpeak (V)',5,50,12,0.5)+slider('rl','Load R (Ω)',10,1000,100,1)+slider('c','Filter C (µF)',0,4700,470,10)+'<canvas id="plt"></canvas><div class="out" id="o"></div></div>'};
+M['Rectifier'].run=function(){$('tp').onchange=M['Rectifier'].run;var Vp=+gv('v'),R=+gv('rl'),C=+gv('c')/1e6,fw=$('tp').value[0]=='F',f=50,vd=0.7,dt=1e-4,T=0.06,n=Math.floor(T/dt),vin=[],vo=[],v=0;for(var i=0;i<n;i++){var t=i*dt,s=Vp*Math.sin(2*PI*f*t);var src=fw?Math.abs(s):Math.max(s,0);var tgt=Math.max(src-vd,0);if(C<=0){v=tgt}else{var dv=-v/(R*C)*dt;v=Math.max(v+dv,0);if(tgt>v)v=tgt}vin.push(s);vo.push(v)}
+ var last=vo.slice(Math.floor(n/2)),mx=Math.max.apply(null,last),mn=Math.min.apply(null,last),avg=last.reduce(function(a,b){return a+b},0)/last.length;
+ plot($('plt'),[{n:'Vin',c:'#4da3ff',y:vin},{n:'Vout',c:'#ff4d9d',y:vo}],{x0:0,x1:T*1000,xl:'t (ms)'});$('o').innerHTML='Vdc ≈ '+avg.toFixed(2)+' V<br>Ripple (p-p) ≈ '+(mx-mn).toFixed(2)+' V<br>Idc ≈ '+(avg/R*1000).toFixed(1)+' mA'};
+M['Transformer']=function(){return '<div class="card"><h3>Ideal Transformer + Regulation</h3>'+slider('v1','Primary V (V)',100,440,230,1)+slider('n1','Primary turns',50,2000,500,10)+slider('n2','Secondary turns',10,2000,100,10)+slider('rl','Load (Ω)',1,200,10,1)+slider('rs','Winding R (Ω, ref. sec.)',0,5,0.4,0.05)+'<div class="out" id="o"></div></div>'};
+M['Transformer'].run=function(){var V1=+gv('v1'),N1=+gv('n1'),N2=+gv('n2'),RL=+gv('rl'),Rs=+gv('rs'),a=N1/N2,E2=V1/a,I2=E2/(RL+Rs),V2=I2*RL,reg=(E2-V2)/V2*100,I1=I2/a;
+ $('o').innerHTML='Turns ratio a = '+a.toFixed(2)+' ('+(a>1?'step-down':a<1?'step-up':'1:1')+')<br>No-load V2 = '+E2.toFixed(1)+' V<br>On-load V2 = '+V2.toFixed(1)+' V, I2 = '+I2.toFixed(2)+' A<br>I1 = '+I1.toFixed(3)+' A<br>Output power = '+(V2*I2).toFixed(1)+' W, Cu loss = '+(I2*I2*Rs).toFixed(1)+' W<br>Efficiency ≈ '+(V2*I2/(V2*I2+I2*I2*Rs)*100).toFixed(1)+'%, Regulation = '+reg.toFixed(2)+'%'};
+M['DC Motor']=function(){return '<div class="card"><h3>DC Motor — Speed & Torque</h3>'+slider('v','Supply (V)',12,240,120,1)+slider('ra','Armature R (Ω)',0.1,5,0.8,0.05)+slider('k','Kϕ (V·s/rad)',0.1,2,0.6,0.01)+slider('tl','Load torque (N·m)',0,30,5,0.5)+'<canvas id="plt"></canvas><div class="out" id="o"></div></div>'};
+M['DC Motor'].run=function(){var V=+gv('v'),Ra=+gv('ra'),K=+gv('k'),TL=+gv('tl');var Ia=TL/K,w=(V-Ia*Ra)/K,rpm=w*60/(2*PI),P=TL*w,Pin=V*Ia,N=60,sp=[],tq=[],tmax=K*V/Ra;for(var i=0;i<N;i++){var T=tmax*i/(N-1);tq.push(T);sp.push(((V-T/K*Ra)/K)*60/(2*PI))}
+ plot($('plt'),[{n:'Speed (rpm) vs torque',c:'#00e5ff',y:sp}],{x0:0,x1:tmax,xl:'torque N·m',ymin:0});$('o').innerHTML='At load '+TL+' N·m:<br>Speed = '+rpm.toFixed(0)+' rpm, Ia = '+Ia.toFixed(2)+' A<br>Pout = '+P.toFixed(0)+' W, Pin = '+Pin.toFixed(0)+' W, η = '+(Pin>0?P/Pin*100:0).toFixed(1)+'%<br>Stall torque = '+tmax.toFixed(1)+' N·m'};
+M['PID Control']=function(){return '<div class="card"><h3>PID — Step response of 2nd-order plant</h3>'+slider('kp','Kp',0,20,4,0.1)+slider('ki','Ki',0,20,2,0.1)+slider('kd','Kd',0,5,0.5,0.05)+slider('z','Plant damping ζ',0.05,2,0.4,0.05)+'<canvas id="plt"></canvas><div class="out" id="o"></div><div class="note">Plant: G(s)=1/(s²+2ζs+1). Setpoint = 1.</div></div>'};
+M['PID Control'].run=function(){var kp=+gv('kp'),ki=+gv('ki'),kd=+gv('kd'),z=+gv('z');var dt=0.005,T=15,n=T/dt,x=0,v=0,I=0,pe=1,y=[],sp=[];var mx=0;for(var i=0;i<n;i++){var e=1-x;I+=e*dt;var d=(e-pe)/dt;pe=e;var u=kp*e+ki*I+kd*d;u=Math.max(-50,Math.min(50,u));var a=u-2*z*v-x;v+=a*dt;x+=v*dt;if(!isFinite(x)||Math.abs(x)>1e4){x=1e4}y.push(Math.max(-3,Math.min(5,x)));sp.push(1);mx=Math.max(mx,x)}
+ var last=y.slice(-100).reduce(function(a,b){return a+b},0)/100,st=-1;for(var i=n-1;i>=0;i--){if(Math.abs(y[i]-last)>0.02*Math.abs(last||1)){st=i;break}}
+ plot($('plt'),[{n:'setpoint',c:'#666',y:sp},{n:'output',c:'#ffc857',y:y}],{x0:0,x1:T,xl:'t (s)',ymin:-0.2,ymax:2});$('o').innerHTML='Overshoot = '+Math.max(0,(Math.min(mx,5)-1)*100).toFixed(0)+'%<br>Settling (±2%) ≈ '+(st<0?'0':(st*dt).toFixed(2))+' s<br>Final value = '+last.toFixed(3)+' (error '+((1-last)*100).toFixed(1)+'%)'};
+var cur=null;function show(k){cur=k;$('view').innerHTML=M[k]();var ins=$('view').querySelectorAll('input,select');var run=M[k].run;ins.forEach(function(e){e.oninput=run;e.onchange=run});run();Array.prototype.forEach.call($('nav').children,function(b){b.className=b.textContent===k?'on':''})}
+Object.keys(M).forEach(function(k){var b=document.createElement('button');b.textContent=k;b.onclick=function(){show(k)};$('nav').appendChild(b)});
+window.addEventListener('resize',function(){if(cur)M[cur].run()});show(Object.keys(M)[0]);
+window.__labReady=true;
+</script></body></html>

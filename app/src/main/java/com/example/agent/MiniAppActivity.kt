@@ -47,8 +47,31 @@ object MiniAppStore {
     fun delete(context: Context, name: String) = file(context, name).delete()
 }
 
+/** Lets in-app pages (Design Studio, generated apps) save files to the phone. */
+class UltronJsBridge(private val activity: android.app.Activity) {
+    @android.webkit.JavascriptInterface
+    fun savePng(dataUrl: String, name: String): String = runCatching {
+        val bytes = android.util.Base64.decode(dataUrl.substringAfter(","), android.util.Base64.DEFAULT)
+        PhoneActions(activity).saveFile(bytes, "$name.png", "image/png", pictures = true)
+        activity.runOnUiThread { android.widget.Toast.makeText(activity, "Saved: Pictures/ULTRON/$name.png", android.widget.Toast.LENGTH_LONG).show() }
+        "ok"
+    }.getOrElse { activity.runOnUiThread { android.widget.Toast.makeText(activity, "Save failed: ${it.message}", android.widget.Toast.LENGTH_LONG).show() }; "error" }
+
+    @android.webkit.JavascriptInterface
+    fun saveText(text: String, name: String): String = runCatching {
+        PhoneActions(activity).saveFile(text.toByteArray(), name, "application/octet-stream")
+        activity.runOnUiThread { android.widget.Toast.makeText(activity, "Saved: Downloads/ULTRON/$name", android.widget.Toast.LENGTH_LONG).show() }
+        "ok"
+    }.getOrDefault("error")
+}
+
 class MiniAppActivity : ComponentActivity() {
     companion object { const val EXTRA_NAME = "mini_app_name" }
+
+    private var chooserCb: android.webkit.ValueCallback<Array<android.net.Uri>>? = null
+    private val picker = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
+        chooserCb?.onReceiveValue(uri?.let { arrayOf(it) }); chooserCb = null
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -68,7 +91,16 @@ class MiniAppActivity : ComponentActivity() {
                             settings.domStorageEnabled = true
                             settings.allowFileAccess = true
                             webViewClient = WebViewClient()
-                            webChromeClient = WebChromeClient()
+                            addJavascriptInterface(UltronJsBridge(this@MiniAppActivity), "ULTRON")
+                            webChromeClient = object : WebChromeClient() {
+                                override fun onShowFileChooser(
+                                    w: WebView?, cb: android.webkit.ValueCallback<Array<android.net.Uri>>?,
+                                    p: FileChooserParams?
+                                ): Boolean {
+                                    chooserCb?.onReceiveValue(null); chooserCb = cb
+                                    picker.launch("image/*"); return true
+                                }
+                            }
                             loadUrl("file://" + MiniAppStore.file(ctx, open).absolutePath)
                         }
                     }

@@ -1,0 +1,126 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ULTRON Design Studio</title>
+<style>
+:root{--bg:#050d1c;--panel:#0a1c36;--line:#1d4a7a;--cy:#00e5ff;--vi:#8e5cff;--pk:#ff4d9d;--tx:#e8f4ff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:system-ui,sans-serif;overflow:hidden;touch-action:none}
+#app{display:flex;flex-direction:column;height:100%}
+.bar{display:flex;gap:6px;padding:6px 8px;background:var(--panel);border-bottom:1px solid var(--line);align-items:center;overflow-x:auto;white-space:nowrap;flex:0 0 auto}
+.bar.bottom{border-top:1px solid var(--line);border-bottom:0}
+button,select,input[type=color]{background:#0f2b50;color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:8px 11px;font-size:13px;min-height:38px}
+button.pri{background:linear-gradient(90deg,var(--cy),var(--vi));color:#fff;border:0;font-weight:700}
+button.danger{border-color:var(--pk);color:var(--pk)}
+input[type=color]{padding:2px;width:42px}
+input[type=range]{width:90px}
+label{font-size:11px;color:#8fb3d9;display:flex;flex-direction:column;gap:2px}
+#stage{flex:1 1 auto;position:relative;display:flex;align-items:center;justify-content:center;background:radial-gradient(#0b2444,#030914);min-height:0}
+canvas{box-shadow:0 0 30px #00e5ff44;background:#fff;touch-action:none}
+#props{display:none}
+#props.on{display:flex}
+h1{font-size:13px;margin:0 6px 0 0;color:var(--cy);letter-spacing:2px}
+</style></head><body><div id="app">
+<div class="bar"><h1>DESIGN STUDIO</h1>
+<select id="size"><option value="1080x1080">Instagram Post</option><option value="1080x1920">Story / Reel</option><option value="1280x720">YouTube Thumbnail</option><option value="794x1123">Poster A4</option><option value="1200x628">Banner</option><option value="500x500">Logo</option></select>
+<button id="undo">↶ Undo</button><button id="tpl">Templates</button><button class="pri" id="export">⬇ Save PNG</button></div>
+<div id="stage"><canvas id="c"></canvas></div>
+<div class="bar" id="props">
+<label>Color<input type="color" id="pFill"></label>
+<label>Text color<input type="color" id="pTxt"></label>
+<label>Size<input type="range" id="pSize" min="10" max="300"></label>
+<label>Rotate<input type="range" id="pRot" min="-180" max="180"></label>
+<label>Opacity<input type="range" id="pOp" min="5" max="100"></label>
+<select id="pFont"><option>sans-serif</option><option>serif</option><option>monospace</option><option>Impact</option><option>cursive</option></select>
+<button id="pB"><b>B</b></button><button id="pI"><i>I</i></button><button id="pA">≡</button>
+<button id="pUp">▲</button><button id="pDn">▼</button><button id="pDup">⧉</button><button class="danger" id="pDel">🗑</button>
+</div>
+<div class="bar bottom">
+<button id="aText">＋ Text</button><button id="aRect">▭</button><button id="aCirc">◯</button><button id="aStar">★</button><button id="aImg">🖼 Image</button>
+<label>Background<input type="color" id="bgc" value="#0b1d3a"></label><button id="bgg">Gradient</button>
+</div></div>
+<input type="file" id="file" accept="image/*" style="display:none">
+<script>
+(function(){
+var cv=document.getElementById('c'),ctx=cv.getContext('2d');
+var D={w:1080,h:1080,bg:'#0b1d3a',bg2:null,els:[]},sel=null,hist=[],scale=1,uid=1;
+function $(i){return document.getElementById(i)}
+function snap(){hist.push(JSON.stringify(D.els.map(function(e){var c=Object.assign({},e);delete c._img;return c})));if(hist.length>40)hist.shift()}
+function fit(){var st=$('stage'),a=Math.min((st.clientWidth-16)/D.w,(st.clientHeight-16)/D.h);scale=a;cv.width=D.w;cv.height=D.h;cv.style.width=D.w*a+'px';cv.style.height=D.h*a+'px';draw()}
+function FS(f){return f==='Impact'?"Impact,'Arial Black',sans-serif":f==='cursive'?"'Comic Sans MS',cursive":f}
+function wrap(e){ctx.font=(e.italic?'italic ':'')+(e.bold?'bold ':'')+e.size+'px '+FS(e.font);var out=[];String(e.text).split('\n').forEach(function(p){var line='';p.split(' ').forEach(function(w){var t=line?line+' '+w:w;if(ctx.measureText(t).width>e.w&&line){out.push(line);line=w}else line=t});out.push(line)});return out}
+function boxH(e){if(e.type==='text'){return wrap(e).length*e.size*1.2}return e.h}
+function path(e){var h=boxH(e);ctx.beginPath();
+ if(e.type==='circle'){ctx.ellipse(e.w/2,h/2,e.w/2,h/2,0,0,7)}
+ else if(e.type==='star'){var cx=e.w/2,cy=h/2,R=Math.min(e.w,h)/2,r=R*.42;for(var i=0;i<10;i++){var a=-Math.PI/2+i*Math.PI/5,rr=i%2?r:R;ctx[i?'lineTo':'moveTo'](cx+Math.cos(a)*rr,cy+Math.sin(a)*rr)}ctx.closePath()}
+ else if(e.radius){var r=Math.min(e.radius,e.w/2,h/2);ctx.moveTo(r,0);ctx.arcTo(e.w,0,e.w,h,r);ctx.arcTo(e.w,h,0,h,r);ctx.arcTo(0,h,0,0,r);ctx.arcTo(0,0,e.w,0,r);ctx.closePath()}
+ else ctx.rect(0,0,e.w,h)}
+function draw(){
+ var g;if(D.bg2){g=ctx.createLinearGradient(0,0,D.w*.6,D.h);g.addColorStop(0,D.bg);g.addColorStop(1,D.bg2)}else g=D.bg;
+ ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.fillStyle=g;ctx.fillRect(0,0,D.w,D.h);
+ D.els.forEach(function(e){var h=boxH(e);ctx.save();ctx.translate(e.x+e.w/2,e.y+h/2);ctx.rotate((e.rot||0)*Math.PI/180);ctx.translate(-e.w/2,-h/2);ctx.globalAlpha=(e.op==null?100:e.op)/100;
+  if(e.type==='text'){ctx.font=(e.italic?'italic ':'')+(e.bold?'bold ':'')+e.size+'px '+FS(e.font);ctx.fillStyle=e.color;ctx.textBaseline='top';ctx.textAlign=e.align||'left';var x=e.align==='center'?e.w/2:e.align==='right'?e.w:0;wrap(e).forEach(function(l,i){ctx.fillText(l,x,i*e.size*1.2)})}
+  else if(e.type==='image'){if(e._img&&e._img.complete)ctx.drawImage(e._img,0,0,e.w,e.h)}
+  else{path(e);if(e.fill2){var gg=ctx.createLinearGradient(0,0,e.w,h);gg.addColorStop(0,e.fill);gg.addColorStop(1,e.fill2);ctx.fillStyle=gg}else ctx.fillStyle=e.fill;ctx.fill();if(e.stroke){ctx.lineWidth=e.sw||4;ctx.strokeStyle=e.stroke;ctx.stroke()}}
+  ctx.restore()});
+ if(sel&&!exporting){var e=sel,h=boxH(e);ctx.save();ctx.translate(e.x+e.w/2,e.y+h/2);ctx.rotate((e.rot||0)*Math.PI/180);ctx.translate(-e.w/2,-h/2);ctx.globalAlpha=1;ctx.strokeStyle='#00e5ff';ctx.lineWidth=3/scale;ctx.setLineDash([10/scale,6/scale]);ctx.strokeRect(0,0,e.w,h);ctx.setLineDash([]);ctx.fillStyle='#00e5ff';var s=22/scale;ctx.fillRect(e.w-s/2,h-s/2,s,s);ctx.restore()}}
+var exporting=false;
+function add(e){snap();e.id=uid++;e.rot=0;e.op=100;D.els.push(e);sel=e;sync();draw()}
+function mk(t){var b={x:D.w*.2,y:D.h*.3,w:D.w*.4,h:D.w*.4};
+ if(t==='text')return Object.assign(b,{type:'text',text:'Your text here',size:Math.round(D.w/12),font:'sans-serif',color:'#ffffff',bold:true,align:'left',w:D.w*.6});
+ if(t==='rect')return Object.assign(b,{type:'rect',fill:'#00e5ff',radius:24});
+ if(t==='circle')return Object.assign(b,{type:'circle',fill:'#8e5cff'});
+ return Object.assign(b,{type:'star',fill:'#ffc857'})}
+$('aText').onclick=function(){add(mk('text'))};$('aRect').onclick=function(){add(mk('rect'))};$('aCirc').onclick=function(){add(mk('circle'))};$('aStar').onclick=function(){add(mk('star'))};
+$('aImg').onclick=function(){$('file').click()};
+$('file').onchange=function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var w=D.w*.6,h=w*im.height/im.width;add({type:'image',x:D.w*.2,y:D.h*.2,w:w,h:h,_img:im,src:r.result});draw()};im.src=r.result};r.readAsDataURL(f);this.value=''};
+$('bgc').oninput=function(){D.bg=this.value;D.bg2=null;draw()};
+$('bgg').onclick=function(){var p=[['#0b1d3a','#8e5cff'],['#ff4d9d','#ffc857'],['#00e5ff','#0b1d3a'],['#1f3a5f','#2e6dA4'],['#111','#444']],i=(D._gi=(D._gi||0)+1)%p.length;D.bg=p[i][0];D.bg2=p[i][1];draw()};
+$('undo').onclick=function(){if(!hist.length)return;var h=JSON.parse(hist.pop());D.els=h.map(function(e){if(e.src){var im=new Image();im.onload=draw;im.src=e.src;e._img=im}return e});sel=null;sync();draw()};
+$('size').onchange=function(){var p=this.value.split('x');D.w=+p[0];D.h=+p[1];fit()};
+function sync(){$('props').classList.toggle('on',!!sel);if(!sel)return;var e=sel;$('pFill').value=hex(e.fill||'#000000');$('pTxt').value=hex(e.color||'#ffffff');$('pSize').value=e.size||40;$('pRot').value=e.rot||0;$('pOp').value=e.op==null?100:e.op;$('pFont').value=e.font||'sans-serif'}
+function hex(c){return /^#[0-9a-f]{6}$/i.test(c)?c:'#000000'}
+function onp(id,f){$(id).oninput=function(){if(!sel)return;f(sel,this.value);draw()};$(id).onchange=snap}
+onp('pFill',function(e,v){if(e.type!=='text'&&e.type!=='image'){e.fill=v;e.fill2=null}else if(e.type==='text')e.color=v});onp('pTxt',function(e,v){e.color=v});
+onp('pSize',function(e,v){if(e.type==='text')e.size=+v;else{var r=e.h/e.w;e.w=+v*8;e.h=e.w*r}});onp('pRot',function(e,v){e.rot=+v});onp('pOp',function(e,v){e.op=+v});onp('pFont',function(e,v){e.font=v});
+$('pB').onclick=function(){if(sel){snap();sel.bold=!sel.bold;draw()}};$('pI').onclick=function(){if(sel){snap();sel.italic=!sel.italic;draw()}};
+$('pA').onclick=function(){if(sel){snap();sel.align=sel.align==='left'?'center':sel.align==='center'?'right':'left';draw()}};
+$('pUp').onclick=function(){if(!sel)return;snap();var i=D.els.indexOf(sel);if(i<D.els.length-1){D.els.splice(i,1);D.els.splice(i+1,0,sel);draw()}};
+$('pDn').onclick=function(){if(!sel)return;snap();var i=D.els.indexOf(sel);if(i>0){D.els.splice(i,1);D.els.splice(i-1,0,sel);draw()}};
+$('pDup').onclick=function(){if(!sel)return;snap();var c=Object.assign({},sel);c.id=uid++;c.x+=30;c.y+=30;D.els.push(c);sel=c;draw()};
+$('pDel').onclick=function(){if(!sel)return;snap();D.els.splice(D.els.indexOf(sel),1);sel=null;sync();draw()};
+// pointer interaction
+var drag=null;
+function pt(ev){var r=cv.getBoundingClientRect();return{x:(ev.clientX-r.left)/scale,y:(ev.clientY-r.top)/scale}}
+function local(e,p){var h=boxH(e),cx=e.x+e.w/2,cy=e.y+h/2,a=-(e.rot||0)*Math.PI/180,dx=p.x-cx,dy=p.y-cy;return{x:dx*Math.cos(a)-dy*Math.sin(a)+e.w/2,y:dx*Math.sin(a)+dy*Math.cos(a)+h/2}}
+cv.addEventListener('pointerdown',function(ev){var p=pt(ev);cv.setPointerCapture(ev.pointerId);
+ if(sel){var l=local(sel,p),h=boxH(sel),s=34/scale;if(Math.abs(l.x-sel.w)<s&&Math.abs(l.y-h)<s){snap();drag={m:'size',e:sel,p:p,w:sel.w,h:sel.h,sz:sel.size};return}}
+ for(var i=D.els.length-1;i>=0;i--){var e=D.els[i],l=local(e,p);if(l.x>=0&&l.x<=e.w&&l.y>=0&&l.y<=boxH(e)){sel=e;snap();drag={m:'move',e:e,p:p,x:e.x,y:e.y};sync();draw();return}}
+ sel=null;drag=null;sync();draw()});
+cv.addEventListener('pointermove',function(ev){if(!drag)return;var p=pt(ev),e=drag.e,dx=p.x-drag.p.x,dy=p.y-drag.p.y;
+ if(drag.m==='move'){e.x=drag.x+dx;e.y=drag.y+dy}
+ else{var a=-(e.rot||0)*Math.PI/180,ldx=dx*Math.cos(a)-dy*Math.sin(a),ldy=dx*Math.sin(a)+dy*Math.cos(a);
+  if(e.type==='text'){e.w=Math.max(60,drag.w+ldx);e.size=Math.max(10,Math.round(drag.sz*(1+ldy/Math.max(100,drag.h*1.2))))}
+  else if(e.type==='image'){var r=drag.h/drag.w;e.w=Math.max(30,drag.w+ldx);e.h=e.w*r}
+  else{e.w=Math.max(30,drag.w+ldx);e.h=Math.max(30,drag.h+ldy)}}
+ draw()});
+cv.addEventListener('pointerup',function(){drag=null;sync()});
+cv.addEventListener('dblclick',function(){if(sel&&sel.type==='text'){var t=prompt('Text:',sel.text);if(t!=null){snap();sel.text=t;draw()}}});
+var lastTap=0;cv.addEventListener('pointerup',function(){var n=Date.now();if(n-lastTap<300&&sel&&sel.type==='text'){var t=prompt('Text:',sel.text);if(t!=null){snap();sel.text=t;draw()}}lastTap=n});
+// export
+$('export').onclick=function(){exporting=true;draw();var url=cv.toDataURL('image/png');exporting=false;draw();
+ if(window.ULTRON&&ULTRON.savePng){ULTRON.savePng(url,'Design_'+Date.now())}else{var a=document.createElement('a');a.href=url;a.download='design.png';a.click()}};
+// templates
+var T={
+ 'Neon Sale':function(){return{bg:'#12002b',bg2:'#ff4d9d',els:[{type:'circle',x:640,y:-120,w:600,h:600,fill:'#00e5ff',op:35},{type:'text',text:'MEGA SALE',x:80,y:300,w:900,size:140,font:'Impact',color:'#ffffff',bold:true,align:'left'},{type:'text',text:'Up to 70% OFF — this weekend only',x:80,y:560,w:800,size:56,font:'sans-serif',color:'#ffe6f2',align:'left'},{type:'rect',x:80,y:760,w:420,h:120,fill:'#ffc857',radius:60},{type:'text',text:'SHOP NOW',x:80,y:790,w:420,size:60,font:'sans-serif',color:'#12002b',bold:true,align:'center'}]}},
+ 'Tech Event':function(){return{bg:'#050d1c',bg2:'#1f3a8a',els:[{type:'circle',x:560,y:140,w:560,h:560,fill:'#8e5cff',op:40},{type:'circle',x:640,y:220,w:400,h:400,fill:'#00e5ff',op:50},{type:'text',text:'AI SUMMIT 2027',x:70,y:150,w:640,size:110,font:'Impact',color:'#ffffff',bold:true,align:'left'},{type:'text',text:'Live demos • Workshops • Networking',x:70,y:560,w:700,size:44,font:'sans-serif',color:'#9fe9ff',align:'left'},{type:'text',text:'12 March · Bengaluru',x:70,y:900,w:700,size:48,font:'monospace',color:'#ffc857',bold:true,align:'left'}]}},
+ 'Quote':function(){return{bg:'#ffc857',bg2:'#ff7a59',els:[{type:'text',text:'“Dream big. Start small. Act now.”',x:120,y:330,w:840,size:96,font:'serif',color:'#1a1a2e',bold:true,italic:true,align:'center'},{type:'text',text:'— ULTRON',x:120,y:800,w:840,size:48,font:'sans-serif',color:'#1a1a2e',align:'center'}]}},
+ 'Thumbnail':function(){return{w:1280,h:720,bg:'#000000',bg2:'#d90429',els:[{type:'text',text:'YOU WON\'T BELIEVE THIS',x:60,y:120,w:760,size:120,font:'Impact',color:'#ffffff',bold:true,align:'left'},{type:'star',x:880,y:140,w:320,h:320,fill:'#ffc857'},{type:'rect',x:60,y:520,w:480,h:110,fill:'#ffffff',radius:20},{type:'text',text:'WATCH NOW',x:60,y:545,w:480,size:60,font:'Impact',color:'#d90429',align:'center'}]}}
+};
+$('tpl').onclick=function(){var n=Object.keys(T),c=prompt('Template number:\n'+n.map(function(x,i){return (i+1)+'. '+x}).join('\n'));var i=parseInt(c)-1;if(n[i])load(T[n[i]]())};
+function load(d){snap();if(d.w){D.w=d.w;D.h=d.h}D.bg=d.bg||D.bg;D.bg2=d.bg2||null;D.els=(d.els||d.elements||[]).map(function(e){e.id=uid++;e.op=e.op==null?100:e.op;e.rot=e.rot||0;e.font=e.font||'sans-serif';if(e.type==='text'){e.size=e.size||48;e.color=e.color||'#fff';e.w=e.w||D.w*.8}if(e.type!=='text'&&e.type!=='image'){e.h=e.h||e.w}if(e.src){var im=new Image();im.onload=draw;im.src=e.src;e._img=im}return e});
+ var m=D.w+'x'+D.h;var o=$('size');for(var i=0;i<o.options.length;i++)if(o.options[i].value===m)o.selectedIndex=i;sel=null;sync();fit()}
+window.loadDesign=load;window.getDesign=function(){return D};
+window.addEventListener('resize',fit);
+if(window.__DESIGN__)load(window.__DESIGN__);else load(T['Neon Sale']());
+fit();
+})();
+</script></body></html>

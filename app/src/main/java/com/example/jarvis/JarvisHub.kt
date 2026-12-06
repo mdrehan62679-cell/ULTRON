@@ -106,6 +106,10 @@ fun JarvisHubScreen(onClose: () -> Unit, onVoice: () -> Unit) {
             }
         }
         Btn("Voice Studio (free awaaz)") { onVoice() }
+        Btn("Design Studio (Canva jaisa)") { context.startActivity(android.content.Intent(context, com.example.agent.MiniAppActivity::class.java)
+            .putExtra(com.example.agent.MiniAppActivity.EXTRA_NAME, com.example.agent.HubPages.open(context, "design_editor.html", "Design_Studio")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        Btn("EEE Lab (simulations)") { context.startActivity(android.content.Intent(context, com.example.agent.MiniAppActivity::class.java)
+            .putExtra(com.example.agent.MiniAppActivity.EXTRA_NAME, com.example.agent.HubPages.open(context, "eee_lab.html", "EEE_Lab")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
 
         if (out.isNotBlank()) Text(out, color = Holo.Pink, fontSize = 14.sp)
 

@@ -51,6 +51,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        intent?.getStringExtra("ultron_test_page")?.let { pg ->
+            lifecycleScope.launch {
+                kotlinx.coroutines.delay(1500)
+                val asset = if (pg == "eee") "eee_lab.html" else "design_editor.html"
+                val name = com.example.agent.HubPages.open(this@MainActivity, asset, "TestPage_$pg")
+                startActivity(android.content.Intent(this@MainActivity, com.example.agent.MiniAppActivity::class.java).putExtra(com.example.agent.MiniAppActivity.EXTRA_NAME, name))
+            }
+        }
         if (intent?.getBooleanExtra("ultron_test_free", false) == true) {
             lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
                 val ft = com.example.jarvis.FreeTools
@@ -68,6 +76,17 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 t("guide") { ft.GUIDE.length.toString() + " chars" }
+                t("office") {
+                    val md = "# Report\nHello **Boss**.\n## Table\n| A | B |\n|---|---|\n| 1 | 2 |\n- point one\n1. step"
+                    val blocks = com.example.agent.OfficeBuilder.parseMarkdown(md)
+                    val docx = com.example.agent.OfficeBuilder.buildDocx("Report", blocks)
+                    val xlsx = com.example.agent.OfficeBuilder.buildXlsx(listOf(com.example.agent.OfficeBuilder.Sheet("S", listOf(listOf("a", "b"), listOf("1", "=A2*2")))))
+                    val pdf = com.example.agent.PdfBuilder.build("Report", blocks)
+                    val ph = com.example.agent.PhoneActions(this@MainActivity)
+                    ph.saveFile(docx, "UltronTest.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+                    "docx=${docx.size}B zip=${docx[0].toInt().toChar()}${docx[1].toInt().toChar()} xlsx=${xlsx.size}B pdf=${pdf.size}B header=${String(pdf.copyOf(5))} saved=ok assets=" +
+                        assets.open("design_editor.html").use { it.available() } + "/" + assets.open("eee_lab.html").use { it.available() }
+                }
                 t("skills") { "count=" + ft.SKILLS.size + " tools=" + ft.WEB_TOOLS.size }
             }
         }
