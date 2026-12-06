@@ -388,9 +388,9 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
                 var actionLabel = ""
                 var actionPayload = ""
 
-                val agentResult = agent.run(trimmed) { status ->
+                val agentResult = agent.run(trimmed, onStatus = { status ->
                     _uiState.update { it.copy(streamingReply = status, activeProviderLabel = "ULTRON Agent") }
-                }
+                })
                 finalReply = agentResult.reply
                 finalProvider = if (agentResult.actions.isEmpty()) "ULTRON • Gemini"
                 else "ULTRON • " + agentResult.actions.joinToString(" | ") { it.substringBefore(" →") }

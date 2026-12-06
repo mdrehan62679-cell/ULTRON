@@ -35,6 +35,11 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.channels.Channel
+import android.speech.tts.TextToSpeech
+import java.util.Locale
+import com.example.agent.AiProviders
+import com.example.agent.IntentParser
 
 private const val TAG = "UltronWake"
 
@@ -90,12 +95,24 @@ class UltronVoiceForegroundService : Service() {
     private var started = false
     private var vosk: VoskWakeEngine? = null
     private var voskOk = false
+    // Pre-warmed device voice used only for the instant "Ji Boss" acknowledgement (no network, ~0.1 s).
+    private var ackTts: TextToSpeech? = null
+    @Volatile private var ackReady = false
+    private val acks = listOf("Ji Boss.", "Ek second, Boss.", "Dekh raha hoon, Boss.", "Abhi karta hoon, Boss.", "Haan Boss.")
     private val tone by lazy { runCatching { android.media.ToneGenerator(AudioManager.STREAM_MUSIC, 55) }.getOrNull() }
 
     override fun onCreate() {
         super.onCreate()
         agent = UltronAgent.get(applicationContext)
         voice = ElevenLabsVoiceEngine(applicationContext)
+        ackTts = TextToSpeech(applicationContext) { st ->
+            if (st == TextToSpeech.SUCCESS) {
+                ackTts?.language = Locale("en", "IN")
+                ackTts?.setPitch(0.8f)
+                ackTts?.setSpeechRate(1.05f)
+                ackReady = true
+            }
+        }
         vosk = VoskWakeEngine(applicationContext) { heard ->
             main.post { if (mode == Mode.WAKE) onWake("") }
         }.also { engine ->
@@ -169,6 +186,7 @@ class UltronVoiceForegroundService : Service() {
         voice.release()
         vosk?.release()
         tone?.release()
+        runCatching { ackTts?.shutdown() }
         scope.cancel()
         UltronServiceBus.setForegroundVoiceActive(false)
         AssistantBus.setWakeActive(false)
@@ -207,9 +225,9 @@ class UltronVoiceForegroundService : Service() {
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
             if (command) {
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1800L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1200L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1000L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 800L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 700L)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
                 if (ApiKeys.offline) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             }
@@ -333,6 +351,8 @@ class UltronVoiceForegroundService : Service() {
         voice.interrupt()
         AssistantBus.set(AssistantState(phase = AssistantPhase.LISTENING, status = "Yes, Boss?"))
         showOverlay()
+        // Open the connection to the AI while Boss is still speaking, so the answer starts sooner.
+        if (!ApiKeys.offline) scope.launch(Dispatchers.IO) { AiProviders.prewarm() }
         if (rest.split(' ').count { it.isNotBlank() } >= 2) {
             runCommand(rest)
         } else {
@@ -348,20 +368,55 @@ class UltronVoiceForegroundService : Service() {
         agentJob?.cancel()
         AssistantBus.update { it.copy(phase = AssistantPhase.THINKING, heard = text, reply = "", status = "Soch raha hoon…", actions = emptyList()) }
         showOverlay()
+        val alts = lastAlternatives.also { lastAlternatives = emptyList() }
+        val instant = IntentParser.parse(text) != null || alts.any { IntentParser.parse(it) != null }
+        val aiAvailable = !ApiKeys.offline && (AiProviders.hasGemini() || AiProviders.hasClaude() || AiProviders.hasDeepSeek())
+        // 1) Instant acknowledgement: speak within ~0.1 s while the AI works in the background.
+        if (!instant && aiAvailable && ackReady) {
+            runCatching { ackTts?.speak(acks.random(), TextToSpeech.QUEUE_FLUSH, null, "ack") }
+        }
         agentJob = scope.launch {
+            // 2) Streaming: speak each sentence as soon as the AI finishes writing it.
+            val queue = Channel<String>(Channel.UNLIMITED)
+            val speaker = launch {
+                waitForAck()
+                for (first in queue) {
+                    val chunk = StringBuilder(first)
+                    while (true) { val more = queue.tryReceive().getOrNull() ?: break; chunk.append(' ').append(more) }
+                    speakAndWait(chunk.toString())
+                }
+            }
             val result = runCatching {
-                agent.run(text, lastAlternatives.also { lastAlternatives = emptyList() }) { s -> AssistantBus.update { st -> st.copy(status = s) } }
+                agent.run(
+                    text, alts,
+                    onStatus = { s -> AssistantBus.update { st -> st.copy(status = s) } },
+                    onSpeak = { sentence ->
+                        queue.trySend(sentence)
+                        AssistantBus.update { st ->
+                            st.copy(phase = AssistantPhase.SPEAKING, reply = (st.reply + " " + sentence).trim(), status = "")
+                        }
+                    }
+                )
             }.getOrElse { e ->
                 com.example.agent.AgentResult("Sorry Boss, problem aa gayi: ${e.message?.take(140)}", emptyList())
             }
+            queue.close()
             AssistantBus.update {
                 it.copy(phase = AssistantPhase.SPEAKING, reply = result.reply, actions = result.actions, status = "")
             }
-            speakAndWait(result.reply)
+            speaker.join()
+            if (!result.spoken) {
+                waitForAck()
+                speakAndWait(result.reply)
+            }
             AssistantBus.update { it.copy(phase = AssistantPhase.DONE) }
             scheduleHide()
             listenForWake()
         }
+    }
+
+    private suspend fun waitForAck() {
+        withTimeoutOrNull(2_500) { while (ackTts?.isSpeaking == true) delay(40) }
     }
 
     private suspend fun speakAndWait(text: String) {
@@ -371,7 +426,7 @@ class UltronVoiceForegroundService : Service() {
             voiceId = settings.selectedVoiceId,
             preferHindiLocale = settings.speechLanguage == SpeechLanguageMode.HINDI
         )
-        delay(300)
+        withTimeoutOrNull(400) { while (!voice.outputState.value.isSpeaking && !voice.outputState.value.isSynthesizing) delay(20) }
         withTimeoutOrNull(90_000) {
             while (voice.outputState.value.isSpeaking || voice.outputState.value.isSynthesizing) delay(150)
         }

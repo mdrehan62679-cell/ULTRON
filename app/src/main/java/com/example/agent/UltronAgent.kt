@@ -19,7 +19,8 @@ import java.util.Locale
 
 private const val TAG = "UltronAgent"
 
-data class AgentResult(val reply: String, val actions: List<String>, val brain: String = "")
+/** [spoken] = the reply was already spoken sentence-by-sentence while streaming. */
+data class AgentResult(val reply: String, val actions: List<String>, val brain: String = "", val spoken: Boolean = false)
 
 /**
  * ULTRON's brain. One shared instance = one continuous conversation for the app
@@ -46,7 +47,8 @@ class UltronAgent private constructor(private val context: Context) {
     suspend fun run(
         userText: String,
         alternatives: List<String> = emptyList(),
-        onStatus: (String) -> Unit = {}
+        onStatus: (String) -> Unit = {},
+        onSpeak: ((String) -> Unit)? = null
     ): AgentResult = withContext(Dispatchers.IO) {
         mutex.withLock {
             val text = userText.trim()
@@ -75,7 +77,7 @@ class UltronAgent private constructor(private val context: Context) {
 
             val actions = mutableListOf<String>()
             val result = try {
-                if (AiProviders.hasGemini()) geminiLoop(heard, actions, onStatus)
+                if (AiProviders.hasGemini()) geminiLoop(heard, actions, onStatus, onSpeak)
                 else if (AiProviders.hasClaude()) claudeLoop(heard, actions, onStatus)
                 else AgentResult(AiProviders.deepSeekText(conversationAsText(heard), systemPrompt()), actions, "DeepSeek")
             } catch (e: Exception) {
@@ -231,7 +233,34 @@ class UltronAgent private constructor(private val context: Context) {
 
     // ---------------- Gemini orchestrator ----------------
 
-    private suspend fun geminiLoop(heard: String, actions: MutableList<String>, onStatus: (String) -> Unit): AgentResult {
+    /** Cuts streamed text into whole sentences and hands each one out as soon as it is complete. */
+    private class SentenceSplitter(private val emit: (String) -> Unit) {
+        private val buf = StringBuilder()
+        val all = StringBuilder()
+        fun add(piece: String) {
+            buf.append(piece)
+            while (true) {
+                val idx = (0 until buf.length - 1).firstOrNull { i ->
+                    val c = buf[i]
+                    c == '\n' || ((c == '.' || c == '!' || c == '?' || c == '।') && buf[i + 1].isWhitespace() &&
+                        !(c == '.' && i > 0 && buf[i - 1].isDigit()))
+                } ?: break
+                val sentence = buf.substring(0, idx + 1).trim()
+                buf.delete(0, idx + 1)
+                if (sentence.isNotEmpty()) { all.append(sentence).append(' '); emit(sentence) }
+            }
+        }
+        fun flush() {
+            val rest = buf.toString().trim()
+            buf.clear()
+            if (rest.isNotEmpty()) { all.append(rest).append(' '); emit(rest) }
+        }
+    }
+
+    private suspend fun geminiLoop(
+        heard: String, actions: MutableList<String>, onStatus: (String) -> Unit, onSpeak: ((String) -> Unit)? = null
+    ): AgentResult {
+        val splitter = onSpeak?.let { SentenceSplitter(it) }
         val contents = JSONArray()
         recentTurns().forEach { (r, t) ->
             contents.put(JSONObject().put("role", if (r == "user") "user" else "model").put("parts", JSONArray().put(JSONObject().put("text", t))))
@@ -243,7 +272,8 @@ class UltronAgent private constructor(private val context: Context) {
                 .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemPrompt()))))
                 .put("contents", contents)
                 .put("tools", tools)
-            val resp = AiProviders.gemini(body)
+            val resp = if (splitter != null) AiProviders.geminiStream(body, onText = { splitter.add(it) }).also { splitter.flush() }
+            else AiProviders.gemini(body)
             val content = resp.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")
                 ?: throw IllegalStateException("empty Gemini response")
             if (!content.has("role")) content.put("role", "model")
@@ -252,6 +282,8 @@ class UltronAgent private constructor(private val context: Context) {
             val calls = (0 until parts.length()).mapNotNull { parts.optJSONObject(it)?.optJSONObject("functionCall") }
             if (calls.isEmpty()) {
                 val text = AiProviders.geminiTextOf(resp).trim()
+                val spokenText = splitter?.all?.toString()?.trim().orEmpty()
+                if (spokenText.isNotEmpty()) return AgentResult(spokenText, actions, "Gemini ⚡", spoken = true)
                 return AgentResult(text.ifBlank { "Ho gaya, Boss." }, actions, "Gemini")
             }
             val responses = JSONArray()
@@ -263,7 +295,9 @@ class UltronAgent private constructor(private val context: Context) {
             contents.put(JSONObject().put("role", "user").put("parts", responses))
             onStatus("Soch raha hoon…")
         }
-        return AgentResult("Ho gaya, Boss.", actions, "Gemini")
+        val spokenText = splitter?.all?.toString()?.trim().orEmpty()
+        return if (spokenText.isNotEmpty()) AgentResult(spokenText, actions, "Gemini ⚡", spoken = true)
+        else AgentResult("Ho gaya, Boss.", actions, "Gemini")
     }
 
     // ---------------- Claude orchestrator ----------------

@@ -124,27 +124,109 @@ object AiProviders {
 
     private const val GEMINI = "https://generativelanguage.googleapis.com/v1beta/models"
 
+    /** The last model that answered — tried first so we never waste a round-trip on a 404 model again. */
+    @Volatile var workingModel: String = ""
+
+    /** Fastest models first (flash-lite answers short questions in well under a second). */
     fun geminiModels(): List<String> =
-        listOf(ApiKeys.geminiModel, "gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash")
+        listOf(workingModel, "gemini-2.5-flash-lite", ApiKeys.geminiModel, "gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash")
             .filter { it.isNotBlank() }.distinct()
+
+    /** Stronger models first, for heavy jobs (slides, apps, research). */
+    fun geminiSmartModels(): List<String> =
+        listOf(ApiKeys.geminiModel, "gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash", "gemini-2.5-flash-lite")
+            .filter { it.isNotBlank() }.distinct()
+
+    /** Opens the TLS connection to Google ahead of time so the real request skips the handshake. */
+    fun prewarm() {
+        runCatching {
+            http.newCall(Request.Builder().url("https://generativelanguage.googleapis.com/").head().build()).execute().close()
+        }
+    }
+
+    private fun fastBody(body: JSONObject, m: String, fast: Boolean): JSONObject {
+        val b = JSONObject(body.toString())
+        if (fast && m.contains("2.5") && !m.contains("image")) {
+            val gc = b.optJSONObject("generationConfig") ?: JSONObject()
+            gc.put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
+            b.put("generationConfig", gc)
+        }
+        return b
+    }
+
+    private fun shouldTryNext(code: Int, raw: String): Boolean {
+        if (code == 401 || code == 403) return false
+        if (code == 400 && !raw.contains("not found", true) && !raw.contains("not supported", true) &&
+            !raw.contains("thinking", true)
+        ) return false
+        return true
+    }
+
+    /**
+     * Streaming generateContent (SSE). [onText] gets each new piece of text the moment
+     * Gemini writes it, so ULTRON can start talking before the full answer is ready.
+     * Returns a response shaped like a normal generateContent result.
+     */
+    fun geminiStream(body: JSONObject, onText: (String) -> Unit, models: List<String> = geminiModels(), fast: Boolean = true): JSONObject {
+        var lastError = "no model"
+        for (m in models) {
+            val b = fastBody(body, m, fast)
+            val req = Request.Builder().url("$GEMINI/$m:streamGenerateContent?alt=sse")
+                .addHeader("x-goog-api-key", ApiKeys.gemini)
+                .post(b.toString().toRequestBody(JSON)).build()
+            val parts = mutableListOf<JSONObject>()
+            var grounding: JSONObject? = null
+            var ok = false
+            http.newCall(req).execute().use { r ->
+                if (!r.isSuccessful) {
+                    val raw = r.body?.string().orEmpty()
+                    lastError = "HTTP ${r.code}: ${errorMessage(raw)}"
+                    if (!shouldTryNext(r.code, raw)) throw IllegalStateException("Gemini — $lastError")
+                    return@use
+                }
+                ok = true
+                val src = r.body?.source() ?: return@use
+                while (true) {
+                    val line = src.readUtf8Line() ?: break
+                    if (!line.startsWith("data:")) continue
+                    val chunk = runCatching { JSONObject(line.removePrefix("data:").trim()) }.getOrNull() ?: continue
+                    val cand = chunk.optJSONArray("candidates")?.optJSONObject(0) ?: continue
+                    cand.optJSONObject("groundingMetadata")?.let { grounding = it }
+                    val ps = cand.optJSONObject("content")?.optJSONArray("parts") ?: continue
+                    for (i in 0 until ps.length()) {
+                        val p = ps.optJSONObject(i) ?: continue
+                        val isText = p.has("text") && !p.has("functionCall")
+                        val thought = p.optBoolean("thought")
+                        val last = parts.lastOrNull()
+                        if (isText && last != null && last.has("text") && !last.has("functionCall") &&
+                            last.optBoolean("thought") == thought
+                        ) {
+                            last.put("text", last.optString("text") + p.optString("text"))
+                            p.optString("thoughtSignature").takeIf { it.isNotEmpty() }?.let { last.put("thoughtSignature", it) }
+                        } else parts += JSONObject(p.toString())
+                        if (isText && !thought) p.optString("text").takeIf { it.isNotEmpty() }?.let(onText)
+                    }
+                }
+            }
+            if (ok) {
+                workingModel = m
+                val cand = JSONObject().put("content", JSONObject().put("role", "model").put("parts", JSONArray(parts)))
+                grounding?.let { cand.put("groundingMetadata", it) }
+                return JSONObject().put("candidates", JSONArray().put(cand))
+            }
+        }
+        throw IllegalStateException("Gemini — $lastError")
+    }
 
     /** generateContent with model fallback; turns off slow "thinking" on 2.5 models for speed. */
     fun gemini(body: JSONObject, models: List<String> = geminiModels(), fast: Boolean = true): JSONObject {
         var lastError = "no model"
         for (m in models) {
-            val b = JSONObject(body.toString())
-            if (fast && m.contains("2.5") && !m.contains("image")) {
-                val gc = b.optJSONObject("generationConfig") ?: JSONObject()
-                gc.put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
-                b.put("generationConfig", gc)
-            }
+            val b = fastBody(body, m, fast)
             val (code, raw) = post("$GEMINI/$m:generateContent", mapOf("x-goog-api-key" to ApiKeys.gemini), b)
-            if (code in 200..299) return JSONObject(raw)
+            if (code in 200..299) { if (fast && !m.contains("image")) workingModel = m; return JSONObject(raw) }
             lastError = "HTTP $code: ${errorMessage(raw)}"
-            if (code == 401 || code == 403) break
-            if (code == 400 && !raw.contains("not found", true) && !raw.contains("not supported", true) &&
-                !raw.contains("thinking", true)
-            ) break
+            if (!shouldTryNext(code, raw)) break
         }
         throw IllegalStateException("Gemini — $lastError")
     }
@@ -163,7 +245,7 @@ object AiProviders {
         )
         if (json) body.put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
         if (search) body.put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
-        val resp = gemini(body, fast = fast)
+        val resp = gemini(body, if (fast) geminiModels() else geminiSmartModels(), fast = fast)
         var text = geminiTextOf(resp)
         if (search) {
             val chunks = resp.optJSONArray("candidates")?.optJSONObject(0)
