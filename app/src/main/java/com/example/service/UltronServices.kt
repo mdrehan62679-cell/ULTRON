@@ -104,6 +104,7 @@ class UltronNotificationListenerService : NotificationListenerService() {
             com.example.agent.NotificationStore.Item(notification.packageName, title, big.ifBlank { text }.take(600), notification.postTime)
         )
 
+        runCatching { com.example.jarvis.WhatsAppStore.capture(applicationContext, notification) }
         UltronServiceBus.pushNotification(
             CapturedDeviceNotification(
                 id = "${notification.key}_${notification.postTime}",

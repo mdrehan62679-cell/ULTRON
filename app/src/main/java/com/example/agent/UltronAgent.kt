@@ -137,7 +137,7 @@ class UltronAgent private constructor(private val context: Context) {
               Gemini+Google Search (live facts) or DeepSeek (backup). Use research for anything current.
             - create_presentation, generate_image, build_app are full pipelines — call them once with rich details.
             - When the Boss shares a lasting personal fact or preference, call remember_fact.
-            - read_notifications reads recent Gmail/WhatsApp/SMS notifications; read_gmail reads the real inbox.
+            - read_notifications reads recent Gmail/WhatsApp/SMS notifications; read_whatsapp summarizes WhatsApp group chats; read_gmail reads the real inbox.
             - Free tools you have: weather, news, grammar_check (LanguageTool), save_note/search_notes (Obsidian vault),
               n8n_trigger, run_skill (20 skills), morning_digest, meeting_notes, design_ui (Open Design), code_agent (Open Code/Cline),
               generate_image (Nano Banana), open_free_tool (Hedra, Hailuo, MiniMax, Vista, Ideogram — web-only tools: write the best prompt and open them).
@@ -203,6 +203,8 @@ class UltronAgent private constructor(private val context: Context) {
         ToolDef("open_eee_lab", "Open the EEE Lab: ready simulations (Ohm/series-parallel, RC/RL transient, RLC resonance, AC phasors, 3-phase, rectifier, transformer, DC motor, PID).", emptyList()),
         ToolDef("simulate_eee", "Build a custom interactive EEE/electronics/physics simulation (sliders + live graphs) for a project, e.g. buck converter, solar panel I-V curve, BJT amplifier, induction motor.", listOf(p("topic", "What to simulate, with parameters"))),
         ToolDef("build_website", "Build a complete responsive multi-section website and open it (also saved to Downloads).", listOf(p("brief", "Business/topic and what the site needs"))),
+        ToolDef("read_whatsapp", "Read/summarize WhatsApp group chats and messages captured from notifications. With no group name: lists active groups. Use for 'group mein kya baat hui', 'WhatsApp group summary'.",
+            listOf(p("group", "Group or contact name (part of name ok); empty = list all active chats", false), pi("hours", "How far back, default 24", false), pb("summarize", "true = give a Hinglish summary with action items", false))),
         ToolDef("free_tools_guide", "Explain which free AI tool/feature to use for which job (coding agents, slides, video, voice, notes).", emptyList()),
         ToolDef("morning_digest", "Boss's spoken briefing: weather + news + unread email.", emptyList()),
         ToolDef("meeting_notes", "Turn a meeting transcript/notes into structured minutes and save to Obsidian.", listOf(p("transcript", "Transcript or raw notes"))),
@@ -264,6 +266,7 @@ class UltronAgent private constructor(private val context: Context) {
             ". Use <canvas> live graphs and range sliders for every parameter, show computed values (voltage, current, power, efficiency, etc.) with correct physics formulas and units, " +
             "recompute on every slider change, plus a short 'theory' panel with the equations used.")
         "build_website" -> buildApp("A complete, professional, responsive multi-section WEBSITE (sticky nav, hero, features, about, gallery/cards, pricing or testimonials, contact form, footer, smooth scroll, animations) for: " + a.optString("brief"))
+        "read_whatsapp" -> readWhatsApp(a.optString("group"), a.optInt("hours", 24).coerceIn(1, 720), a.optBoolean("summarize", true))
         "free_tools_guide" -> com.example.jarvis.FreeTools.GUIDE
         "morning_digest" -> com.example.jarvis.FreeTools.digest(context)
         "meeting_notes" -> com.example.jarvis.FreeTools.meetingNotes(context, a.optString("transcript"))
@@ -521,6 +524,19 @@ class UltronAgent private constructor(private val context: Context) {
         )
         runCatching { phone.saveFile(html.toByteArray(), "$name.html", "text/html") }
         return "Built by $who and launched app '$name'. Saved in ULTRON > Apps and Downloads/ULTRON/$name.html."
+    }
+
+    private fun readWhatsApp(group: String, hours: Int, summarize: Boolean): String {
+        val since = System.currentTimeMillis() - hours * 3_600_000L
+        if (group.isBlank()) return com.example.jarvis.WhatsAppStore.groupsSummary(context, since)
+        val tr = com.example.jarvis.WhatsAppStore.transcript(context, group, since, 120)
+        if (tr.isBlank()) return "'$group' ke koi message pichhle $hours ghante mein capture nahi hue. Boss, ULTRON sirf wahi messages padh sakta hai jo notification mein aaye (group mute ho to nahi aate)."
+        if (!summarize) return tr
+        val (_, out) = AiProviders.expert(
+            "Summarize this WhatsApp chat for Boss in natural Hinglish (Latin script). Give: 1) 3-6 key points of what was discussed, 2) any decisions or announcements, " +
+                "3) tasks/questions directed at Boss or needing a reply, with who asked. Be concise, no markdown.\n\n$tr", "writing", "You summarize chats accurately; never invent messages."
+        )
+        return out
     }
 
     private fun launchMini(name: String) = context.startActivity(

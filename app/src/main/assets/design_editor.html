@@ -38,7 +38,7 @@ h1{font-size:13px;margin:0 6px 0 0;color:var(--cy);letter-spacing:2px}
 <label>Background<input type="color" id="bgc" value="#0b1d3a"></label><button id="bgg">Gradient</button>
 </div></div>
 <input type="file" id="file" accept="image/*" style="display:none">
-<script>
+<script>console.log("design boot start");window.onerror=function(m,u,l){console.log("design ERR "+m+" @"+l)};
 (function(){
 var cv=document.getElementById('c'),ctx=cv.getContext('2d');
 var D={w:1080,h:1080,bg:'#0b1d3a',bg2:null,els:[]},sel=null,hist=[],scale=1,uid=1;
@@ -123,4 +123,4 @@ window.addEventListener('resize',fit);
 if(window.__DESIGN__)load(window.__DESIGN__);else load(T['Neon Sale']());
 fit();
 })();
-</script></body></html>
+;console.log("design boot end");</script></body></html>
