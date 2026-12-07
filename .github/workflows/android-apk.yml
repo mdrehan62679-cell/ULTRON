@@ -117,10 +117,10 @@ jobs:
             adb shell am force-stop com.aistudio.ultron.kxvqzm
             adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --ez ultron_test_free true ; sleep 70 ; adb exec-out screencap -p > shots/7_free_tools.png
             adb shell am force-stop com.aistudio.ultron.kxvqzm
-            adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --es ultron_test_page design ; sleep 14 ; adb exec-out screencap -p > shots/8_design_studio.png
+            adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --es ultron_test_page design ; sleep 25 ; adb exec-out screencap -p > shots/8_design_studio.png
             adb shell am force-stop com.aistudio.ultron.kxvqzm
             adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --es ultron_test_page eee ; sleep 14 ; adb exec-out screencap -p > shots/9_eee_lab.png
-            adb logcat -d -s UltronTest:I AndroidRuntime:E VoskWake:* UltronWake:* > shots/logcat.txt || true
+            adb logcat -d -s UltronTest:I UltronWeb:I AndroidRuntime:E VoskWake:* UltronWake:* > shots/logcat.txt || true
             adb logcat -d | grep -E "FATAL EXCEPTION|com.example|ultron" | tail -n 200 > shots/crashes.txt || true
 
       - name: Upload test screenshots

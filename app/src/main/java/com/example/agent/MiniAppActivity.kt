@@ -90,9 +90,18 @@ class MiniAppActivity : ComponentActivity() {
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
                             settings.allowFileAccess = true
-                            webViewClient = WebViewClient()
+                            webViewClient = object : WebViewClient() {
+                                override fun onPageFinished(v: WebView?, url: String?) { android.util.Log.i("UltronWeb", "loaded $url") }
+                                override fun onReceivedError(v: WebView?, r: android.webkit.WebResourceRequest?, e: android.webkit.WebResourceError?) {
+                                    android.util.Log.i("UltronWeb", "ERROR ${e?.description} ${r?.url}")
+                                }
+                            }
                             addJavascriptInterface(UltronJsBridge(this@MiniAppActivity), "ULTRON")
                             webChromeClient = object : WebChromeClient() {
+                                override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+                                    android.util.Log.i("UltronWeb", "${m.messageLevel()} ${m.message()} @${m.sourceId().takeLast(30)}:${m.lineNumber()}")
+                                    return true
+                                }
                                 override fun onShowFileChooser(
                                     w: WebView?, cb: android.webkit.ValueCallback<Array<android.net.Uri>>?,
                                     p: FileChooserParams?
