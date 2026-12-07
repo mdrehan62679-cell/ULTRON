@@ -1,10 +1,10 @@
-<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>ULTRON Design Studio</title>
 <style>
 :root{--bg:#050d1c;--panel:#0a1c36;--line:#1d4a7a;--cy:#00e5ff;--vi:#8e5cff;--pk:#ff4d9d;--tx:#e8f4ff}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:system-ui,sans-serif;overflow:hidden;touch-action:none}
-#app{display:flex;flex-direction:column;height:100%}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:sans-serif}
+#app{display:flex;flex-direction:column;position:fixed;left:0;top:0;right:0;bottom:0;overflow:hidden;background:#050d1c}
 .bar{display:flex;gap:6px;padding:6px 8px;background:var(--panel);border-bottom:1px solid var(--line);align-items:center;overflow-x:auto;white-space:nowrap;flex:0 0 auto}
 .bar.bottom{border-top:1px solid var(--line);border-bottom:0}
 button,select,input[type=color]{background:#0f2b50;color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:8px 11px;font-size:13px;min-height:38px}
@@ -13,8 +13,8 @@ button.danger{border-color:var(--pk);color:var(--pk)}
 input[type=color]{padding:2px;width:42px}
 input[type=range]{width:90px}
 label{font-size:11px;color:#8fb3d9;display:flex;flex-direction:column;gap:2px}
-#stage{flex:1 1 auto;position:relative;display:flex;align-items:center;justify-content:center;background:radial-gradient(#0b2444,#030914);min-height:0}
-canvas{box-shadow:0 0 30px #00e5ff44;background:#fff;touch-action:none}
+#stage{flex:1 1 auto;position:relative;display:flex;align-items:center;justify-content:center;background:#04101f;min-height:0;overflow:hidden}
+canvas{background:#fff;touch-action:none}
 #props{display:none}
 #props.on{display:flex}
 h1{font-size:13px;margin:0 6px 0 0;color:var(--cy);letter-spacing:2px}
