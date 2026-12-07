@@ -579,11 +579,10 @@ class UltronAgent private constructor(private val context: Context) {
             return saveAndOpen(OfficeBuilder.buildXlsx(sheets), name, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Excel sheet (${sheets.size} sheet)")
         }
         val facts = if (research) runCatching { research("Facts, data and examples for: $request") }.getOrDefault("") else ""
+        val factsBlock = if (facts.isNotBlank()) "Use these researched facts:\n" + facts else ""
         val prompt = """
             Write a complete, professional document for: $request
-            ${if (facts.isNotBlank()) "Use these researched facts:
-$facts
-" else ""}
+            $factsBlock
             Format in simple Markdown ONLY: first line "# Title", then "## Section" headings, normal paragraphs, "- " bullets, "1. " numbered steps,
             and tables as | a | b | rows with a |---|---| separator when useful. Be thorough, specific and well-structured, correct grammar,
             in the language of the request (English by default). No code fences.
