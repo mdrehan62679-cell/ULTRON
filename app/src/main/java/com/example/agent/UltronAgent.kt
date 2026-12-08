@@ -206,6 +206,8 @@ class UltronAgent private constructor(private val context: Context) {
         ToolDef("n8n_trigger", "Trigger the Boss's n8n automation workflow via webhook.", listOf(p("payload", "Message or JSON to send"))),
         ToolDef("open_free_tool", "Open a free AI tool (Hedra, Hailuo, MiniMax, Vista, Ideogram, Open Code, Cline, Aider, goose, Codex CLI, ComfyUI, Zed, Slidev, Presenton, Obsidian, Google Meet, n8n, Gemini). If a prompt is given it is copied to clipboard.",
             listOf(p("name", "Tool name"), p("prompt", "Ready-to-paste prompt for that tool", false))),
+        ToolDef("open_ai_tool", "Open one of the Boss's AI productivity tools in Chrome (signed in with the Boss's Google account). Pick the best tool for the job if the Boss names only a job. If the Boss described what to make, pass a ready-to-paste prompt; it is copied to the clipboard. Tools: " + AiToolsCatalog.promptSummary(),
+            listOf(p("name", "Exact tool name from the list"), p("prompt", "Ready-to-paste prompt for that tool", false))),
         ToolDef("run_skill", "Run a built-in skill: ${com.example.jarvis.FreeTools.SKILLS.keys.joinToString()}.", listOf(p("name", "Skill name"), p("input", "Input text/context"))),
         ToolDef("free_tools_guide", "Explain which free AI tool/feature to use for which job (coding agents, slides, video, voice, notes).", emptyList()),
         ToolDef("morning_digest", "Boss's spoken briefing: weather + news + unread email.", emptyList()),
@@ -264,6 +266,8 @@ class UltronAgent private constructor(private val context: Context) {
         "search_notes" -> com.example.jarvis.FreeTools.searchNotes(context, a.optString("query"))
         "n8n_trigger" -> com.example.jarvis.FreeTools.n8n(context, a.optString("payload"))
         "open_free_tool" -> com.example.jarvis.FreeTools.openWebTool(context, a.optString("name"), a.optString("prompt"))
+        "open_ai_tool" -> AiToolsCatalog.find(a.optString("name"))?.let { AiToolsCatalog.open(context, it, a.optString("prompt").ifBlank { null }) }
+            ?: "Boss, '${a.optString("name")}' AI tools list mein nahi mila."
         "run_skill" -> com.example.jarvis.FreeTools.runSkill(a.optString("name"), a.optString("input"))
         "free_tools_guide" -> com.example.jarvis.FreeTools.GUIDE
         "morning_digest" -> com.example.jarvis.FreeTools.digest(context)

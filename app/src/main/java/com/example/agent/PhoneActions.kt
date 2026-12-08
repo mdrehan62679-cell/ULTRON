@@ -56,6 +56,18 @@ class PhoneActions(private val context: Context) {
         known[key]?.takeIf { it.isNotEmpty() && installed(it) }?.let { pkg ->
             context.packageManager.getLaunchIntentForPackage(pkg)?.let { if (launch(it)) return "$name open kar diya, Boss." }
         }
+        // One of the AI productivity tools: use its app only if one with exactly that name is installed,
+        // otherwise open it in a Chrome tab that shares the Google sign-in. (Avoids "make" opening a random app.)
+        AiToolsCatalog.find(name)?.let { tool ->
+            val exact = device.listLaunchableApps().firstOrNull { app ->
+                val l = app.label.lowercase()
+                l == tool.name.lowercase() || l == key || tool.aliases.any { it == l }
+            }
+            exact?.let { app ->
+                context.packageManager.getLaunchIntentForPackage(app.packageName)?.let { if (launch(it)) return "${app.label} open kar diya, Boss." }
+            }
+            return AiToolsCatalog.open(context, tool)
+        }
         val result = device.openInstalledApp(name)
         if (result.success) return result.message
         // Not installed, or it would not launch: use the web version in the browser.

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.PhoneInTalk
 import androidx.compose.material.icons.filled.Tune
@@ -45,6 +46,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.ui.screens.AiToolsScreen
 import com.example.ui.screens.CallReceptionistScreen
 import com.example.ui.screens.ConnectDialog
 import com.example.ui.screens.DeviceControlScreen
@@ -68,6 +70,7 @@ private val UltronNavItems = listOf(
     NavItemSpec(UltronTab.ULTRON, "Ultron", Icons.Filled.GraphicEq, "nav_ultron"),
     NavItemSpec(UltronTab.RECEPTION, "Calls", Icons.Filled.PhoneInTalk, "nav_reception"),
     NavItemSpec(UltronTab.CONTROL, "Control", Icons.Filled.Tune, "nav_control"),
+    NavItemSpec(UltronTab.TOOLS, "AI Tools", Icons.Filled.AutoAwesome, "nav_tools"),
     NavItemSpec(UltronTab.SYSTEM, "System", Icons.Filled.Widgets, "nav_system")
 )
 
@@ -310,6 +313,8 @@ fun UltronApp(viewModel: UltronViewModel) {
                             },
                             onClearTaskHistory = { viewModel.clearTaskHistory() }
                         )
+
+                        UltronTab.TOOLS -> AiToolsScreen(onResult = { viewModel.showBanner(it) })
 
                         UltronTab.SYSTEM -> SystemHubScreen(
                             uiState = uiState,

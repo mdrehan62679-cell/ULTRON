@@ -125,6 +125,7 @@ dependencies {
   implementation(libs.moshi.kotlin)
   implementation(libs.okhttp)
   // Offline wake word ("Ultron") — continuous, no beeps, no internet
+  implementation("androidx.browser:browser:1.8.0") // Chrome Custom Tabs for the AI Tools hub (shares Google sign-in)
   implementation("com.alphacephei:vosk-android:0.3.47@aar")
   implementation("net.java.dev.jna:jna:5.13.0@aar")
   // implementation(libs.play.services.location)

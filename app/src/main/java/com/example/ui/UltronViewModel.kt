@@ -57,6 +57,7 @@ enum class UltronTab {
     ULTRON,
     RECEPTION,
     CONTROL,
+    TOOLS,
     SYSTEM
 }
 
@@ -296,6 +297,10 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
                 )
             }
         }
+    }
+
+    fun showBanner(text: String) {
+        _uiState.update { it.copy(statusBanner = text) }
     }
 
     fun clearBanner() {
