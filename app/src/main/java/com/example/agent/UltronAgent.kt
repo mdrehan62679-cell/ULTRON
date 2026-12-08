@@ -42,6 +42,14 @@ class UltronAgent private constructor(private val context: Context) {
     private val turns: MutableList<Pair<String, String>> = memory.loadTurns()
     private val mutex = Mutex()
 
+    init {
+        // The autonomous agent team runs tools through the same executor as the orchestrator.
+        com.example.agency.AgencyRunner.get(context).let { team ->
+            team.toolRunner = { name, args -> execute(name, args) }
+            team.resumeUnfinished()
+        }
+    }
+
     // ---------------- public API ----------------
 
     suspend fun run(
@@ -141,6 +149,10 @@ class UltronAgent private constructor(private val context: Context) {
             - Free tools you have: weather, news, grammar_check (LanguageTool), save_note/search_notes (Obsidian vault),
               n8n_trigger, run_skill (20 skills), morning_digest, meeting_notes, design_ui (Open Design), code_agent (Open Code/Cline),
               generate_image (Nano Banana), open_free_tool (Hedra, Hailuo, MiniMax, Vista, Ideogram — web-only tools: write the best prompt and open them).
+            - run_agency hands a BIG multi-step goal (research + build + content + files) to an autonomous team
+              (Planner, Researcher, Builder, Creator, Executor, Reviewer, Reality Checker) that works in the background
+              and notifies the Boss when done. Use it for goals with several parts; use normal tools for single actions.
+              If the Boss says "approve karo" call agency_approve; for progress call agency_status.
             - Report exactly what tools returned; never invent results. If Android blocks something
               (e.g. silently sending email), do the closest thing and say so in one line.
         """.trimIndent()
@@ -200,7 +212,11 @@ class UltronAgent private constructor(private val context: Context) {
         ToolDef("meeting_notes", "Turn a meeting transcript/notes into structured minutes and save to Obsidian.", listOf(p("transcript", "Transcript or raw notes"))),
         ToolDef("design_ui", "Open Design: design a beautiful UI/website/poster prototype and open it as an app.", listOf(p("idea", "What to design"))),
         ToolDef("code_agent", "Open Code / Cline style coding agent: write code for a task and save it as a file in Downloads/ULTRON.",
-            listOf(p("task", "Complete coding task"), p("filename", "File name with extension, e.g. app.py")))
+            listOf(p("task", "Complete coding task"), p("filename", "File name with extension, e.g. app.py"))),
+        ToolDef("run_agency", "Start the autonomous agent team on a multi-step goal. It plans, researches, builds, reviews and verifies by itself in the background and sends a notification when finished. Returns immediately.",
+            listOf(p("goal", "The complete goal with every detail the Boss gave"))),
+        ToolDef("agency_status", "Show progress of the latest agent-team job.", emptyList()),
+        ToolDef("agency_approve", "Run the actions the agent team prepared but held for the Boss (messages, calls, webhooks). Only after the Boss says approve.", emptyList())
     )
 
     private fun statusFor(tool: String) = when (tool) {
@@ -208,6 +224,7 @@ class UltronAgent private constructor(private val context: Context) {
         "generate_image" -> "Image bana raha hoon…"
         "research" -> "Web par research kar raha hoon…"
         "build_app" -> "App code kar raha hoon…"
+        "run_agency" -> "Agent team ko kaam de raha hoon…"
         "ask_expert" -> "Expert AI agent se kaam karwa raha hoon…"
         else -> "Kaam kar raha hoon…"
     }
@@ -253,6 +270,9 @@ class UltronAgent private constructor(private val context: Context) {
         "meeting_notes" -> com.example.jarvis.FreeTools.meetingNotes(context, a.optString("transcript"))
         "design_ui" -> buildApp("A stunning, polished UI design prototype (Open Design style, interactive): " + a.optString("idea"))
         "code_agent" -> codeAgent(a.optString("task"), a.optString("filename", "code.txt").ifBlank { "code.txt" })
+        "run_agency" -> com.example.agency.AgencyRunner.get(context).start(a.optString("goal"))
+        "agency_status" -> com.example.agency.AgencyRunner.get(context).status()
+        "agency_approve" -> com.example.agency.AgencyRunner.get(context).approveHeld()
         else -> "Unknown tool $name"
     }
 
