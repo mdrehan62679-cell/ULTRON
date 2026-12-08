@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - agency-agents-team
 
 permissions:
   contents: write

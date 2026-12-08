@@ -56,7 +56,52 @@ class PhoneActions(private val context: Context) {
         known[key]?.takeIf { it.isNotEmpty() && installed(it) }?.let { pkg ->
             context.packageManager.getLaunchIntentForPackage(pkg)?.let { if (launch(it)) return "$name open kar diya, Boss." }
         }
-        return device.openInstalledApp(name).message
+        val result = device.openInstalledApp(name)
+        if (result.success) return result.message
+        // Not installed, or it would not launch: use the web version in the browser.
+        return openWebVersion(name) ?: result.message
+    }
+
+    /** Websites for common apps. Used when the app itself is not on the phone. */
+    private val webApps = linkedMapOf(
+        "youtube" to "https://m.youtube.com", "gmail" to "https://mail.google.com", "spotify" to "https://open.spotify.com",
+        "whatsapp" to "https://web.whatsapp.com", "instagram" to "https://www.instagram.com", "facebook" to "https://m.facebook.com",
+        "telegram" to "https://web.telegram.org", "snapchat" to "https://web.snapchat.com", "twitter" to "https://x.com",
+        "linkedin" to "https://www.linkedin.com", "pinterest" to "https://www.pinterest.com", "reddit" to "https://www.reddit.com",
+        "google maps" to "https://www.google.com/maps", "maps" to "https://www.google.com/maps",
+        "google drive" to "https://drive.google.com", "drive" to "https://drive.google.com",
+        "google docs" to "https://docs.google.com", "docs" to "https://docs.google.com",
+        "google sheets" to "https://sheets.google.com", "sheets" to "https://sheets.google.com",
+        "google slides" to "https://slides.google.com", "slides" to "https://slides.google.com",
+        "google photos" to "https://photos.google.com", "photos" to "https://photos.google.com",
+        "calendar" to "https://calendar.google.com", "meet" to "https://meet.google.com", "translate" to "https://translate.google.com",
+        "chatgpt" to "https://chatgpt.com", "gemini" to "https://gemini.google.com", "claude" to "https://claude.ai",
+        "canva" to "https://www.canva.com", "notion" to "https://www.notion.so", "github" to "https://github.com",
+        "netflix" to "https://www.netflix.com", "hotstar" to "https://www.hotstar.com", "jiosaavn" to "https://www.jiosaavn.com",
+        "gaana" to "https://gaana.com", "amazon" to "https://www.amazon.in", "flipkart" to "https://www.flipkart.com",
+        "zomato" to "https://www.zomato.com", "swiggy" to "https://www.swiggy.com", "paytm" to "https://paytm.com",
+        "phonepe" to "https://www.phonepe.com", "gpay" to "https://pay.google.com", "google pay" to "https://pay.google.com",
+        "play store" to "https://play.google.com/store", "wikipedia" to "https://www.wikipedia.org"
+    )
+
+    /** Opens the web version of [name] in the browser. Returns null only if nothing sensible can be opened. */
+    private fun openWebVersion(name: String): String? {
+        val key = name.trim().lowercase()
+        if (key.isBlank()) return null
+        val label = name.trim().replaceFirstChar { it.uppercase() }
+        // A website the Boss named directly, e.g. "open canva.com".
+        if (Regex("^[a-z0-9-]+(\\.[a-z0-9-]+)+(/\\S*)?$").matches(key)) {
+            return if (launch(Intent(Intent.ACTION_VIEW, Uri.parse("https://$key")))) "$key browser mein khol diya, Boss." else null
+        }
+        val url = webApps[key]
+            ?: webApps.entries.firstOrNull { (k, _) -> k.length >= 4 && (key.contains(k) || k.contains(key)) && key.length >= 3 }?.value
+        if (url != null) {
+            return if (launch(Intent(Intent.ACTION_VIEW, Uri.parse(url)))) "$label phone mein install nahi hai, Boss — browser mein web version khol diya."
+            else null
+        }
+        // Unknown app: search for it on the web so the Boss lands on its website.
+        val search = "https://www.google.com/search?q=${Uri.encode("$name online")}"
+        return if (launch(Intent(Intent.ACTION_VIEW, Uri.parse(search)))) "'$name' phone mein nahi mila, Boss — browser mein web par search khol diya." else null
     }
 
     suspend fun call(target: String): String {
