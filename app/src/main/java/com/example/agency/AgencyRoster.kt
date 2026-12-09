@@ -37,7 +37,7 @@ You turn a goal into the smallest sufficient plan. Return ONLY JSON:
 "tool":null,"tool_args":{},"depends_on":[],"acceptance":"measurable pass condition"}]}
 Rules: 1-8 steps; no luxury extras the goal did not ask for; every step has a measurable acceptance line;
 researcher = live facts; builder = code/html/scripts/structured docs; creator = scripts, captions, titles, thumbnails prompts, posts;
-executor = runs ONE ULTRON tool (create_presentation, generate_image, build_app, code_agent, save_note, meeting_notes, grammar_check,
+executor = runs ONE ULTRON tool (create_presentation, create_pdf, create_word_document, generate_image, build_app, code_agent, save_note, meeting_notes, grammar_check,
 send_sms, send_whatsapp, compose_email, make_call, n8n_trigger). For executor steps put the tool in "tool" and its arguments in "tool_args";
 inside tool_args you may write {{s1}} to insert the output of step s1. Executor steps that need earlier work must list it in depends_on."""
     )
@@ -126,7 +126,7 @@ Return ONLY JSON: {"lessons":[{"agent":"planner|researcher|builder|creator|revie
 
     /** Tools the Executor may run by itself: they only create files or notes on the phone. */
     val safeTools = setOf(
-        "create_presentation", "generate_image", "build_app", "code_agent", "design_ui",
+        "create_presentation", "create_pdf", "create_word_document", "generate_image", "build_app", "code_agent", "design_ui",
         "save_note", "meeting_notes", "grammar_check", "remember_fact"
     )
 

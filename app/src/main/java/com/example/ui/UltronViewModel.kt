@@ -6,8 +6,14 @@ import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
 import android.util.Log
+import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.agent.AttachmentStore
+import com.example.agent.ChatAttachment
+import com.example.agent.CreatedFile
+import com.example.agent.DocMime
+import com.example.agent.DocViewerActivity
 import com.example.data.ai.DeepSeekClient
 import com.example.data.ai.GeminiBrainClient
 import com.example.data.ai.RoutePlan
@@ -50,6 +56,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 private const val TAG = "UltronViewModel"
 
@@ -138,6 +145,7 @@ data class UltronUiState(
 class UltronViewModel(application: Application) : AndroidViewModel(application) {
 
     companion object {
+        const val MAX_ATTACHMENTS = 6
         const val EXACT_RECEPTIONIST_GREETING =
             "Hello! Boss abhi busy hain. Kya aap mujhe bata sakte hain ki aapne kyun call kiya? Main unhe bata dunga."
     }
@@ -361,9 +369,56 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    // --- CHAT ATTACHMENTS (photos from gallery, camera shots, PDF / Word / PowerPoint files) ---
+
+    private val _pendingAttachments = MutableStateFlow<List<ChatAttachment>>(emptyList())
+    val pendingAttachments: StateFlow<List<ChatAttachment>> = _pendingAttachments.asStateFlow()
+    private var cameraFile: File? = null
+
+    fun addAttachmentUris(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val added = uris.mapNotNull { AttachmentStore.fromUri(appContext, it) }
+            if (added.size < uris.size) showBanner("Kuch files add nahi ho payin (15 MB se badi ya padhne layak nahi).")
+            _pendingAttachments.update { (it + added).takeLast(MAX_ATTACHMENTS) }
+        }
+    }
+
+    /** A fresh file Uri for the system camera app to write the photo into. */
+    fun createCameraUri(): Uri {
+        val dir = File(appContext.cacheDir, "camera").apply { mkdirs() }
+        val f = File(dir, "shot_${System.currentTimeMillis()}.jpg")
+        cameraFile = f
+        return FileProvider.getUriForFile(appContext, "${appContext.packageName}.files", f)
+    }
+
+    fun onCameraResult(success: Boolean) {
+        val f = cameraFile
+        cameraFile = null
+        if (f == null) return
+        if (!success) { f.delete(); return }
+        viewModelScope.launch(Dispatchers.IO) {
+            val att = AttachmentStore.fromCameraFile(appContext, f)
+            if (att == null) showBanner("Photo add nahi ho payi.")
+            else _pendingAttachments.update { (it + att).takeLast(MAX_ATTACHMENTS) }
+        }
+    }
+
+    fun removeAttachment(path: String) {
+        _pendingAttachments.update { list -> list.filterNot { it.path == path } }
+    }
+
+    fun openAttachmentOrDocument(name: String, mime: String, path: String) {
+        if (!DocViewerActivity.open(appContext, CreatedFile(name, mime, path))) showBanner("File khul nahi payi.")
+    }
+
     fun sendUserCommand(rawInput: String) {
-        val trimmed = rawInput.trim()
+        val attachments = _pendingAttachments.value
+        val trimmed = rawInput.trim().ifBlank {
+            if (attachments.isEmpty()) "" else "Ye attached file/photo dekho aur batao isme kya hai."
+        }
         if (trimmed.isBlank()) return
+        _pendingAttachments.value = emptyList()
 
         voiceEngine.interrupt()
         activeAiJob?.cancel()
@@ -378,7 +433,11 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
                 )
             }
 
-            repository.addMessage(role = "user", content = trimmed, providerUsed = "User")
+            repository.addMessage(
+                role = "user", content = trimmed, providerUsed = "User",
+                actionType = if (attachments.isEmpty()) "NONE" else "ATTACHMENTS",
+                actionPayload = if (attachments.isEmpty()) "" else AttachmentStore.toJson(attachments)
+            )
 
             try {
                 val recentHistory = repository.getRecentMessages(10)
@@ -395,8 +454,22 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
 
                 val agentResult = agent.run(trimmed, onStatus = { status ->
                     _uiState.update { it.copy(streamingReply = status, activeProviderLabel = "ULTRON Agent") }
-                })
+                }, attachments = attachments)
                 finalReply = agentResult.reply
+                // Documents ULTRON just made get an "Open in ULTRON" button under the reply.
+                when (agentResult.files.size) {
+                    0 -> Unit
+                    1 -> agentResult.files[0].let {
+                        actionType = "OPEN_DOC"
+                        actionLabel = "Open ${it.name.substringBeforeLast('.').replace('_', ' ').take(28)} in ULTRON"
+                        actionPayload = listOf(it.path, it.mime, it.name).joinToString("|")
+                    }
+                    else -> {
+                        actionType = "OPEN_DOC_LIB"
+                        actionLabel = "Open ${agentResult.files.size} documents in ULTRON"
+                        actionPayload = ""
+                    }
+                }
                 finalProvider = if (agentResult.actions.isEmpty()) "ULTRON • Gemini"
                 else "ULTRON • " + agentResult.actions.joinToString(" | ") { it.substringBefore(" →") }
 
@@ -642,6 +715,14 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
             "OPEN_NOTIFICATION_ACCESS" -> {
                 deviceController.openSystemSettings("notification")
             }
+            "OPEN_DOC" -> {
+                val parts = payload.split("|", limit = 3)
+                val path = parts.getOrElse(0) { "" }
+                val name = parts.getOrElse(2) { File(path).name }
+                if (path.isBlank() || !File(path).exists()) showBanner("Ye document ab available nahi hai.")
+                else openAttachmentOrDocument(name, parts.getOrElse(1) { DocMime.mimeFor(name) }, path)
+            }
+            "OPEN_DOC_LIB" -> DocViewerActivity.openLibrary(appContext)
         }
     }
 

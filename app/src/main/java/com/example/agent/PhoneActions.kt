@@ -254,7 +254,25 @@ class PhoneActions(private val context: Context) {
         return FileProvider.getUriForFile(context, "${context.packageName}.files", f)
     }
 
+    /**
+     * Saves a document twice: a private copy for ULTRON's own viewer and library, and a public copy
+     * in Downloads/ULTRON so other apps can reach it too.
+     */
+    fun saveDocument(bytes: ByteArray, fileName: String, mime: String): CreatedFile {
+        val privateCopy = DocStore.save(context, fileName, bytes)
+        runCatching { saveFile(bytes, fileName, mime) }
+        return CreatedFile(fileName, mime, privateCopy.absolutePath)
+    }
+
+    /** Opens a document inside ULTRON itself (PDF, Word, PowerPoint, image, text). */
+    fun openDocument(file: CreatedFile): Boolean = DocViewerActivity.open(context, file)
+
     fun openFile(uri: Uri, mime: String): Boolean {
+        // PDF, Word and PowerPoint open inside ULTRON; anything else goes to another app.
+        if (DocMime.isOfficeOrPdf(mime)) {
+            val imported = DocStore.importUri(context, uri, mime)
+            if (imported != null && DocViewerActivity.open(context, imported)) return true
+        }
         val i = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, mime)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

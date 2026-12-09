@@ -28,7 +28,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AllInclusive
+import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Mic
@@ -38,6 +43,8 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -64,6 +71,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.agent.AttachmentStore
+import com.example.agent.ChatAttachment
 import com.example.data.ai.WebResearchEngine
 import com.example.data.ai.WebSource
 import com.example.data.local.ConversationMessageEntity
@@ -74,6 +83,8 @@ import com.example.data.voice.VoiceOutputState
 import com.example.ui.CorePhase
 import com.example.ui.UltronUiState
 import com.example.ui.components.HolographicVoiceOrb
+import com.example.ui.components.PendingAttachmentsStrip
+import com.example.ui.components.SentAttachments
 import com.example.ui.theme.ArcBlue
 import com.example.ui.theme.HoloBase
 import com.example.ui.theme.HoloCyan
@@ -110,9 +121,18 @@ fun UltronHomeScreen(
     onClearChat: () -> Unit,
     onSpeakText: (String) -> Unit,
     onOpenUrl: (String) -> Unit,
-    onExecuteAction: (String, String) -> Unit
+    onExecuteAction: (String, String) -> Unit,
+    pendingAttachments: List<ChatAttachment> = emptyList(),
+    onPickPhoto: () -> Unit = {},
+    onTakePhoto: () -> Unit = {},
+    onPickFile: () -> Unit = {},
+    onRemoveAttachment: (String) -> Unit = {},
+    onOpenAttachment: (ChatAttachment) -> Unit = {},
+    onOpenDocuments: () -> Unit = {}
 ) {
     var inputText by remember { mutableStateOf("") }
+    var attachMenuOpen by remember { mutableStateOf(false) }
+    val canSend = inputText.isNotBlank() || pendingAttachments.isNotEmpty()
     val listState = rememberLazyListState()
 
     val corePhase = when {
@@ -188,6 +208,16 @@ fun UltronHomeScreen(
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = onOpenDocuments,
+                    modifier = Modifier.testTag("open_documents_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.FolderOpen,
+                        contentDescription = "Open documents (PDF, Word, PowerPoint)",
+                        tint = HoloCyan
+                    )
+                }
                 IconButton(
                     onClick = { onToggleContinuous(!settings.continuousListening) },
                     modifier = Modifier.testTag("toggle_continuous_listening")
@@ -355,7 +385,8 @@ fun UltronHomeScreen(
                     message = msg,
                     onSpeak = { onSpeakText(msg.content) },
                     onOpenUrl = onOpenUrl,
-                    onExecuteAction = onExecuteAction
+                    onExecuteAction = onExecuteAction,
+                    onOpenAttachment = onOpenAttachment
                 )
             }
 
@@ -371,18 +402,59 @@ fun UltronHomeScreen(
             }
         }
 
-        // Text Command Input Backup + Mic Trigger
+        // Text Command Input Backup + Attach + Mic Trigger
         Surface(
             color = HoloBase,
             border = BorderStroke(1.dp, HoloOutline),
             modifier = Modifier.fillMaxWidth()
         ) {
+          Column {
+            PendingAttachmentsStrip(
+                attachments = pendingAttachments,
+                onRemove = onRemoveAttachment,
+                onOpen = onOpenAttachment
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Box {
+                    IconButton(
+                        onClick = { attachMenuOpen = true },
+                        modifier = Modifier.size(44.dp).testTag("attach_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.AttachFile,
+                            contentDescription = "Attach photo or file",
+                            tint = if (pendingAttachments.isNotEmpty()) SignalEmerald else HoloCyan
+                        )
+                    }
+                    DropdownMenu(expanded = attachMenuOpen, onDismissRequest = { attachMenuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Photo (gallery)") },
+                            leadingIcon = { Icon(Icons.Filled.PhotoLibrary, null, tint = HoloCyan) },
+                            onClick = { attachMenuOpen = false; onPickPhoto() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Camera") },
+                            leadingIcon = { Icon(Icons.Filled.CameraAlt, null, tint = HoloCyan) },
+                            onClick = { attachMenuOpen = false; onTakePhoto() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("File (PDF / Word / PPT)") },
+                            leadingIcon = { Icon(Icons.Filled.Description, null, tint = HoloCyan) },
+                            onClick = { attachMenuOpen = false; onPickFile() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("My documents") },
+                            leadingIcon = { Icon(Icons.Filled.FolderOpen, null, tint = HoloCyan) },
+                            onClick = { attachMenuOpen = false; onOpenDocuments() }
+                        )
+                    }
+                }
+
                 OutlinedTextField(
                     value = inputText,
                     onValueChange = { inputText = it },
@@ -405,7 +477,7 @@ fun UltronHomeScreen(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(
                         onSend = {
-                            if (inputText.isNotBlank()) {
+                            if (canSend) {
                                 onSendCommand(inputText)
                                 inputText = ""
                             }
@@ -418,7 +490,7 @@ fun UltronHomeScreen(
 
                 Spacer(modifier = Modifier.width(8.dp))
 
-                if (inputText.isNotBlank()) {
+                if (canSend) {
                     FilledIconButton(
                         onClick = {
                             onSendCommand(inputText)
@@ -455,6 +527,7 @@ fun UltronHomeScreen(
                     }
                 }
             }
+          }
         }
     }
 }
@@ -464,7 +537,8 @@ private fun ConversationBubble(
     message: ConversationMessageEntity,
     onSpeak: () -> Unit,
     onOpenUrl: (String) -> Unit,
-    onExecuteAction: (String, String) -> Unit
+    onExecuteAction: (String, String) -> Unit,
+    onOpenAttachment: (ChatAttachment) -> Unit
 ) {
     val isUser = message.role == "user"
     val sources = remember(message.sourcesJson) {
@@ -521,6 +595,12 @@ private fun ConversationBubble(
                         }
                     }
                     Spacer(modifier = Modifier.height(4.dp))
+                }
+
+                if (message.actionType == "ATTACHMENTS") {
+                    val attached = remember(message.actionPayload) { AttachmentStore.fromJson(message.actionPayload) }
+                    SentAttachments(attached, onOpenAttachment)
+                    Spacer(modifier = Modifier.height(6.dp))
                 }
 
                 Text(

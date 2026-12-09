@@ -4,6 +4,7 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -45,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.screens.AiToolsScreen
 import com.example.ui.screens.CallReceptionistScreen
@@ -87,6 +89,8 @@ fun UltronApp(viewModel: UltronViewModel) {
     val isBgServiceActive by viewModel.isForegroundVoiceActive.collectAsStateWithLifecycle()
     val notifications by viewModel.capturedNotifications.collectAsStateWithLifecycle()
     val incomingCall by viewModel.incomingScreenedCall.collectAsStateWithLifecycle()
+    val pendingAttachments by viewModel.pendingAttachments.collectAsStateWithLifecycle()
+    val appContext = LocalContext.current
 
     val snackbarHostState = remember { SnackbarHostState() }
     val connectionStatus by viewModel.connectionStatus.collectAsStateWithLifecycle()
@@ -138,6 +142,19 @@ fun UltronApp(viewModel: UltronViewModel) {
             viewModel.onDocumentSelected(uri)
         }
     }
+
+    // Chat attachments. The system photo picker and the camera app need no storage/camera permission.
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(5)
+    ) { uris -> viewModel.addAttachmentUris(uris) }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { saved -> viewModel.onCameraResult(saved) }
+
+    val attachFileLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris -> viewModel.addAttachmentUris(uris) }
 
     // Request Android 13+ notification permission cleanly on first launch for Hinglish call alerts
     LaunchedEffect(Unit) {
@@ -260,7 +277,28 @@ fun UltronApp(viewModel: UltronViewModel) {
                             onClearChat = { viewModel.clearConversation() },
                             onSpeakText = { viewModel.speakMessage(it) },
                             onOpenUrl = { viewModel.openExternalUrl(it) },
-                            onExecuteAction = { type, payload -> viewModel.executeMessageAction(type, payload) }
+                            onExecuteAction = { type, payload -> viewModel.executeMessageAction(type, payload) },
+                            pendingAttachments = pendingAttachments,
+                            onPickPhoto = {
+                                photoPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            onTakePhoto = { cameraLauncher.launch(viewModel.createCameraUri()) },
+                            onPickFile = {
+                                attachFileLauncher.launch(
+                                    arrayOf(
+                                        "application/pdf",
+                                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                                        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                                        "text/plain",
+                                        "image/*"
+                                    )
+                                )
+                            },
+                            onRemoveAttachment = { viewModel.removeAttachment(it) },
+                            onOpenAttachment = { viewModel.openAttachmentOrDocument(it.name, it.mime, it.path) },
+                            onOpenDocuments = { com.example.agent.DocViewerActivity.openLibrary(appContext) }
                         )
 
                         UltronTab.RECEPTION -> CallReceptionistScreen(
