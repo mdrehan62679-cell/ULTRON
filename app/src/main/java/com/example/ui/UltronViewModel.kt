@@ -408,6 +408,23 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
         _pendingAttachments.update { list -> list.filterNot { it.path == path } }
     }
 
+    /** Offline: turns the attached photos into a PDF (one per page) and opens it in ULTRON. */
+    fun photosToPdf() {
+        val images = _pendingAttachments.value.filter { it.isImage }.map { File(it.path) }.filter { it.exists() }
+        if (images.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val bytes = runCatching { com.example.agent.PdfBuilder.fromImages(images) }.getOrDefault(ByteArray(0))
+            if (bytes.isEmpty()) { showBanner("PDF nahi ban payi."); return@launch }
+            val name = "Photos_" + java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date()) + ".pdf"
+            val priv = com.example.agent.DocStore.save(appContext, name, bytes)
+            runCatching { com.example.agent.PhoneActions(appContext).saveFile(bytes, name, DocMime.PDF) }
+            _pendingAttachments.update { list -> list.filterNot { it.isImage } }
+            withContext(Dispatchers.Main) {
+                DocViewerActivity.open(appContext, CreatedFile(name, DocMime.PDF, priv.absolutePath))
+            }
+        }
+    }
+
     fun openAttachmentOrDocument(name: String, mime: String, path: String) {
         if (!DocViewerActivity.open(appContext, CreatedFile(name, mime, path))) showBanner("File khul nahi payi.")
     }

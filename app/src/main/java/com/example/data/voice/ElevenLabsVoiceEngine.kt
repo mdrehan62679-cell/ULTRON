@@ -34,6 +34,7 @@ data class VoiceOption(
 
 enum class SpeechEngineKind {
     ELEVENLABS,
+    FREE_ONLINE,
     DEVICE_TTS
 }
 
@@ -66,6 +67,7 @@ class ElevenLabsVoiceEngine(
         .readTimeout(35, TimeUnit.SECONDS)
         .build()
 
+    private val freeVoice = FreeVoiceSource()
     private var mediaPlayer: MediaPlayer? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -153,10 +155,34 @@ class ElevenLabsVoiceEngine(
                 playFile(mp3)
                 return
             }
+            if (speakFree(clean, "ElevenLabs unavailable")) return
             speakDeviceTts(clean, preferHindiLocale, "ElevenLabs unavailable — using Device TTS")
         } else {
             lastError = "ElevenLabs API key daali nahi gayi — Connect screen mein key daaliye"
+            if (speakFree(clean, "No ElevenLabs key")) return
             speakDeviceTts(clean, preferHindiLocale, "Device TTS active (no ElevenLabs key)")
+        }
+    }
+
+    /** Second choice: a free online voice (deep male for English, Hindi voice for Devanagari). */
+    private suspend fun speakFree(text: String, reason: String): Boolean {
+        _outputState.value = VoiceOutputState(
+            isSynthesizing = true,
+            isSpeaking = false,
+            engineKind = SpeechEngineKind.FREE_ONLINE,
+            statusMessage = "$reason — free voice synthesizing…"
+        )
+        val bytes = withContext(Dispatchers.IO) { freeVoice.synthesize(text.take(1800)) } ?: return false
+        val file = File(context.cacheDir, "ultron_free_${System.currentTimeMillis()}.mp3")
+        return try {
+            withContext(Dispatchers.IO) { file.writeBytes(bytes) }
+            playFile(file, SpeechEngineKind.FREE_ONLINE, "Free voice: ${freeVoice.lastVoiceName}")
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            file.delete()
+            false
         }
     }
 
@@ -211,7 +237,11 @@ class ElevenLabsVoiceEngine(
             }
         }
 
-    private suspend fun playFile(file: File) = withContext(Dispatchers.Main) {
+    private suspend fun playFile(
+        file: File,
+        kind: SpeechEngineKind = SpeechEngineKind.ELEVENLABS,
+        speakingLabel: String = "ElevenLabs Speaking"
+    ) = withContext(Dispatchers.Main) {
         try {
             releasePlayer()
             mediaPlayer = MediaPlayer().apply {
@@ -226,8 +256,8 @@ class ElevenLabsVoiceEngine(
                     _outputState.value = VoiceOutputState(
                         isSynthesizing = false,
                         isSpeaking = true,
-                        engineKind = SpeechEngineKind.ELEVENLABS,
-                        statusMessage = "ElevenLabs Speaking"
+                        engineKind = kind,
+                        statusMessage = speakingLabel
                     )
                     mp.start()
                 }
@@ -235,7 +265,7 @@ class ElevenLabsVoiceEngine(
                     _outputState.value = _outputState.value.copy(
                         isSpeaking = false,
                         isSynthesizing = false,
-                        statusMessage = "ElevenLabs Multilingual Ready"
+                        statusMessage = if (kind == SpeechEngineKind.ELEVENLABS) "ElevenLabs Multilingual Ready" else "Free voice ready"
                     )
                     file.delete()
                 }

@@ -163,7 +163,7 @@ class UltronAgent private constructor(private val context: Context) {
             - You lead a team of AI agents: ask_expert routes to Claude (coding/writing/reasoning),
               Gemini+Google Search (live facts) or DeepSeek (backup). Use research for anything current.
             - create_presentation, create_pdf, create_word_document, generate_image, build_app are full pipelines — call them once with rich details.
-              PDF, Word and PowerPoint files open inside ULTRON itself (open_document opens one by name, or the library).
+              photos_to_pdf makes a PDF from attached photos (scan). PDF, Word and PowerPoint files open inside ULTRON itself (open_document opens one by name, or the library).
             - The Boss can attach photos, PDFs, Word and PowerPoint files in the chat; you see the photos and read the files directly.
               To turn an attachment into a new PDF/Word/PPT, call create_pdf / create_word_document with use_attached_files=true
               (Word, PowerPoint and text files) or pass the text you read from a photo/PDF in "content".
@@ -227,6 +227,8 @@ class UltronAgent private constructor(private val context: Context) {
                 pb("use_attached_files", "true = use the text of the Word/PowerPoint/text files attached in this chat", false),
                 pb("research", "true = look up current facts on the web first", false),
                 pi("sections", "Number of sections (default 5)", false))),
+        ToolDef("photos_to_pdf", "Combine the photos attached in this chat into one PDF (one photo per page, like a document scan) and open it inside ULTRON.",
+            listOf(p("title", "File title, e.g. 'Aadhaar scan' or 'Notes'", false))),
         ToolDef("open_document", "Open a PDF, Word or PowerPoint document inside ULTRON. Empty name opens the documents library.",
             listOf(p("name", "Part of the file name; empty = open the library", false))),
         ToolDef("generate_image", "Generate an AI image and save it to the gallery.", listOf(p("prompt", "Detailed description"))),
@@ -261,6 +263,7 @@ class UltronAgent private constructor(private val context: Context) {
     private fun statusFor(tool: String) = when (tool) {
         "create_presentation" -> "Presentation design kar raha hoon…"
         "create_pdf" -> "PDF bana raha hoon…"
+        "photos_to_pdf" -> "Photos se PDF bana raha hoon…"
         "create_word_document" -> "Word document bana raha hoon…"
         "generate_image" -> "Image bana raha hoon…"
         "research" -> "Web par research kar raha hoon…"
@@ -301,6 +304,7 @@ class UltronAgent private constructor(private val context: Context) {
             "docx", a.optString("topic"), a.optString("content"), a.optBoolean("use_attached_files", false),
             a.optBoolean("research", false), a.optInt("sections", 5).coerceIn(1, 12)
         )
+        "photos_to_pdf" -> photosToPdf(a.optString("title"))
         "open_document" -> openDocumentTool(a.optString("name"))
         "generate_image" -> generateImage(a.optString("prompt"))
         "build_app" -> buildApp(a.optString("idea"))
@@ -648,6 +652,19 @@ class UltronAgent private constructor(private val context: Context) {
         createdFiles.add(file)
         val opened = phone.openDocument(file)
         return "Saved ${parsed.size}-section $kindLabel document '$title' as Downloads/ULTRON/$fileName" +
+            (if (opened) ", opened it inside ULTRON." else ". It is saved in ULTRON > Documents.")
+    }
+
+    private fun photosToPdf(title: String): String {
+        val images = currentAttachments.filter { it.isImage }.map { File(it.path) }.filter { it.exists() }
+        if (images.isEmpty()) return "ERROR: no photos are attached to this message"
+        val bytes = PdfBuilder.fromImages(images)
+        if (bytes.isEmpty()) return "ERROR: could not read the attached photos"
+        val fileName = safeName(title.ifBlank { "Photos" }) + ".pdf"
+        val file = phone.saveDocument(bytes, fileName, DocMime.PDF)
+        createdFiles.add(file)
+        val opened = phone.openDocument(file)
+        return "Saved ${images.size}-page PDF as Downloads/ULTRON/$fileName" +
             (if (opened) ", opened it inside ULTRON." else ". It is saved in ULTRON > Documents.")
     }
 

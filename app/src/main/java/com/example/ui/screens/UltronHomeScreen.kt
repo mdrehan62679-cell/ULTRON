@@ -128,7 +128,8 @@ fun UltronHomeScreen(
     onPickFile: () -> Unit = {},
     onRemoveAttachment: (String) -> Unit = {},
     onOpenAttachment: (ChatAttachment) -> Unit = {},
-    onOpenDocuments: () -> Unit = {}
+    onOpenDocuments: () -> Unit = {},
+    onPhotosToPdf: () -> Unit = {}
 ) {
     var inputText by remember { mutableStateOf("") }
     var attachMenuOpen by remember { mutableStateOf(false) }
@@ -198,7 +199,11 @@ fun UltronHomeScreen(
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = "Router: ${uiState.activeProviderLabel} • ${
-                        if (voiceOutput.engineKind == SpeechEngineKind.ELEVENLABS) "ElevenLabs" else "Device TTS"
+                        when (voiceOutput.engineKind) {
+                            SpeechEngineKind.ELEVENLABS -> "ElevenLabs"
+                            SpeechEngineKind.FREE_ONLINE -> "Free voice"
+                            SpeechEngineKind.DEVICE_TTS -> "Device TTS"
+                        }
                     }",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -412,7 +417,8 @@ fun UltronHomeScreen(
             PendingAttachmentsStrip(
                 attachments = pendingAttachments,
                 onRemove = onRemoveAttachment,
-                onOpen = onOpenAttachment
+                onOpen = onOpenAttachment,
+                onMakePdf = onPhotosToPdf
             )
             Row(
                 modifier = Modifier

@@ -115,9 +115,25 @@ private fun AttachmentTile(attachment: ChatAttachment, size: Dp, onClick: (() ->
 fun PendingAttachmentsStrip(
     attachments: List<ChatAttachment>,
     onRemove: (String) -> Unit,
-    onOpen: (ChatAttachment) -> Unit
+    onOpen: (ChatAttachment) -> Unit,
+    onMakePdf: (() -> Unit)? = null
 ) {
     if (attachments.isEmpty()) return
+    if (onMakePdf != null && attachments.any { it.isImage }) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp)) {
+            Surface(
+                color = HoloSurfaceHigh, shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, HoloCyan),
+                modifier = Modifier.clip(RoundedCornerShape(20.dp)).clickable { onMakePdf() }
+            ) {
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.PictureAsPdf, null, tint = HoloCyan, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.size(6.dp))
+                    Text("Photos ka PDF banao", style = MaterialTheme.typography.labelMedium, color = HoloCyan)
+                }
+            }
+        }
+    }
     LazyRow(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp)

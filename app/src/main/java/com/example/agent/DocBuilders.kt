@@ -1,6 +1,8 @@
 package com.example.agent
 
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Rect
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -9,6 +11,7 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -203,6 +206,42 @@ object PdfBuilder {
         page?.let { finishPage(pdf, it, canvas!!, pageNo, footerP) }
 
         val out = ByteArrayOutputStream()
+        pdf.writeTo(out)
+        pdf.close()
+        return out.toByteArray()
+    }
+
+    /** One photo per A4 page, scaled to fit with a small margin (document-scan style). */
+    fun fromImages(images: List<File>): ByteArray {
+        val pdf = PdfDocument()
+        var pages = 0
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        for (f in images) {
+            val bmp = runCatching {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(f.absolutePath, bounds)
+                var sample = 1
+                while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 2000) sample *= 2
+                BitmapFactory.decodeFile(f.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+            }.getOrNull() ?: continue
+            pages++
+            val landscape = bmp.width > bmp.height * 1.2f
+            val w = if (landscape) PAGE_H else PAGE_W
+            val h = if (landscape) PAGE_W else PAGE_H
+            val page = pdf.startPage(PdfDocument.PageInfo.Builder(w, h, pages).create())
+            page.canvas.drawColor(Color.WHITE)
+            val box = 24f
+            val scale = minOf((w - 2 * box) / bmp.width, (h - 2 * box) / bmp.height)
+            val dw = bmp.width * scale
+            val dh = bmp.height * scale
+            val left = (w - dw) / 2
+            val top = (h - dh) / 2
+            page.canvas.drawBitmap(bmp, null, Rect(left.toInt(), top.toInt(), (left + dw).toInt(), (top + dh).toInt()), paint)
+            pdf.finishPage(page)
+            bmp.recycle()
+        }
+        val out = ByteArrayOutputStream()
+        if (pages == 0) { pdf.close(); return ByteArray(0) }
         pdf.writeTo(out)
         pdf.close()
         return out.toByteArray()

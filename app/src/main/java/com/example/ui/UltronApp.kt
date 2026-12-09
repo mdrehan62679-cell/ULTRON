@@ -298,7 +298,8 @@ fun UltronApp(viewModel: UltronViewModel) {
                             },
                             onRemoveAttachment = { viewModel.removeAttachment(it) },
                             onOpenAttachment = { viewModel.openAttachmentOrDocument(it.name, it.mime, it.path) },
-                            onOpenDocuments = { com.example.agent.DocViewerActivity.openLibrary(appContext) }
+                            onOpenDocuments = { com.example.agent.DocViewerActivity.openLibrary(appContext) },
+                            onPhotosToPdf = { viewModel.photosToPdf() }
                         )
 
                         UltronTab.RECEPTION -> CallReceptionistScreen(

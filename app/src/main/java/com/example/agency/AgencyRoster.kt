@@ -126,7 +126,7 @@ Return ONLY JSON: {"lessons":[{"agent":"planner|researcher|builder|creator|revie
 
     /** Tools the Executor may run by itself: they only create files or notes on the phone. */
     val safeTools = setOf(
-        "create_presentation", "create_pdf", "create_word_document", "generate_image", "build_app", "code_agent", "design_ui",
+        "create_presentation", "create_pdf", "create_word_document", "photos_to_pdf", "generate_image", "build_app", "code_agent", "design_ui",
         "save_note", "meeting_notes", "grammar_check", "remember_fact"
     )
 
