@@ -79,6 +79,11 @@ fun VoiceStudioScreen(onClose: () -> Unit) {
     var elKey by remember { mutableStateOf(VoiceStudioPrefs.elevenKey(context)) }
     var elVoice by remember { mutableStateOf(VoiceStudioPrefs.voiceId(context)) }
     var testing by remember { mutableStateOf(false) }
+    var fvBase by remember { mutableStateOf(com.example.data.voice.FreeVoiceAiPrefs.baseUrl(context)) }
+    var fvKey by remember { mutableStateOf(com.example.data.voice.FreeVoiceAiPrefs.apiKey(context)) }
+    var fvVoice by remember { mutableStateOf(com.example.data.voice.FreeVoiceAiPrefs.voiceId(context)) }
+    var fvTesting by remember { mutableStateOf(false) }
+    var fvNote by remember { mutableStateOf("") }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val engine = remember { arrayOfNulls<TextToSpeech>(1) }
     DisposableEffect(Unit) {
@@ -110,6 +115,55 @@ fun VoiceStudioScreen(onClose: () -> Unit) {
     ) {
         Text("ULTRON VOICE STUDIO", color = Holo.Cyan, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
         Text("Bilkul free, phone ke andar. Awaaz, gehraai (pitch) aur raftaar (speed) chuniye.", color = Holo.Ice, fontSize = 13.sp)
+
+        // ── FreeVoice AI (first choice when key + voice ID are saved) ──
+        Text("FreeVoice AI (Hindi + English, free)", color = Holo.Violet, fontWeight = FontWeight.Bold)
+        Text(
+            "FreeVoice AI website se free API key lijiye aur neeche se awaaz chuniye. Save karne ke baad ULTRON sabse pehle isi awaaz mein bolega; na chale to ElevenLabs / phone voice.",
+            color = Holo.Ice, fontSize = 12.sp
+        )
+        IdField("Website / API URL", fvBase) { fvBase = it }
+        IdField("FreeVoice AI API key", fvKey, secret = true) { fvKey = it }
+        IdField("Voice ID", fvVoice) { fvVoice = it }
+        com.example.data.voice.FreeVoiceAiClient.VOICES.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { v ->
+                    val sel = v.id == fvVoice.trim()
+                    Column(
+                        Modifier.weight(1f)
+                            .border(1.dp, if (sel) Holo.Pink else Holo.Cyan.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                            .clickable { fvVoice = v.id }.padding(8.dp)
+                    ) {
+                        Text(v.name + if (sel) "  ✓" else "", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(v.note, color = Holo.Ice, fontSize = 10.sp)
+                    }
+                }
+                if (pair.size == 1) Box(Modifier.weight(1f))
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                if (fvTesting) "Test ho raha hai…" else "▶ Test FreeVoice AI", color = Holo.Pink, fontSize = 12.sp,
+                modifier = Modifier.border(1.dp, Holo.Pink, RoundedCornerShape(12.dp)).clickable {
+                    if (fvTesting) return@clickable
+                    fvTesting = true; fvNote = ""
+                    scope.launch {
+                        fvNote = withContext(Dispatchers.IO) { testFreeVoiceAi(context, fvBase, fvKey.trim(), fvVoice.trim()) }
+                        fvTesting = false
+                    }
+                }.padding(10.dp)
+            )
+            Text(
+                "Save FreeVoice AI", color = Holo.Cyan, fontSize = 12.sp,
+                modifier = Modifier.border(1.dp, Holo.Cyan, RoundedCornerShape(12.dp)).clickable {
+                    com.example.data.voice.FreeVoiceAiPrefs.save(context, fvBase, fvKey, fvVoice)
+                    fvNote = if (fvKey.isNotBlank() && fvVoice.isNotBlank())
+                        "Save ho gaya Boss! ULTRON ab ${com.example.data.voice.FreeVoiceAiClient.nameOf(fvVoice.trim())} ki awaaz mein bolega."
+                    else "Save ho gaya. Key aur Voice ID dono daalne par hi FreeVoice AI chalega."
+                }.padding(10.dp)
+            )
+        }
+        if (fvNote.isNotBlank()) Text(fvNote, color = Holo.Pink, fontSize = 12.sp)
 
         val active = com.example.data.local.ApiKeys.elevenLabs.isNotBlank() || elKey.isNotBlank()
         Text(
@@ -204,6 +258,20 @@ private fun IdField(label: String, value: String, secret: Boolean = false, onCha
             )
         }
     }
+}
+
+/** Speaks a short line through FreeVoice AI with the typed key + voice ID and reports what happened. */
+private fun testFreeVoiceAi(context: Context, base: String, key: String, id: String): String {
+    if (key.isBlank() || id.isBlank()) return "FreeVoice AI key aur Voice ID dono daaliye."
+    val line = if (id.startsWith("hi_")) "नमस्ते बॉस। मैं अल्ट्रॉन हूँ। ये मेरी नई आवाज़ है।"
+    else "Hello Boss. I am ULTRON. This is my new voice."
+    val bytes = com.example.data.voice.FreeVoiceAiClient(context).synthesize(line, key, id, base)
+        ?: return "Test fail: ${com.example.data.voice.FreeVoiceAiClient.lastError}"
+    return try {
+        val f = java.io.File(context.cacheDir, "freevoice_ai_test.mp3").apply { writeBytes(bytes) }
+        android.media.MediaPlayer().apply { setDataSource(f.absolutePath); prepare(); start() }
+        "FreeVoice AI chal gaya Boss! Ab Save FreeVoice AI dabaiye."
+    } catch (e: Exception) { "Audio mila par chal nahi paya: ${e.message?.take(80)}" }
 }
 
 /** Speaks a short line with the given ElevenLabs voice ID and reports what happened. */

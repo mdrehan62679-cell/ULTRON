@@ -68,6 +68,7 @@ class ElevenLabsVoiceEngine(
         .build()
 
     private val freeVoice = FreeVoiceSource()
+    private val freeVoiceAi = FreeVoiceAiClient(context)
     private var mediaPlayer: MediaPlayer? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -142,6 +143,9 @@ class ElevenLabsVoiceEngine(
         if (clean.isBlank()) return
         interrupt()
 
+        // First choice: FreeVoice AI website voice, when its API key + voice ID are saved.
+        if (FreeVoiceAiPrefs.isConfigured(context) && speakFreeVoiceAi(clean)) return
+
         if (isElevenLabsConfigured) {
             _outputState.value = VoiceOutputState(
                 isSynthesizing = true,
@@ -161,6 +165,29 @@ class ElevenLabsVoiceEngine(
             lastError = "ElevenLabs API key daali nahi gayi — Connect screen mein key daaliye"
             if (speakFree(clean, "No ElevenLabs key")) return
             speakDeviceTts(clean, preferHindiLocale, "Device TTS active (no ElevenLabs key)")
+        }
+    }
+
+    /** Speaks through the FreeVoice AI website. False = fall through to ElevenLabs / free / device voice. */
+    private suspend fun speakFreeVoiceAi(text: String): Boolean {
+        _outputState.value = VoiceOutputState(
+            isSynthesizing = true,
+            isSpeaking = false,
+            engineKind = SpeechEngineKind.FREE_ONLINE,
+            statusMessage = "FreeVoice AI synthesizing…"
+        )
+        val bytes = withContext(Dispatchers.IO) { freeVoiceAi.synthesize(text) } ?: return false
+        val file = File(context.cacheDir, "ultron_fvai_${System.currentTimeMillis()}.mp3")
+        return try {
+            withContext(Dispatchers.IO) { file.writeBytes(bytes) }
+            val name = FreeVoiceAiClient.nameOf(FreeVoiceAiPrefs.voiceId(context))
+            playFile(file, SpeechEngineKind.FREE_ONLINE, "FreeVoice AI: $name")
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            file.delete()
+            false
         }
     }
 
