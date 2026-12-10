@@ -1,0 +1,149 @@
+12-10 07:13:26.207   491   548 V BackupManagerService: [UserID:0] restoreAtInstall pkg=com.aistudio.ultron.kxvqzm token=1 restoreSet=0
+12-10 07:13:26.465  1596  1596 I MediaProvider: Invalidating LocalCallingIdentity cache for package com.aistudio.ultron.kxvqzm. Reason: package android.intent.action.PACKAGE_ADDED
+12-10 07:13:26.466  1607  1607 I GsaVoiceInteractionSrv: O received Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.aistudio.ultron.kxvqzm flg=0x4000010 (has extras) }
+12-10 07:13:26.471   683   683 D AvrcpMediaPlayerList: Name of package changed: com.aistudio.ultron.kxvqzm
+12-10 07:13:26.601  1138  3296 W GCM     : Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.aistudio.ultron.kxvqzm flg=0x4000010 cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
+12-10 07:13:26.604  1138  3297 W GCM     : Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.aistudio.ultron.kxvqzm flg=0x4000010 cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
+12-10 07:13:26.781  1440  2990 I ChromeSync: [Sync,SyncIntentOperation] Handling the intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.aistudio.ultron.kxvqzm flg=0x4000010 cmp=com.google.android.gms/.chimera.GmsIntentOperationService (has extras) }.
+12-10 07:13:26.989  1440  2990 I ChromeSync: [Persistence,AffiliationManager] One of affiliation or grouping data for android://EMe4BdohaYIwd-2BiRNNeK21-2QBh942lNR9jstxTMr_ye-KsC_2CFNbXGTfGw7gj_3sOSD189WSwmpaBnZ4XQ==@com.aistudio.ultron.kxvqzm/ was not found. Marking affiliation data as stale...
+12-10 07:13:27.152   491  2021 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.aistudio.ultron.kxvqzm/com.example.MainActivity} from uid 2000
+12-10 07:13:27.226   491   532 I ActivityManager: Start proc 3493:com.aistudio.ultron.kxvqzm/u0a167 for pre-top-activity {com.aistudio.ultron.kxvqzm/com.example.MainActivity}
+12-10 07:13:27.271  3493  3493 I o.ultron.kxvqz: Late-enabling -Xcheck:jni
+12-10 07:13:27.296  3493  3493 I o.ultron.kxvqz: Unquickening 12 vdex files!
+12-10 07:13:27.329  3493  3493 W o.ultron.kxvqz: Unexpected CPU variant for X86 using defaults: x86_64
+12-10 07:13:28.438  3493  3493 E AppCheckInit: java.lang.IllegalStateException: Default FirebaseApp is not initialized in this process com.aistudio.ultron.kxvqzm. Make sure to call FirebaseApp.initializeApp(Context) first.
+12-10 07:13:28.438  3493  3493 E AppCheckInit: 	at com.example.data.ai.AppCheckInitializerKt.configureAppCheck(AppCheckInitializer.kt:40)
+12-10 07:13:28.438  3493  3493 E AppCheckInit: 	at com.example.MainActivity.onCreate(MainActivity.kt:29)
+12-10 07:13:28.555   491   630 I AppsFilter: interaction: PackageSetting{6157d9 com.aistudio.ultron.kxvqzm/10167} -> PackageSetting{d0cb59e com.google.android.tts/10129} BLOCKED
+12-10 07:13:28.555   491  1744 I AppsFilter: interaction: PackageSetting{6157d9 com.aistudio.ultron.kxvqzm/10167} -> PackageSetting{d0cb59e com.google.android.tts/10129} BLOCKED
+12-10 07:13:28.656   491   548 I AppsFilter: interaction: PackageSetting{6157d9 com.aistudio.ultron.kxvqzm/10167} -> PackageSetting{f5c79c1 com.google.android.partnersetup/10116} BLOCKED
+12-10 07:13:33.098   491   530 D ArtManagerInternalImpl: /data/misc/iorapd/com.aistudio.ultron.kxvqzm/11/com.example.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+12-10 07:13:33.107   491   530 I ActivityTaskManager: Displayed com.aistudio.ultron.kxvqzm/com.example.MainActivity: +2s922ms
+12-10 07:13:34.301   422  3487 I iorapd  : Perfetto TraceBuffer saved to file: /data/misc/iorapd/com.aistudio.ultron.kxvqzm/11/com.example.MainActivity/raw_traces/1796886814076463840.perfetto_trace.pb
+12-10 07:13:34.434  3493  3921 D ProfileInstaller: Installing profile for com.aistudio.ultron.kxvqzm
+12-10 07:13:38.831   491  2022 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.aistudio.ultron.kxvqzm flg=0x4000010 (has extras) } to com.google.android.packageinstaller/com.android.packageinstaller.PackageInstalledReceiver
+12-10 07:13:38.831   491   531 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.aistudio.ultron.kxvqzm flg=0x4000010 (has extras) } to com.google.android.gms/.games.chimera.GamesSystemBroadcastReceiverProxy
+12-10 07:13:38.831   491   531 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.aistudio.ultron.kxvqzm flg=0x4000010 (has extras) } to com.google.android.gms/.gass.chimera.PackageChangeBroadcastReceiver
+12-10 07:13:38.831   491   531 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.aistudio.ultron.kxvqzm flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+12-10 07:13:38.831   491   531 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.aistudio.ultron.kxvqzm flg=0x4000010 (has extras) } to com.google.android.googlequicksearchbox/com.google.android.apps.gsa.googlequicksearchbox.GelStubAppWatcher
+12-10 07:13:38.831   491   531 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.aistudio.ultron.kxvqzm flg=0x4000010 (has extras) } to com.google.android.ims/.receivers.RcsAutoStartReceiver
+12-10 07:13:40.721   491   630 I ActivityManager: Force stopping com.aistudio.ultron.kxvqzm appid=10167 user=0: from pid 4856
+12-10 07:13:40.721   491   630 I ActivityManager: Killing 3493:com.aistudio.ultron.kxvqzm/u0a167 (adj 0): stop com.aistudio.ultron.kxvqzm due to from pid 4856
+12-10 07:13:40.727   491   630 W ActivityTaskManager: Force removing ActivityRecord{2e3a7f2 u0 com.aistudio.ultron.kxvqzm/com.example.MainActivity t9 f}}: app died, no saved state
+12-10 07:13:40.956   491   630 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.aistudio.ultron.kxvqzm/com.example.MainActivity (has extras)} from uid 2000
+12-10 07:13:41.001   491   532 I ActivityManager: Start proc 4869:com.aistudio.ultron.kxvqzm/u0a167 for pre-top-activity {com.aistudio.ultron.kxvqzm/com.example.MainActivity}
+12-10 07:13:41.039  4869  4869 I o.ultron.kxvqz: Late-enabling -Xcheck:jni
+12-10 07:13:41.050  4869  4869 I o.ultron.kxvqz: Unquickening 12 vdex files!
+12-10 07:13:41.076  4869  4869 W o.ultron.kxvqz: Unexpected CPU variant for X86 using defaults: x86_64
+12-10 07:13:42.219  4869  4869 E AppCheckInit: java.lang.IllegalStateException: Default FirebaseApp is not initialized in this process com.aistudio.ultron.kxvqzm. Make sure to call FirebaseApp.initializeApp(Context) first.
+12-10 07:13:42.219  4869  4869 E AppCheckInit: 	at com.example.data.ai.AppCheckInitializerKt.configureAppCheck(AppCheckInitializer.kt:40)
+12-10 07:13:42.219  4869  4869 E AppCheckInit: 	at com.example.MainActivity.onCreate(MainActivity.kt:29)
+12-10 07:13:42.347   491  1682 I AppsFilter: interaction: PackageSetting{6157d9 com.aistudio.ultron.kxvqzm/10167} -> PackageSetting{d0cb59e com.google.android.tts/10129} BLOCKED
+12-10 07:13:42.347   491  1682 I AppsFilter: interaction: PackageSetting{6157d9 com.aistudio.ultron.kxvqzm/10167} -> PackageSetting{d0cb59e com.google.android.tts/10129} BLOCKED
+12-10 07:13:45.028   491   530 D ArtManagerInternalImpl: /data/misc/iorapd/com.aistudio.ultron.kxvqzm/11/com.example.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+12-10 07:13:45.105  4869  4884 I o.ultron.kxvqz: Compiler allocated 7577KB to compile kotlin.Unit com.example.ui.UltronAppKt.UltronApp$lambda$37$2(boolean, com.example.ui.UltronViewModel, androidx.compose.runtime.State, androidx.compose.runtime.State, kotlin.jvm.functions.Function1, androidx.activity.compose.ManagedActivityResultLauncher, androidx.activity.compose.ManagedActivityResultLauncher, androidx.activity.compose.ManagedActivityResultLauncher, android.content.Context, kotlin.jvm.functions.Function0, androidx.activity.compose.ManagedActivityResultLauncher, androidx.activity.compose.ManagedActivityResultLauncher, androidx.compose.runtime.State, androidx.compose.runtime.State, androidx.compose.runtime.State, androidx.compose.runtime.State, androidx.compose.runtime.State, androidx.compose.runtime.State, androidx.compose.runtime.State, androidx.compose.runtime.State, androidx.compose.runtime.State, androidx.compose.runtime.State, androidx.compose.runtime.MutableState, androidx.compose.foundation.layout.PaddingValues, androidx.compose.runtime.Composer, int)
+12-10 07:13:45.138   491   530 I ActivityTaskManager: Displayed com.aistudio.ultron.kxvqzm/com.example.MainActivity: +3s631ms
+12-10 07:13:46.213  4869  4884 I o.ultron.kxvqz: Compiler allocated 7932KB to compile void com.example.ui.screens.UltronHomeScreenKt.UltronHomeScreen(com.example.ui.UltronUiState, com.example.data.local.UltronSettings, java.util.List, com.example.data.voice.VoiceInputState, com.example.data.voice.VoiceOutputState, boolean, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function1, kotlin.jvm.functions.Function1, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function1, kotlin.jvm.functions.Function1, kotlin.jvm.functions.Function2, java.util.List, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function1, kotlin.jvm.functions.Function1, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function0, androidx.compose.runtime.Composer, int, int, int, int)
+12-10 07:13:46.520   422  4875 I iorapd  : Perfetto TraceBuffer saved to file: /data/misc/iorapd/com.aistudio.ultron.kxvqzm/11/com.example.MainActivity/raw_traces/1796886826461738982.perfetto_trace.pb
+12-10 07:13:48.405  4869  5447 D ProfileInstaller: Installing profile for com.aistudio.ultron.kxvqzm
+12-10 07:13:53.317   491  1069 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.aistudio.ultron.kxvqzm/com.example.MainActivity (has extras)} from uid 2000
+12-10 07:14:01.573   491  3327 I ActivityManager: Force stopping com.aistudio.ultron.kxvqzm appid=10167 user=0: from pid 5532
+12-10 07:14:01.573   491  3327 I ActivityManager: Killing 4869:com.aistudio.ultron.kxvqzm/u0a167 (adj 0): stop com.aistudio.ultron.kxvqzm due to from pid 5532
+12-10 07:14:01.578   491  3327 W ActivityTaskManager: Force removing ActivityRecord{eb12f73 u0 com.aistudio.ultron.kxvqzm/com.example.MainActivity t10 f}}: app died, no saved state
+12-10 07:14:01.594   491   585 W InputDispatcher: channel 'a923343 com.aistudio.ultron.kxvqzm/com.example.MainActivity (server)' ~ Consumer closed input channel or an error occurred.  events=0x9
+12-10 07:14:01.594   491   585 E InputDispatcher: channel 'a923343 com.aistudio.ultron.kxvqzm/com.example.MainActivity (server)' ~ Channel is unrecoverably broken and will be disposed!
+12-10 07:14:01.594   491   585 W InputDispatcher: channel '2bd4467 com.aistudio.ultron.kxvqzm/com.example.MainActivity (server)' ~ Consumer closed input channel or an error occurred.  events=0x9
+12-10 07:14:01.594   491   585 E InputDispatcher: channel '2bd4467 com.aistudio.ultron.kxvqzm/com.example.MainActivity (server)' ~ Channel is unrecoverably broken and will be disposed!
+12-10 07:14:01.625   491  3327 W WindowManager: Failed to deliver inset state change to w=Window{a923343 u0 com.aistudio.ultron.kxvqzm/com.example.MainActivity}
+12-10 07:14:01.625   491  3327 W WindowManager: Failed to deliver inset state change to w=Window{2bd4467 u0 com.aistudio.ultron.kxvqzm/com.example.MainActivity}
+12-10 07:14:01.630   491  1748 I WindowManager: WIN DEATH: Window{2bd4467 u0 com.aistudio.ultron.kxvqzm/com.example.MainActivity}
+12-10 07:14:01.630   491  1748 W InputDispatcher: Attempted to unregister already unregistered input channel '2bd4467 com.aistudio.ultron.kxvqzm/com.example.MainActivity (server)'
+12-10 07:14:01.631   491  1746 I WindowManager: WIN DEATH: Window{a923343 u0 com.aistudio.ultron.kxvqzm/com.example.MainActivity}
+12-10 07:14:01.631   491  1746 W InputDispatcher: Attempted to unregister already unregistered input channel 'a923343 com.aistudio.ultron.kxvqzm/com.example.MainActivity (server)'
+12-10 07:14:01.721   491  2022 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.aistudio.ultron.kxvqzm/com.example.MainActivity (has extras)} from uid 2000
+12-10 07:14:01.773   491   532 I ActivityManager: Start proc 5546:com.aistudio.ultron.kxvqzm/u0a167 for pre-top-activity {com.aistudio.ultron.kxvqzm/com.example.MainActivity}
+12-10 07:14:01.793  5546  5546 I o.ultron.kxvqz: Late-enabling -Xcheck:jni
+12-10 07:14:01.815  5546  5546 I o.ultron.kxvqz: Unquickening 12 vdex files!
+12-10 07:14:01.828  5546  5546 W o.ultron.kxvqz: Unexpected CPU variant for X86 using defaults: x86_64
+12-10 07:14:02.711  5546  5546 E AppCheckInit: java.lang.IllegalStateException: Default FirebaseApp is not initialized in this process com.aistudio.ultron.kxvqzm. Make sure to call FirebaseApp.initializeApp(Context) first.
+12-10 07:14:02.711  5546  5546 E AppCheckInit: 	at com.example.data.ai.AppCheckInitializerKt.configureAppCheck(AppCheckInitializer.kt:40)
+12-10 07:14:02.711  5546  5546 E AppCheckInit: 	at com.example.MainActivity.onCreate(MainActivity.kt:29)
+12-10 07:14:02.794   491  1136 I AppsFilter: interaction: PackageSetting{6157d9 com.aistudio.ultron.kxvqzm/10167} -> PackageSetting{d0cb59e com.google.android.tts/10129} BLOCKED
+12-10 07:14:04.295   491   530 D ArtManagerInternalImpl: /data/misc/iorapd/com.aistudio.ultron.kxvqzm/11/com.example.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+12-10 07:14:04.295   491   530 I ActivityTaskManager: Displayed com.aistudio.ultron.kxvqzm/com.example.MainActivity: +2s569ms
+12-10 07:14:02.794   491  1136 I AppsFilter: interaction: PackageSetting{6157d9 com.aistudio.ultron.kxvqzm/10167} -> PackageSetting{d0cb59e com.google.android.tts/10129} BLOCKED
+12-10 07:14:05.240   491  1136 I ActivityTaskManager: START u0 {cmp=com.aistudio.ultron.kxvqzm/com.example.agent.UltronOverlayActivity} from uid 10167
+12-10 07:14:05.757   491   530 I ActivityTaskManager: Displayed com.aistudio.ultron.kxvqzm/com.example.agent.UltronOverlayActivity: +517ms
+12-10 07:14:08.828  5546  5588 D ProfileInstaller: Installing profile for com.aistudio.ultron.kxvqzm
+12-10 07:14:09.902   491  5591 I PackageDexOptimizer: Running dexopt (dexoptNeeded=1) on: /data/app/~~upJaTy5KiRkseNZWVl2fCw==/com.aistudio.ultron.kxvqzm-89LP29YABnGIgvjnxCFQEA==/base.apk pkg=com.aistudio.ultron.kxvqzm isa=x86_64 dexoptFlags=boot_complete,debuggable,public,enable_hidden_api_checks targetFilter=verify oatDir=/data/app/~~upJaTy5KiRkseNZWVl2fCw==/com.aistudio.ultron.kxvqzm-89LP29YABnGIgvjnxCFQEA==/oat classLoaderContext=PCL[]{}
+12-10 07:14:09.903   421   567 V installd: DexInv: --- BEGIN '/data/app/~~upJaTy5KiRkseNZWVl2fCw==/com.aistudio.ultron.kxvqzm-89LP29YABnGIgvjnxCFQEA==/base.apk' ---
+12-10 07:14:09.910  5625  5625 I dex2oat32: /apex/com.android.art/bin/dex2oat32 --input-vdex-fd=-1 --output-vdex-fd=9 --updatable-bcp-packages-file=/system/etc/updatable-bcp-packages.txt --resolve-startup-const-strings=true --max-image-block-size=524288 --compiler-filter=verify --debuggable --classpath-dir=/data/app/~~upJaTy5KiRkseNZWVl2fCw==/com.aistudio.ultron.kxvqzm-89LP29YABnGIgvjnxCFQEA== --class-loader-context=PCL[]{} --generate-mini-debug-info --compact-dex-level=none --compilation-reason=boot
+12-10 07:14:12.042   491  1681 I ActivityManager: Force stopping com.aistudio.ultron.kxvqzm appid=10167 user=0: from pid 5661
+12-10 07:14:12.042   491  1681 I ActivityManager: Killing 5546:com.aistudio.ultron.kxvqzm/u0a167 (adj 0): stop com.aistudio.ultron.kxvqzm due to from pid 5661
+12-10 07:14:12.042   491  1681 W ActivityTaskManager: Force removing ActivityRecord{9bebfa6 u0 com.aistudio.ultron.kxvqzm/com.example.agent.UltronOverlayActivity t12 f}}: app died, no saved state
+12-10 07:14:12.052   491  1681 W ActivityTaskManager: Force removing ActivityRecord{773ce63 u0 com.aistudio.ultron.kxvqzm/com.example.MainActivity t11 f}}: app died, no saved state
+12-10 07:14:12.054   491  1681 I WindowManager:   Force finishing activity ActivityRecord{773ce63 u0 com.aistudio.ultron.kxvqzm/com.example.MainActivity t11 f} isExiting}
+12-10 07:14:12.054   491  1681 W ActivityTaskManager: Duplicate finish request for r=ActivityRecord{773ce63 u0 com.aistudio.ultron.kxvqzm/com.example.MainActivity t11 f} isExiting}
+12-10 07:14:12.245   491  3327 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.aistudio.ultron.kxvqzm/com.example.MainActivity (has extras)} from uid 2000
+12-10 07:14:12.312   491   532 I ActivityManager: Start proc 5677:com.aistudio.ultron.kxvqzm/u0a167 for pre-top-activity {com.aistudio.ultron.kxvqzm/com.example.MainActivity}
+12-10 07:14:12.449  5677  5677 I o.ultron.kxvqz: Late-enabling -Xcheck:jni
+12-10 07:14:12.464  5677  5677 I o.ultron.kxvqz: Unquickening 12 vdex files!
+12-10 07:14:12.465  5677  5677 W o.ultron.kxvqz: Unexpected CPU variant for X86 using defaults: x86_64
+12-10 07:14:12.563   421   567 V installd: DexInv: --- END '/data/app/~~upJaTy5KiRkseNZWVl2fCw==/com.aistudio.ultron.kxvqzm-89LP29YABnGIgvjnxCFQEA==/base.apk' (success) ---
+12-10 07:14:12.652   491  5591 I BackgroundDexOptService: Pinning optimized code {android, com.aistudio.ultron.kxvqzm}
+12-10 07:14:12.653   491  5591 D IorapForwardingService: onPackagesUpdated: com.aistudio.ultron.kxvqzm
+12-10 07:14:13.302  5677  5677 E AppCheckInit: java.lang.IllegalStateException: Default FirebaseApp is not initialized in this process com.aistudio.ultron.kxvqzm. Make sure to call FirebaseApp.initializeApp(Context) first.
+12-10 07:14:13.302  5677  5677 E AppCheckInit: 	at com.example.data.ai.AppCheckInitializerKt.configureAppCheck(AppCheckInitializer.kt:40)
+12-10 07:14:13.302  5677  5677 E AppCheckInit: 	at com.example.MainActivity.onCreate(MainActivity.kt:29)
+12-10 07:14:13.385   491  1307 I AppsFilter: interaction: PackageSetting{6157d9 com.aistudio.ultron.kxvqzm/10167} -> PackageSetting{d0cb59e com.google.android.tts/10129} BLOCKED
+12-10 07:14:14.878   491   530 D ArtManagerInternalImpl: /data/misc/iorapd/com.aistudio.ultron.kxvqzm/11/com.example.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+12-10 07:14:14.880   491   530 I ActivityTaskManager: Displayed com.aistudio.ultron.kxvqzm/com.example.MainActivity: +2s620ms
+12-10 07:14:13.385   491  1307 I AppsFilter: interaction: PackageSetting{6157d9 com.aistudio.ultron.kxvqzm/10167} -> PackageSetting{d0cb59e com.google.android.tts/10129} BLOCKED
+12-10 07:14:15.820   491   777 I ActivityTaskManager: START u0 {cmp=com.aistudio.ultron.kxvqzm/com.example.agent.UltronOverlayActivity} from uid 10167
+12-10 07:14:16.344   491   530 I ActivityTaskManager: Displayed com.aistudio.ultron.kxvqzm/com.example.agent.UltronOverlayActivity: +524ms
+12-10 07:14:17.297   422  5673 I iorapd  : Perfetto TraceBuffer saved to file: /data/misc/iorapd/com.aistudio.ultron.kxvqzm/11/com.example.MainActivity/raw_traces/1796886857297277445.perfetto_trace.pb
+12-10 07:14:18.956  5677  5717 D ProfileInstaller: Installing profile for com.aistudio.ultron.kxvqzm
+12-10 07:14:20.648   491  1307 I ActivityManager: Force stopping com.aistudio.ultron.kxvqzm appid=10167 user=0: from pid 5824
+12-10 07:14:20.648   491  1307 I ActivityManager: Killing 5677:com.aistudio.ultron.kxvqzm/u0a167 (adj 0): stop com.aistudio.ultron.kxvqzm due to from pid 5824
+12-10 07:14:20.654   491  1307 W ActivityTaskManager: Force removing ActivityRecord{10741bc u0 com.aistudio.ultron.kxvqzm/com.example.agent.UltronOverlayActivity t14 f}}: app died, no saved state
+12-10 07:14:20.676   491  1307 W WindowManager: Failed to deliver inset state change to w=Window{6533393 u0 com.aistudio.ultron.kxvqzm/com.example.MainActivity}
+12-10 07:14:20.680   491  1307 W ActivityTaskManager: Force removing ActivityRecord{132a2a6 u0 com.aistudio.ultron.kxvqzm/com.example.MainActivity t13 f}}: app died, no saved state
+12-10 07:14:20.680   491   519 I WindowManager: WIN DEATH: Window{6533393 u0 com.aistudio.ultron.kxvqzm/com.example.MainActivity}
+12-10 07:14:20.682   491   585 W InputDispatcher: channel 'dcd7706 com.aistudio.ultron.kxvqzm/com.example.MainActivity (server)' ~ Consumer closed input channel or an error occurred.  events=0x9
+12-10 07:14:20.682   491   585 E InputDispatcher: channel 'dcd7706 com.aistudio.ultron.kxvqzm/com.example.MainActivity (server)' ~ Channel is unrecoverably broken and will be disposed!
+12-10 07:14:20.683   491  1674 I WindowManager: WIN DEATH: Window{dcd7706 u0 com.aistudio.ultron.kxvqzm/com.example.MainActivity}
+12-10 07:14:20.683   491  1674 W InputDispatcher: Attempted to unregister already unregistered input channel 'dcd7706 com.aistudio.ultron.kxvqzm/com.example.MainActivity (server)'
+12-10 07:14:20.684   491  1307 I WindowManager:   Force finishing activity ActivityRecord{132a2a6 u0 com.aistudio.ultron.kxvqzm/com.example.MainActivity t13 f} isExiting}
+12-10 07:14:20.684   491  1307 W ActivityTaskManager: Duplicate finish request for r=ActivityRecord{132a2a6 u0 com.aistudio.ultron.kxvqzm/com.example.MainActivity t13 f} isExiting}
+12-10 07:14:20.808   491   630 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.aistudio.ultron.kxvqzm/com.example.MainActivity (has extras)} from uid 2000
+12-10 07:14:20.875   491   532 I ActivityManager: Start proc 5851:com.aistudio.ultron.kxvqzm/u0a167 for pre-top-activity {com.aistudio.ultron.kxvqzm/com.example.MainActivity}
+12-10 07:14:21.003  5851  5851 I o.ultron.kxvqz: Late-enabling -Xcheck:jni
+12-10 07:14:21.026  5851  5851 I o.ultron.kxvqz: Unquickening 12 vdex files!
+12-10 07:14:21.027  5851  5851 W o.ultron.kxvqz: Unexpected CPU variant for X86 using defaults: x86_64
+12-10 07:14:21.193  5851  5851 E AppCheckInit: java.lang.IllegalStateException: Default FirebaseApp is not initialized in this process com.aistudio.ultron.kxvqzm. Make sure to call FirebaseApp.initializeApp(Context) first.
+12-10 07:14:21.193  5851  5851 E AppCheckInit: 	at com.example.data.ai.AppCheckInitializerKt.configureAppCheck(AppCheckInitializer.kt:40)
+12-10 07:14:21.193  5851  5851 E AppCheckInit: 	at com.example.MainActivity.onCreate(MainActivity.kt:29)
+12-10 07:14:21.230   491  1749 I AppsFilter: interaction: PackageSetting{6157d9 com.aistudio.ultron.kxvqzm/10167} -> PackageSetting{d0cb59e com.google.android.tts/10129} BLOCKED
+12-10 07:14:22.612   491   530 D ArtManagerInternalImpl: /data/misc/iorapd/com.aistudio.ultron.kxvqzm/11/com.example.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+12-10 07:14:22.612   491   530 I ActivityTaskManager: Displayed com.aistudio.ultron.kxvqzm/com.example.MainActivity: +1s718ms
+12-10 07:14:21.231   491  1749 I AppsFilter: interaction: PackageSetting{6157d9 com.aistudio.ultron.kxvqzm/10167} -> PackageSetting{d0cb59e com.google.android.tts/10129} BLOCKED
+12-10 07:14:23.712   491  1069 I ActivityTaskManager: START u0 {cmp=com.aistudio.ultron.kxvqzm/com.example.agent.UltronOverlayActivity} from uid 10167
+12-10 07:14:26.320   422  5846 I iorapd  : Perfetto TraceBuffer saved to file: /data/misc/iorapd/com.aistudio.ultron.kxvqzm/11/com.example.MainActivity/raw_traces/1796886865869688217.perfetto_trace.pb
+12-10 07:14:26.650  5851  6077 D ProfileInstaller: Installing profile for com.aistudio.ultron.kxvqzm
+12-10 07:14:31.023   491  1069 I ActivityManager: Force stopping com.aistudio.ultron.kxvqzm appid=10167 user=0: from pid 6086
+12-10 07:14:31.024   491  1069 I ActivityManager: Killing 5851:com.aistudio.ultron.kxvqzm/u0a167 (adj 700): stop com.aistudio.ultron.kxvqzm due to from pid 6086
+12-10 07:14:31.024   491  1069 W ActivityTaskManager: Force removing ActivityRecord{323363c u0 com.aistudio.ultron.kxvqzm/com.example.agent.UltronOverlayActivity t16 f}}: app died, no saved state
+12-10 07:14:31.030   491  1069 W ActivityTaskManager: Force removing ActivityRecord{8366b82 u0 com.aistudio.ultron.kxvqzm/com.example.MainActivity t15 f}}: app died, no saved state
+12-10 07:14:31.070   491  1069 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.aistudio.ultron.kxvqzm/com.example.MainActivity (has extras)} from uid 2000
+12-10 07:14:31.081   491   532 I ActivityManager: Start proc 6099:com.aistudio.ultron.kxvqzm/u0a167 for pre-top-activity {com.aistudio.ultron.kxvqzm/com.example.MainActivity}
+12-10 07:14:31.103  6099  6099 I o.ultron.kxvqz: Late-enabling -Xcheck:jni
+12-10 07:14:31.112  6099  6099 I o.ultron.kxvqz: Unquickening 12 vdex files!
+12-10 07:14:31.116  6099  6099 W o.ultron.kxvqz: Unexpected CPU variant for X86 using defaults: x86_64
+12-10 07:14:31.307  6099  6099 E AppCheckInit: java.lang.IllegalStateException: Default FirebaseApp is not initialized in this process com.aistudio.ultron.kxvqzm. Make sure to call FirebaseApp.initializeApp(Context) first.
+12-10 07:14:31.307  6099  6099 E AppCheckInit: 	at com.example.data.ai.AppCheckInitializerKt.configureAppCheck(AppCheckInitializer.kt:40)
+12-10 07:14:31.307  6099  6099 E AppCheckInit: 	at com.example.MainActivity.onCreate(MainActivity.kt:29)
+12-10 07:14:31.339   491  1674 I AppsFilter: interaction: PackageSetting{6157d9 com.aistudio.ultron.kxvqzm/10167} -> PackageSetting{d0cb59e com.google.android.tts/10129} BLOCKED
+12-10 07:14:32.914   491   530 D ArtManagerInternalImpl: /data/misc/iorapd/com.aistudio.ultron.kxvqzm/11/com.example.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+12-10 07:14:32.915   491   530 I ActivityTaskManager: Displayed com.aistudio.ultron.kxvqzm/com.example.MainActivity: +1s842ms
+12-10 07:14:31.339   491  1674 I AppsFilter: interaction: PackageSetting{6157d9 com.aistudio.ultron.kxvqzm/10167} -> PackageSetting{d0cb59e com.google.android.tts/10129} BLOCKED
+12-10 07:14:36.532  6099  6145 D ProfileInstaller: Installing profile for com.aistudio.ultron.kxvqzm
