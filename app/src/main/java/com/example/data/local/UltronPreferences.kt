@@ -29,7 +29,7 @@ enum class ReceptionistMode(val label: String) {
 data class UltronSettings(
     val selectedVoiceId: String = ElevenLabsVoiceEngine.AVAILABLE_VOICES.first().id,
     val autoSpeakReplies: Boolean = true,
-    val continuousListening: Boolean = false,
+    val continuousListening: Boolean = true,
     val wakeWord: String = "Ultron",
     val speechLanguage: SpeechLanguageMode = SpeechLanguageMode.HINDI,
     val preferDeepSeekForResearch: Boolean = true,

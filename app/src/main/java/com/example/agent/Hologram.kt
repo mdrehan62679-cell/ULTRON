@@ -10,6 +10,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import com.example.power.rememberEcoVisuals
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -38,13 +41,17 @@ object Holo {
  * flicker and a breathing core. [energy] 0..1 (mic level / speaking) makes it pulse.
  */
 @Composable
+private fun still(value: Float) = remember { mutableFloatStateOf(value) }
+
+@Composable
 fun HologramOrb(modifier: Modifier, energy: Float = 0f, thinking: Boolean = false) {
     val t = rememberInfiniteTransition(label = "holo")
-    val spin by t.animateFloat(0f, 360f, infiniteRepeatable(tween(if (thinking) 2400 else 9000, easing = LinearEasing)), label = "spin")
-    val spin2 by t.animateFloat(360f, 0f, infiniteRepeatable(tween(if (thinking) 1600 else 6000, easing = LinearEasing)), label = "spin2")
-    val breathe by t.animateFloat(0.82f, 1f, infiniteRepeatable(tween(1600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breathe")
-    val scan by t.animateFloat(-1f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "scan")
-    val flicker by t.animateFloat(0.85f, 1f, infiniteRepeatable(tween(90, easing = LinearEasing), RepeatMode.Reverse), label = "flicker")
+    val eco = rememberEcoVisuals()
+    val spin by if (eco) still(20f) else t.animateFloat(0f, 360f, infiniteRepeatable(tween(if (thinking) 2400 else 9000, easing = LinearEasing)), label = "spin")
+    val spin2 by if (eco) still(200f) else t.animateFloat(360f, 0f, infiniteRepeatable(tween(if (thinking) 1600 else 6000, easing = LinearEasing)), label = "spin2")
+    val breathe by if (eco) still(0.95f) else t.animateFloat(0.82f, 1f, infiniteRepeatable(tween(1600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breathe")
+    val scan by if (eco) still(0f) else t.animateFloat(-1f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "scan")
+    val flicker by if (eco) still(1f) else t.animateFloat(0.85f, 1f, infiniteRepeatable(tween(90, easing = LinearEasing), RepeatMode.Reverse), label = "flicker")
 
     Canvas(modifier) {
         val c = center

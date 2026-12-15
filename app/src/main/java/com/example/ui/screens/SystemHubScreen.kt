@@ -49,6 +49,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.example.power.BatteryBrain
+import com.example.power.PowerMode
+import com.example.power.rememberEcoVisuals
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -393,6 +396,7 @@ fun SystemHubScreen(
                         ) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("BACKGROUND VOICE SERVICE", style = MaterialTheme.typography.labelLarge, color = HoloCyan)
+                                PowerModePicker()
                                 SettingToggleRow(
                                     label = "Foreground Microphone Service (${if (isBgServiceActive) "RUNNING" else "STOPPED"})",
                                     checked = isBgServiceActive,
@@ -622,5 +626,27 @@ private fun MemoryEditorDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }
         }
+    )
+}
+
+@Composable
+private fun PowerModePicker() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var mode by remember { mutableStateOf(BatteryBrain.mode(context)) }
+    val eco = rememberEcoVisuals()
+    Text("Battery Profile (now: ${if (eco) "Ultra Eco" else "Balanced"})", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PowerMode.entries.forEach { option ->
+            FilterChip(
+                selected = mode == option,
+                onClick = { mode = option; BatteryBrain.setMode(context, option) },
+                label = { Text(option.label, style = MaterialTheme.typography.labelSmall) }
+            )
+        }
+    }
+    Text(
+        "Auto switches to Ultra Eco at ${BatteryBrain.LOW_PERCENT}% or with Battery Saver. Ultra Eco stops animations and listens for \"Ultron\" only while the screen is on or the phone is charging.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
     )
 }

@@ -110,7 +110,7 @@ fun VoiceStudioScreen(onClose: () -> Unit) {
             t.language = Locale("en", "IN")
             t.setPitch(pitch); t.setSpeechRate(rate)
             if (chosen.isNotBlank()) t.voices?.firstOrNull { it.name == chosen }?.let { t.voice = it }
-            t.speak("Namaste Boss. Main ULTRON hoon. Bataiye, aaj main aapke liye kya karun?", TextToSpeech.QUEUE_FLUSH, null, "preview")
+            t.speak("Assalamualaikum Boss. Main ULTRON hoon. Bataiye, aaj main aapke liye kya karun?", TextToSpeech.QUEUE_FLUSH, null, "preview")
         }
     }
 
@@ -340,7 +340,7 @@ private fun testFreeVoiceAi(context: Context, base: String, key: String, id: Str
 private fun testVoiceId(context: Context, key: String, id: String): String {
     if (key.isBlank() || id.isBlank()) return "API key aur Voice ID dono daaliye."
     val body = org.json.JSONObject()
-        .put("text", "Namaste Boss. Main ULTRON hoon. Ye meri nayi gehri aur shaant awaaz hai.")
+        .put("text", "Assalamualaikum Boss. Main ULTRON hoon. Ye meri nayi gehri aur shaant awaaz hai.")
         .put("model_id", "eleven_multilingual_v2")
     val req = okhttp3.Request.Builder()
         .url("https://api.elevenlabs.io/v1/text-to-speech/$id?output_format=mp3_44100_128")

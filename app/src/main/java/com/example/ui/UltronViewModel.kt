@@ -146,8 +146,10 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
 
     companion object {
         const val MAX_ATTACHMENTS = 6
-        const val EXACT_RECEPTIONIST_GREETING =
-            "Hello! Boss abhi busy hain. Kya aap mujhe bata sakte hain ki aapne kyun call kiya? Main unhe bata dunga."
+        const val EXACT_RECEPTIONIST_GREETING: String =
+            com.example.agent.Conversation.RECEPTIONIST_GREETING
+
+        private var greeted = false
     }
 
     private val appContext = application.applicationContext
@@ -244,7 +246,7 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
                 elevenLabsMessage = elevenError ?: "Connected"
             )
             if (geminiError == null || elevenError == null) {
-                speakMessage("Hello! ULTRON connect ho gaya hai. Bataiye, main aapki kya madad karun?")
+                speakMessage(com.example.agent.Conversation.GREETING)
             }
         }
     }
@@ -315,7 +317,38 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(statusBanner = null, errorMessage = null) }
     }
 
+    private var followUpJob: kotlinx.coroutines.Job? = null
+
+    /** Speaks the opening greeting once per app process. */
+    fun greetOnce() {
+        if (greeted) return
+        greeted = true
+        viewModelScope.launch {
+            delay(1500) // give saved settings and the phone's voice engine time to load
+            if (_uiState.value.selectedTab == UltronTab.RECEPTION) return@launch
+            showBanner(com.example.agent.Conversation.GREETING)
+            if (settings.value.autoSpeakReplies) speakMessage(com.example.agent.Conversation.GREETING)
+        }
+    }
+
+    /** Conversation mode: after a spoken question, open the mic again once the reply has been heard. */
+    private fun scheduleFollowUp() {
+        if (!settings.value.continuousListening) return
+        followUpJob?.cancel()
+        followUpJob = viewModelScope.launch {
+            kotlinx.coroutines.withTimeoutOrNull(400) {
+                while (!voiceOutputState.value.isSpeaking && !voiceOutputState.value.isSynthesizing) delay(20)
+            }
+            while (voiceOutputState.value.isSpeaking || voiceOutputState.value.isSynthesizing) delay(150)
+            delay(700)
+            if (com.example.agent.Conversation.canReopenMic(appContext) &&
+                !voiceInputState.value.isListening && !_uiState.value.isThinking
+            ) toggleVoiceListening(false)
+        }
+    }
+
     fun toggleVoiceListening(forReceptionist: Boolean = false) {
+        followUpJob?.cancel()
         // Always interrupt speech cleanly before opening microphone
         if (voiceOutputState.value.isSpeaking || voiceOutputState.value.isSynthesizing) {
             voiceEngine.interrupt()
@@ -336,18 +369,8 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
                     submitCallerUtterance(transcript)
                 } else {
                     val cleaned = stripWakeWordIfPresent(transcript, currentSettings.wakeWord)
-                    if (cleaned.isNotBlank()) {
-                        sendUserCommand(cleaned)
-                    }
-                }
-            },
-            onEnded = { hadResult ->
-                if (!forReceptionist && !hadResult && settings.value.continuousListening && !_uiState.value.isThinking) {
-                    viewModelScope.launch {
-                        delay(700)
-                        if (settings.value.continuousListening && !voiceInputState.value.isListening && !_uiState.value.isThinking) {
-                            toggleVoiceListening(false)
-                        }
+                    if (cleaned.isNotBlank() && !com.example.agent.Conversation.isEndPhrase(cleaned)) {
+                        sendUserCommand(cleaned, fromVoice = true)
                     }
                 }
             }
@@ -355,6 +378,7 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun interruptSpeech() {
+        followUpJob?.cancel()
         voiceEngine.interrupt()
         recognizer.stopListening()
     }
@@ -429,7 +453,7 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
         if (!DocViewerActivity.open(appContext, CreatedFile(name, mime, path))) showBanner("File khul nahi payi.")
     }
 
-    fun sendUserCommand(rawInput: String) {
+    fun sendUserCommand(rawInput: String, fromVoice: Boolean = false) {
         val attachments = _pendingAttachments.value
         val trimmed = rawInput.trim().ifBlank {
             if (attachments.isEmpty()) "" else "Ye attached file/photo dekho aur batao isme kya hai."
@@ -437,6 +461,7 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
         if (trimmed.isBlank()) return
         _pendingAttachments.value = emptyList()
 
+        followUpJob?.cancel()
         voiceEngine.interrupt()
         activeAiJob?.cancel()
 
@@ -545,6 +570,7 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
                         preferHindiLocale = currentSettings.speechLanguage == SpeechLanguageMode.HINDI
                     )
                 }
+                if (fromVoice) scheduleFollowUp()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

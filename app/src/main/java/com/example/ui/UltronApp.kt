@@ -104,6 +104,7 @@ fun UltronApp(viewModel: UltronViewModel) {
             showConnect = true
         }
     }
+    LaunchedEffect(Unit) { viewModel.greetOnce() }
     var pendingMicForReceptionist by remember { mutableStateOf(false) }
 
     // Runtime permission launchers (Strictly ZERO gallery/media permissions)

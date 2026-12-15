@@ -103,6 +103,8 @@ class UltronOverlayActivity : ComponentActivity() {
 
 @Composable
 private fun HoloOverlay(state: AssistantState, onDismiss: () -> Unit, onMic: () -> Unit, onTyped: (String) -> Unit) {
+    // Back must end the voice session too, or conversation mode would keep listening unseen.
+    androidx.activity.compose.BackHandler(onBack = onDismiss)
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
     val energy by animateFloatAsState(

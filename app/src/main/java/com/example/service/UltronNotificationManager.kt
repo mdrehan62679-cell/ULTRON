@@ -57,7 +57,11 @@ object UltronNotificationManager {
         nm.createNotificationChannels(listOf(voiceChannel, normalCallChannel, criticalCallChannel))
     }
 
-    fun buildVoiceServiceNotification(context: Context, wakeWord: String): Notification {
+    fun buildVoiceServiceNotification(
+        context: Context,
+        wakeWord: String,
+        line: String = "Listening ready • Wake phrase: \"$wakeWord\""
+    ): Notification {
         ensureChannels(context)
         val openIntent = PendingIntent.getActivity(
             context,
@@ -80,7 +84,8 @@ object UltronNotificationManager {
         return NotificationCompat.Builder(context, CHANNEL_VOICE_SERVICE)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("ULTRON Voice Core Active")
-            .setContentText("Listening ready • Wake phrase: \"$wakeWord\"")
+            .setContentText(line)
+            .setOnlyAlertOnce(true)
             .setOngoing(true)
             .setContentIntent(openIntent)
             .addAction(0, "Stop", stopIntent)

@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - agency-agents-team
+      - v6-battery-voice
 
 permissions:
   contents: write
@@ -61,6 +62,9 @@ jobs:
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then
             printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
           fi
+
+      - name: Unit tests
+        run: gradle --no-daemon testDebugUnitTest --tests com.example.V6BehaviourTest --tests com.example.SimulationIntentTest
 
       - name: Build APK
         run: gradle --no-daemon assembleDebug

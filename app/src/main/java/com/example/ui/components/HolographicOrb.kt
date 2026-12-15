@@ -26,6 +26,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import com.example.power.rememberEcoVisuals
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,7 +66,8 @@ fun HolographicVoiceOrb(
     size: Dp = 176.dp
 ) {
     val transition = rememberInfiniteTransition(label = "ultron_orb")
-    val outerAngle by transition.animateFloat(
+    val eco = rememberEcoVisuals()
+    val outerAngle by if (eco) remember { mutableFloatStateOf(20f) } else transition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
@@ -80,7 +83,7 @@ fun HolographicVoiceOrb(
         ),
         label = "outer_angle"
     )
-    val innerAngle by transition.animateFloat(
+    val innerAngle by if (eco) remember { mutableFloatStateOf(200f) } else transition.animateFloat(
         initialValue = 360f,
         targetValue = 0f,
         animationSpec = infiniteRepeatable(
@@ -88,7 +91,7 @@ fun HolographicVoiceOrb(
         ),
         label = "inner_angle"
     )
-    val pulse by transition.animateFloat(
+    val pulse by if (eco) remember { mutableFloatStateOf(0.5f) } else transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
