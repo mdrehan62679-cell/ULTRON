@@ -132,6 +132,10 @@ object AiProviders {
         listOf(workingModel, ApiKeys.geminiModel, "gemini-3.8-flash", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-flash-latest", "gemini-2.5-flash")
             .filter { it.isNotBlank() }.distinct()
 
+    /** For spoken conversation: the light, quickest models first, then the usual list. */
+    fun geminiChatModels(): List<String> =
+        (listOf("gemini-3.5-flash-lite", "gemini-3.1-flash-lite") + geminiModels()).distinct()
+
     /** Strongest models first, for heavy jobs (slides, apps, research). */
     fun geminiSmartModels(): List<String> =
         listOf(ApiKeys.geminiModel, "gemini-3.8-flash", "gemini-3.6-flash", "gemini-flash-latest", "gemini-3.1-flash-lite", "gemini-2.5-flash")

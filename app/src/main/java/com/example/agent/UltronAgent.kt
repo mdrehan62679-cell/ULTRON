@@ -395,8 +395,8 @@ class UltronAgent private constructor(private val context: Context) {
                 .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemPrompt()))))
                 .put("contents", contents)
                 .put("tools", tools)
-            val resp = if (splitter != null) AiProviders.geminiStream(body, onText = { splitter.add(it) }).also { splitter.flush() }
-            else AiProviders.gemini(body)
+            val resp = if (splitter != null) AiProviders.geminiStream(body, onText = { splitter.add(it) }, models = AiProviders.geminiChatModels()).also { splitter.flush() }
+            else AiProviders.gemini(body, AiProviders.geminiChatModels())
             val content = resp.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")
                 ?: throw IllegalStateException("empty Gemini response")
             if (!content.has("role")) content.put("role", "model")

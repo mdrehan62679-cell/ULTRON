@@ -70,6 +70,10 @@ class ElevenLabsVoiceEngine(
     private val freeVoice = FreeVoiceSource()
     private val freeVoiceAi = FreeVoiceAiClient(context)
     private val voxa = VoxaClient()
+    private val geminiVoice = GeminiVoice()
+    /** Key + voice that ElevenLabs refused (credits over, bad key), skipped for a while to answer faster. */
+    private var elevenBlocked = ""
+    private var elevenBlockedUntil = 0L
     private var mediaPlayer: MediaPlayer? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -150,7 +154,9 @@ class ElevenLabsVoiceEngine(
         // Next: FreeVoice AI website voice, when its API key + voice ID are saved.
         if (FreeVoiceAiPrefs.isConfigured(context) && speakFreeVoiceAi(clean)) return
 
-        if (isElevenLabsConfigured) {
+        val elevenId = com.example.data.local.ApiKeys.elevenLabs + "|" + studioVoice
+        val elevenSkipped = elevenId == elevenBlocked && System.currentTimeMillis() < elevenBlockedUntil
+        if (isElevenLabsConfigured && !elevenSkipped) {
             _outputState.value = VoiceOutputState(
                 isSynthesizing = true,
                 isSpeaking = false,
@@ -163,12 +169,37 @@ class ElevenLabsVoiceEngine(
                 playFile(mp3)
                 return
             }
+            if (speakGemini(clean)) return
             if (speakFree(clean, "ElevenLabs unavailable")) return
             speakDeviceTts(clean, preferHindiLocale, "ElevenLabs unavailable — using Device TTS")
         } else {
-            lastError = "ElevenLabs API key daali nahi gayi — Connect screen mein key daaliye"
-            if (speakFree(clean, "No ElevenLabs key")) return
-            speakDeviceTts(clean, preferHindiLocale, "Device TTS active (no ElevenLabs key)")
+            if (speakGemini(clean)) return
+            if (!elevenSkipped) lastError = "ElevenLabs API key daali nahi gayi — Connect screen mein key daaliye"
+            if (speakFree(clean, "ElevenLabs not available")) return
+            speakDeviceTts(clean, preferHindiLocale, "Device TTS active (ElevenLabs not available)")
+        }
+    }
+
+    /** Speaks in Gemini's heavy voice. False = fall through to the free / device voice. */
+    private suspend fun speakGemini(text: String): Boolean {
+        _outputState.value = VoiceOutputState(
+            isSynthesizing = true,
+            isSpeaking = false,
+            engineKind = SpeechEngineKind.FREE_ONLINE,
+            statusMessage = "Gemini voice synthesizing…"
+        )
+        val bytes = withContext(Dispatchers.IO) { geminiVoice.synthesize(text) } ?: return false
+        val file = File(context.cacheDir, "ultron_gemini_${System.currentTimeMillis()}.wav")
+        return try {
+            withContext(Dispatchers.IO) { file.writeBytes(bytes) }
+            lastError = ""
+            playFile(file, SpeechEngineKind.FREE_ONLINE, "Gemini voice: ${GeminiVoice.VOICE}")
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            file.delete()
+            false
         }
     }
 
@@ -269,7 +300,13 @@ class ElevenLabsVoiceEngine(
                 httpClient.newCall(req).execute().use { res ->
                     if (!res.isSuccessful) {
                         Log.e(TAG, "ElevenLabs error HTTP ${res.code}")
-                        lastError = when (res.code) {
+                        // Credits over arrives as 401 "quota_exceeded" or as 429.
+                        val noCredits = res.body?.string().orEmpty().contains("quota_exceeded")
+                        if (noCredits || res.code in 401..404) {
+                            elevenBlocked = com.example.data.local.ApiKeys.elevenLabs + "|" + voiceId
+                            elevenBlockedUntil = System.currentTimeMillis() + 30 * 60_000
+                        }
+                        lastError = if (noCredits) "ElevenLabs free credits khatam" else when (res.code) {
                             401 -> "ElevenLabs key galat hai (401)"
                             402, 403 -> "Ye voice aapke ElevenLabs plan mein allowed nahi (${res.code})"
                             404 -> "Voice ID nahi mila (404)"
