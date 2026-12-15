@@ -12,7 +12,7 @@ import androidx.activity.ComponentActivity
 class SimLabActivity : ComponentActivity() {
     companion object {
         private const val EXTRA_SIM = "sim_id"
-        val SIMS = listOf("projectile", "pendulum", "circuit", "rc", "logic", "wave", "orbit")
+        val SIMS = listOf("projectile", "pendulum", "circuit", "rc", "logic", "wave", "orbit", "ev")
 
         /** Opens one simulation; a blank or unknown id opens the menu. */
         fun open(context: Context, sim: String = ""): String {
@@ -36,6 +36,7 @@ class SimLabActivity : ComponentActivity() {
             webViewClient = WebViewClient()
         }
         setContentView(web)
-        web.loadUrl("file:///android_asset/sim/lab.html#" + intent.getStringExtra(EXTRA_SIM).orEmpty())
+        val id = intent.getStringExtra(EXTRA_SIM).orEmpty()
+        web.loadUrl("file:///android_asset/sim/" + if (id == "ev") "ev.html" else "lab.html#$id")
     }
 }

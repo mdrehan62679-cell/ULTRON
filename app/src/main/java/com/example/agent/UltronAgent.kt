@@ -233,7 +233,7 @@ class UltronAgent private constructor(private val context: Context) {
             listOf(p("name", "Part of the file name; empty = open the library", false))),
         ToolDef("generate_image", "Generate an AI image and save it to the gallery.", listOf(p("prompt", "Detailed description"))),
         ToolDef("build_app", "Write a complete working mini app/game/tool and launch it on the phone.", listOf(p("idea", "What the app should do"))),
-        ToolDef("open_simulation", "Open a built-in offline simulation: projectile, pendulum, circuit (Ohm's law, series/parallel), rc (capacitor charging), logic (gates), wave (interference), orbit. Empty = menu. For any other simulation use build_app.",
+        ToolDef("open_simulation", "Open a built-in offline simulation: projectile, pendulum, circuit (Ohm's law, series/parallel), rc (capacitor charging), logic (gates), wave (interference), orbit, ev (advanced electric vehicle project simulator: range, battery, motor, pack sizing). Empty = menu. For any other simulation use build_app.",
             listOf(p("name", "Simulation id from the list", false))),
         ToolDef("remember_fact", "Save a lasting fact/preference about the Boss to long-term memory.", listOf(p("fact", "The fact, short"))),
         ToolDef("forget_fact", "Delete memories containing a keyword.", listOf(p("keyword", "Keyword"))),

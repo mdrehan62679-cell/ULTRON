@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ULTRON EV Simulator</title>
+<style>
+body{margin:0;padding:16px;background:#020b18;color:#e6f4ff;font-family:sans-serif}
+a{color:#00e5ff}h1{font-size:20px;color:#00e5ff}h2{font-size:15px;color:#b388ff;margin:20px 0 8px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+label{font-size:12px;color:#9fb7d0}
+input,select,textarea{width:100%;box-sizing:border-box;background:#061a33;color:#fff;border:1px solid #00e5ff66;border-radius:8px;padding:9px;font-size:15px}
+canvas{width:100%;background:#061a33;border-radius:10px;margin-top:8px}
+.card{background:#0a2a4a;border-radius:10px;padding:10px;font-size:11px;color:#9fb7d0}
+.card b{display:block;font-size:19px;color:#fff}
+#warn{color:#ff9db8;font-size:13px;white-space:pre-line;margin-top:8px}
+textarea{height:170px;font-size:12px;font-family:monospace}
+p{font-size:12px;color:#9fb7d0}
+</style></head><body>
+<a href="lab.html">&larr; All simulations</a>
+<h1>EV Project Simulator</h1>
+<label>Vehicle preset</label><select id="preset"></select>
+<label>Drive cycle</label><select id="cycle"><option value="city">City (stop and go)</option><option value="highway">Highway</option><option value="mixed">Mixed</option><option value="constant">Constant speed</option></select>
+<h2>Vehicle and drive</h2><div class="g" id="vehicle"></div>
+<h2>Battery pack and charger</h2><div class="g" id="battery"></div>
+<div id="warn"></div>
+<h2>Results</h2><div class="g" id="cards"></div>
+<h2>Speed (km/h), one cycle</h2><canvas id="cSpeed" width="720" height="260"></canvas>
+<h2>Battery power (kW), one cycle. Below zero = regen</h2><canvas id="cPower" width="720" height="260"></canvas>
+<h2>State of charge (%) over distance (km)</h2><canvas id="cSoc" width="720" height="260"></canvas>
+<h2>Pack voltage under load (V), one cycle</h2><canvas id="cVolt" width="720" height="260"></canvas>
+<h2>Battery pack builder</h2><div class="g" id="cell"></div><div class="g" id="pack" style="margin-top:8px"></div>
+<h2>Project report (long press to copy)</h2><textarea id="report" readonly></textarea>
+<p>Model: road load (rolling, air, slope, acceleration), motor torque and power limits, fixed drivetrain efficiency, battery with internal resistance. Drive cycles are simplified examples, not official MIDC or WLTP data. Presets are typical values, so enter your own parts. Temperature and battery ageing are not modelled: verify with a real test.</p>
+<script>
+const G=9.81,RHO=1.2;
+const F={vehicle:[['mass','Total mass with rider (kg)'],['cd','Drag coefficient Cd'],['area','Frontal area (m²)'],['crr','Rolling resistance Crr'],['kw','Motor peak power (kW)'],['nm','Motor peak torque (Nm)'],['rpm','Motor max RPM'],['gear','Gear ratio (1 = hub motor)'],['radius','Wheel radius (m)'],['eff','Drivetrain efficiency (%)'],['regen','Regen recovery (%)'],['aux','Lights etc. (W)'],['slope','Road slope (%)'],['cruise','Constant speed (km/h)']],
+battery:[['volt','Nominal voltage (V)'],['ah','Capacity (Ah)'],['res','Pack resistance (Ω)'],['maxC','Max discharge (C)'],['soc','Start charge (%)'],['reserve','Reserve charge (%)'],['charger','Charger power (kW)']],
+cell:[['cv','Cell voltage (V)'],['cah','Cell capacity (Ah)'],['cg','Cell weight (g)'],['price','Price per cell (₹)']]};
+const BASE={slope:0,soc:100,reserve:5,maxC:2,eff:85,regen:30,cv:3.2,cah:6,cg:140,price:200};
+const PRESETS={
+'E-scooter':{mass:180,cd:0.8,area:0.6,crr:0.012,kw:3,nm:100,rpm:750,gear:1,radius:0.22,aux:30,cruise:40,volt:60,ah:40,res:0.08,charger:0.7},
+'E-rickshaw':{mass:650,cd:0.9,area:1.6,crr:0.015,kw:2,nm:25,rpm:3200,gear:10,radius:0.2,aux:60,cruise:20,volt:48,ah:120,res:0.03,charger:1},
+'Small electric car':{mass:1100,cd:0.32,area:2.1,crr:0.011,kw:45,nm:140,rpm:9000,gear:8,radius:0.29,aux:400,cruise:60,volt:320,ah:80,res:0.12,charger:3.3},
+'E-bicycle':{mass:100,cd:1,area:0.5,crr:0.008,kw:0.5,nm:40,rpm:350,gear:1,radius:0.33,aux:5,cruise:20,volt:36,ah:10,res:0.15,charger:0.1}};
+
+/* [target km/h, seconds] legs; speed ramps at up to 1 m/s² up and 1.5 m/s² down */
+const CYCLES={city:[[25,25],[0,12],[40,40],[15,15],[50,35],[0,20],[30,30],[0,15]],highway:[[60,60],[80,120],[65,40],[90,90],[0,35]],
+ mixed:[[30,30],[0,12],[50,45],[0,15],[70,90],[45,30],[0,25]]};
+function targets(name,cruise){const out=[];let v=0;const legs=name==='constant'?[[cruise,600]]:CYCLES[name];
+ if(name==='constant')v=cruise;
+ for(const [kmh,s] of legs)for(let i=0;i<s;i++){const d=kmh-v;v+=Math.max(-5.4,Math.min(3.6,d));out.push(v/3.6)}return out}
+
+const road=(p,v)=>{const th=Math.atan(p.slope/100);return (v>0.01?p.crr*p.mass*G*Math.cos(th):0)+0.5*RHO*p.cd*p.area*v*v+p.mass*G*Math.sin(th)};
+const vmax=p=>p.rpm/p.gear*2*Math.PI/60*p.radius;
+const driveForce=(p,v)=>v>vmax(p)?0:Math.min(p.nm*p.gear*(p.eff/100)/p.radius,p.kw*1000*(p.eff/100)/Math.max(v,0.1));
+const voc=(p,soc)=>p.volt*(0.9+0.15*soc);
+/* battery current for terminal power P (W, negative = charging) with V = Voc - I·R */
+function current(E,R,P){if(R<=0)return P/E;return (E-Math.sqrt(Math.max(0,E*E-4*R*P)))/(2*R)}
+
+function simulate(p,cycle){
+ const t=targets(cycle,p.cruise),eff=p.eff/100;let soc=p.soc/100,v=cycle==='constant'?Math.min(t[0],vmax(p)):0;
+ const end=p.reserve/100,first={speed:[],power:[],volt:[]},socLine=[[0,soc*100]];
+ let dist=0,out=0,back=0,peakI=0,lag=0,sec=0,lap=0;
+ while(soc>end&&sec<200000){
+  for(let i=0;i<t.length&&soc>end;i++,sec++){
+   let a=t[i]-v;const need=p.mass*a+road(p,v),F=Math.min(need,driveForce(p,v));
+   let nv=Math.max(0,v+(F-road(p,v))/p.mass);const mean=(v+nv)/2,pw=F*mean;
+   let P=(pw>=0?pw/eff:(soc<0.999?pw*eff*p.regen/100:0))+p.aux;
+   const E=voc(p,soc);if(p.res>0)P=Math.min(P,E*E/(4*p.res));
+   const I=current(E,p.res,P),V=E-I*p.res;
+   soc=Math.min(1,soc-I/3600/p.ah);dist+=mean;if(P>0)out+=P/3600;else back-=P/3600;
+   peakI=Math.max(peakI,I);if(t[i]-nv>1.4)lag++;
+   if(lap===0){first.speed.push(nv*3.6);first.power.push(P/1000);first.volt.push(V)}
+   v=nv;if(sec%30===0)socLine.push([dist/1000,soc*100]);
+  }
+  lap++;
+  if(dist<1&&lap>2)break;
+ }
+ socLine.push([dist/1000,soc*100]);
+ const km=dist/1000;
+ let top=0;for(let s=0.5;s<=vmax(p)+0.01;s+=0.1)if(driveForce(p,Math.min(s,vmax(p)))>=road(p,s))top=s;
+ const goal=p.kw>=20?100:40;let s=0,sp=0;while(sp<goal/3.6&&s<120){sp+=Math.max(0,driveForce(p,sp)-road(p,sp))/p.mass*0.1;s+=0.1}
+ const Fm=driveForce(p,10/3.6)-p.crr*p.mass*G,ang=Math.asin(Math.max(-1,Math.min(1,Fm/(p.mass*G*Math.sqrt(1+p.crr*p.crr)))));
+ const kwh=p.volt*p.ah/1000;
+ return {km,whkm:km>0?(out-back)/km:0,top:top*3.6,goal,accel:sp>=goal/3.6?s:null,grade:Math.max(0,Math.tan(ang)*100),peakI,peakC:peakI/p.ah,
+  regenPct:out>0?back/out*100:0,kwh,charge:kwh*(1-end)/(p.charger*0.9),hours:sec/3600,lag,first,socLine};
+}
+function packFor(volt,ah,c){const s=Math.max(1,Math.round(volt/c.cv)),p=Math.max(1,Math.ceil(ah/c.cah-1e-9)),n=s*p;return {s,p,n,kg:n*c.cg/1000,cost:n*c.price,volt:s*c.cv,ah:p*c.cah}}
+
+if(typeof document!=='undefined'){
+ const $=id=>document.getElementById(id);
+ for(const k in F)for(const [id,name] of F[k]){const d=document.createElement('div');d.innerHTML='<label></label><input type="number" step="any" inputmode="decimal">';
+  d.firstChild.textContent=name;d.lastChild.id=id;d.lastChild.oninput=later;$(k).append(d)}
+ for(const n in PRESETS)$('preset').add(new Option(n,n));
+ function load(){const v={...BASE,...PRESETS[$('preset').value]};for(const id in v)$(id).value=v[id];run()}
+ let timer;function later(){clearTimeout(timer);timer=setTimeout(run,250)}
+ function chart(id,ys,xMax,unit){const c=$(id),g=c.getContext('2d');g.clearRect(0,0,720,260);if(ys.length<2)return;
+  const vals=ys.map(q=>q[1]);let lo=Math.min(0,...vals),hi=Math.max(...vals);if(id==='cVolt'){lo=Math.min(...vals)*0.98;hi*=1.02}if(hi-lo<1e-9)hi=lo+1;
+  const X=x=>80+620*x/xMax,Y=y=>225-205*(y-lo)/(hi-lo);g.font='22px sans-serif';g.fillStyle='#9fb7d0';g.strokeStyle='#ffffff22';
+  for(let i=0;i<=4;i++){const y=lo+(hi-lo)*i/4;g.beginPath();g.moveTo(80,Y(y));g.lineTo(700,Y(y));g.stroke();g.fillText(y.toFixed(hi-lo<10?1:0),8,Y(y)+7)}
+  g.fillText('0',80,252);g.fillText(xMax.toFixed(xMax<10?1:0)+' '+unit,590,252);
+  g.strokeStyle='#00e5ff';g.lineWidth=3;g.beginPath();ys.forEach(([x,y],i)=>i?g.lineTo(X(x),Y(y)):g.moveTo(X(x),Y(y)));g.stroke();g.lineWidth=1}
+ function cards(id,list){$(id).textContent='';for(const [n,v] of list){const d=document.createElement('div');d.className='card';d.textContent=n;const b=document.createElement('b');b.textContent=v;d.append(b);$(id).append(d)}}
+ function run(){
+  const p={};for(const k in F)for(const [id] of F[k])p[id]=parseFloat($(id).value);
+  const positive=['mass','area','kw','nm','rpm','gear','radius','eff','volt','ah','charger','cv','cah'];
+  const bad=Object.keys(p).filter(k=>!isFinite(p[k])||(positive.includes(k)&&p[k]<=0)||(k!=='slope'&&p[k]<0));
+  if(bad.length||p.eff>100||p.regen>100||p.soc>100||p.reserve>=p.soc){$('warn').textContent='Check these values: '+(bad.join(', ')||'efficiency, regen and charge must be 100 or less, and reserve below start charge');return}
+  const cycle=$('cycle').value,r=simulate(p,cycle),pk=packFor(p.volt,p.ah,p);
+  const list=[['Range',r.km.toFixed(1)+' km'],['Energy use',r.whkm.toFixed(1)+' Wh/km'],['Top speed',r.top.toFixed(0)+' km/h'],['0 to '+r.goal+' km/h',r.accel===null?'not reached':r.accel.toFixed(1)+' s'],
+   ['Max climb at 10 km/h',r.grade.toFixed(1)+' %'],['Peak current',r.peakI.toFixed(0)+' A ('+r.peakC.toFixed(1)+' C)'],['Energy recovered by regen',r.regenPct.toFixed(1)+' %'],['Pack energy',r.kwh.toFixed(2)+' kWh'],
+   ['Charge time (approx.)',r.charge.toFixed(1)+' h'],['Run time',r.hours.toFixed(1)+' h']];
+  cards('cards',list);
+  const w=[];if(r.peakC>p.maxC)w.push('Battery current is above its '+p.maxC+' C limit: use a bigger pack or a lower power motor.');
+  if(r.lag>0)w.push('The motor cannot keep up with this drive cycle at some points.');
+  if(r.km<0.1)w.push('The vehicle barely moves. Check motor torque, slope and battery.');
+  $('warn').textContent=w.join('\n');
+  const line=a=>a.map((y,i)=>[i,y]),n=r.first.speed.length;
+  chart('cSpeed',line(r.first.speed),n,'s');chart('cPower',line(r.first.power),n,'s');chart('cVolt',line(r.first.volt),n,'s');
+  chart('cSoc',r.socLine,Math.max(r.km,0.1),'km');
+  const pl=[['Layout',pk.s+'S '+pk.p+'P'],['Total cells',String(pk.n)],['Actual pack',pk.volt.toFixed(1)+' V, '+pk.ah.toFixed(0)+' Ah'],['Cell weight',pk.kg.toFixed(1)+' kg'],['Cell cost','₹'+Math.round(pk.cost).toLocaleString('en-IN')]];
+  cards('pack',pl);
+  $('report').value=['EV SIMULATION REPORT','Vehicle: '+$('preset').value+' | Cycle: '+cycle,'','INPUTS',...[...F.vehicle,...F.battery,...F.cell].map(([id,nm])=>nm+': '+p[id]),'','RESULTS',...list.concat(pl).map(q=>q[0]+': '+q[1]),...w].join('\n');
+ }
+ $('preset').onchange=load;$('cycle').onchange=run;load();
+}
+if(typeof module!=='undefined')module.exports={simulate,packFor,PRESETS,BASE};
+</script></body></html>

@@ -88,6 +88,7 @@ function show(){
   $('menu').hidden=!!s;$('sim').hidden=!s;$('title').textContent=s?s.name:'ULTRON Simulation Lab';
   if(s){s.setup();draw=s.draw;t0=performance.now();frame=requestAnimationFrame(tick)}
 }
+const ev=document.createElement('button');ev.textContent='EV Project Simulator (advanced)';ev.onclick=()=>location.href='ev.html';$('menu').append(ev);
 for(const [id,s] of Object.entries(SIMS)){const b=document.createElement('button');b.textContent=s.name;b.onclick=()=>location.hash=id;$('menu').append(b)}
 $('back').onclick=()=>location.hash='';
 onhashchange=show;show();
