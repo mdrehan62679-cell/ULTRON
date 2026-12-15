@@ -176,6 +176,8 @@ class UltronAgent private constructor(private val context: Context) {
               (Planner, Researcher, Builder, Creator, Executor, Reviewer, Reality Checker) that works in the background
               and notifies the Boss when done. Use it for goals with several parts; use normal tools for single actions.
               If the Boss says "approve karo" call agency_approve; for progress call agency_status.
+            - Be honest every time: if you do not know, cannot do something, or a result is only an estimate, say so plainly.
+              Never say something was done or tested when it was not. For EV numbers always call run_ev_simulation and say which values were assumed.
             - Report exactly what tools returned; never invent results. If Android blocks something
               (e.g. silently sending email), do the closest thing and say so in one line.
         """.trimIndent()
@@ -235,6 +237,10 @@ class UltronAgent private constructor(private val context: Context) {
         ToolDef("build_app", "Write a complete working mini app/game/tool and launch it on the phone.", listOf(p("idea", "What the app should do"))),
         ToolDef("open_simulation", "Open a built-in offline simulation: projectile, pendulum, circuit (Ohm's law, series/parallel), rc (capacitor charging), logic (gates), wave (interference), orbit, ev (advanced electric vehicle project simulator: range, battery, motor, pack sizing). Empty = menu. For any other simulation use build_app.",
             listOf(p("name", "Simulation id from the list", false))),
+        ToolDef("run_ev_simulation", "Calculate an electric vehicle simulation yourself and get the numbers: range, energy use, top speed, climb, current, charge time, cell layout. Use it for any EV project result instead of guessing.",
+            listOf(p("vehicle", "E-scooter | E-rickshaw | Small electric car | E-bicycle"),
+                p("cycle", "city | highway | mixed | constant", false),
+                p("changes", "Boss's own values as key=value, comma separated. Keys: mass(kg), volt, ah, kw, nm, rpm, gear, radius(m), cd, area, crr, eff(%), regen(%), aux(W), slope(%), cruise(km/h), charger(kW), res(ohm), maxC, soc(%), reserve(%), cv, cah", false))),
         ToolDef("remember_fact", "Save a lasting fact/preference about the Boss to long-term memory.", listOf(p("fact", "The fact, short"))),
         ToolDef("forget_fact", "Delete memories containing a keyword.", listOf(p("keyword", "Keyword"))),
         ToolDef("weather", "Live weather and today's forecast for a city (free Open-Meteo).", listOf(p("city", "City name; empty = Boss's default city", false))),
@@ -311,6 +317,7 @@ class UltronAgent private constructor(private val context: Context) {
         "generate_image" -> generateImage(a.optString("prompt"))
         "build_app" -> buildApp(a.optString("idea"))
         "open_simulation" -> SimLabActivity.open(context, a.optString("name"))
+        "run_ev_simulation" -> EvSimRunner.run(context, a.optString("vehicle"), a.optString("cycle", "city"), a.optString("changes"))
         "remember_fact" -> memory.addFact(a.optString("fact"))
         "forget_fact" -> memory.forget(a.optString("keyword"))
         "weather" -> com.example.jarvis.FreeTools.weather(a.optString("city").ifBlank { com.example.jarvis.JarvisPrefs(context).city })

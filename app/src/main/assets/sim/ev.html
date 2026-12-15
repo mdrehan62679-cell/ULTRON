@@ -86,6 +86,29 @@ function simulate(p,cycle){
 }
 function packFor(volt,ah,c){const s=Math.max(1,Math.round(volt/c.cv)),p=Math.max(1,Math.ceil(ah/c.cah-1e-9)),n=s*p;return {s,p,n,kg:n*c.cg/1000,cost:n*c.price,volt:s*c.cv,ah:p*c.cah}}
 
+/* Used by ULTRON's run_ev_simulation tool: changes is text like "mass=200, ah=50" */
+function agentRun(vehicle,cycle,changes){
+ const name=Object.keys(PRESETS).find(n=>n.toLowerCase()===String(vehicle).trim().toLowerCase());
+ if(!name)return 'ERROR: unknown vehicle. Choose one of: '+Object.keys(PRESETS).join(', ');
+ const cy=String(cycle||'city').trim().toLowerCase();
+ if(cy!=='constant'&&!CYCLES[cy])return 'ERROR: cycle must be city, highway, mixed or constant';
+ const p={...BASE,...PRESETS[name]},used=[];
+ for(const part of String(changes||'').split(/[,;]/).filter(s=>s.trim())){
+  const [k,val]=part.split('=').map(s=>s.trim()),x=Number(val);
+  if(!(k in p)||!val||!isFinite(x)||(x<0&&k!=='slope'))return 'ERROR: cannot use "'+part.trim()+'". Keys: '+Object.keys(p).join(', ');
+  p[k]=x;used.push(k+'='+x)}
+ const zero=['mass','area','kw','nm','rpm','gear','radius','eff','volt','ah','charger','cv','cah'].filter(k=>p[k]<=0);
+ if(zero.length||p.eff>100||p.regen>100||p.soc>100||p.reserve>=p.soc)return 'ERROR: impossible values';
+ const r=simulate(p,cy),k=packFor(p.volt,p.ah,p);
+ return ['Vehicle preset: '+name+', cycle: '+cy+', changes: '+(used.join(', ')||'none'),
+  'Inputs: '+Object.entries(p).map(([a,b])=>a+'='+b).join(', '),
+  'Range '+r.km.toFixed(1)+' km, energy '+r.whkm.toFixed(1)+' Wh/km, top speed '+r.top.toFixed(0)+' km/h',
+  'Max climb at 10 km/h '+r.grade.toFixed(1)+' %, peak current '+r.peakI.toFixed(0)+' A ('+r.peakC.toFixed(1)+' C, limit '+p.maxC+' C)',
+  'Pack '+r.kwh.toFixed(2)+' kWh, charge time about '+r.charge.toFixed(1)+' h, cells '+k.s+'S '+k.p+'P',
+  r.lag>0?'Warning: the motor cannot keep up with this drive cycle at some points.':'',
+  'This is an estimate from a simplified model with typical preset values and example drive cycles, not a real test.'].filter(Boolean).join('\n');
+}
+
 if(typeof document!=='undefined'){
  const $=id=>document.getElementById(id);
  for(const k in F)for(const [id,name] of F[k]){const d=document.createElement('div');d.innerHTML='<label></label><input type="number" step="any" inputmode="decimal">';
@@ -123,5 +146,5 @@ if(typeof document!=='undefined'){
  }
  $('preset').onchange=load;$('cycle').onchange=run;load();
 }
-if(typeof module!=='undefined')module.exports={simulate,packFor,PRESETS,BASE};
+if(typeof module!=='undefined')module.exports={agentRun,simulate,packFor,PRESETS,BASE};
 </script></body></html>
