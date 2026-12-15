@@ -84,6 +84,11 @@ fun VoiceStudioScreen(onClose: () -> Unit) {
     var fvVoice by remember { mutableStateOf(com.example.data.voice.FreeVoiceAiPrefs.voiceId(context)) }
     var fvTesting by remember { mutableStateOf(false) }
     var fvNote by remember { mutableStateOf("") }
+    var vxUrl by remember { mutableStateOf(com.example.data.voice.VoxaPrefs.serverUrl(context)) }
+    var vxKey by remember { mutableStateOf(com.example.data.voice.VoxaPrefs.apiKey(context)) }
+    var vxVoice by remember { mutableStateOf(com.example.data.voice.VoxaPrefs.voiceId(context)) }
+    var vxTesting by remember { mutableStateOf(false) }
+    var vxNote by remember { mutableStateOf("") }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val engine = remember { arrayOfNulls<TextToSpeech>(1) }
     DisposableEffect(Unit) {
@@ -116,10 +121,56 @@ fun VoiceStudioScreen(onClose: () -> Unit) {
         Text("ULTRON VOICE STUDIO", color = Holo.Cyan, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
         Text("Bilkul free, phone ke andar. Awaaz, gehraai (pitch) aur raftaar (speed) chuniye.", color = Holo.Ice, fontSize = 13.sp)
 
-        // ── FreeVoice AI (first choice when key + voice ID are saved) ──
+        // ── Voxa (first choice when server URL + voice ID are saved) ──
+        Text("Voxa Voice Studio (aapka apna app)", color = Holo.Violet, fontWeight = FontWeight.Bold)
+        Text(
+            "Voxa server ka address daaliye, awaaz chuniye, Test karke Save kijiye. API key tabhi chahiye jab server maange. URL khaali karke Save karenge to Voxa band.",
+            color = Holo.Ice, fontSize = 12.sp
+        )
+        IdField("Voxa server URL (https://...)", vxUrl) { vxUrl = it }
+        IdField("Voxa API key (optional)", vxKey, secret = true) { vxKey = it }
+        IdField("Voice ID", vxVoice) { vxVoice = it }
+        com.example.data.voice.VoxaClient.VOICES.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { (id, label) ->
+                    val sel = id == vxVoice.trim()
+                    Text(
+                        label + if (sel) "  ✓" else "", color = Color.White, fontSize = 12.sp,
+                        modifier = Modifier.weight(1f)
+                            .border(1.dp, if (sel) Holo.Pink else Holo.Cyan.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                            .clickable { vxVoice = id }.padding(8.dp)
+                    )
+                }
+                if (pair.size == 1) Box(Modifier.weight(1f))
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                if (vxTesting) "Test ho raha hai…" else "▶ Test Voxa", color = Holo.Pink, fontSize = 12.sp,
+                modifier = Modifier.border(1.dp, Holo.Pink, RoundedCornerShape(12.dp)).clickable {
+                    if (vxTesting) return@clickable
+                    vxTesting = true; vxNote = ""
+                    scope.launch {
+                        vxNote = withContext(Dispatchers.IO) { testVoxa(context, vxUrl, vxKey, vxVoice) }
+                        vxTesting = false
+                    }
+                }.padding(10.dp)
+            )
+            Text(
+                "Save Voxa", color = Holo.Cyan, fontSize = 12.sp,
+                modifier = Modifier.border(1.dp, Holo.Cyan, RoundedCornerShape(12.dp)).clickable {
+                    com.example.data.voice.VoxaPrefs.save(context, vxUrl, vxKey, vxVoice)
+                    vxNote = if (com.example.data.voice.VoxaPrefs.isConfigured(context)) "Save ho gaya Boss! ULTRON ab Voxa ki awaaz mein bolega."
+                    else "Save ho gaya. Server URL aur Voice ID dono hone par hi Voxa chalega."
+                }.padding(10.dp)
+            )
+        }
+        if (vxNote.isNotBlank()) Text(vxNote, color = Holo.Pink, fontSize = 12.sp)
+
+        // ── FreeVoice AI (used when Voxa is not set up or fails) ──
         Text("FreeVoice AI (Hindi + English, free)", color = Holo.Violet, fontWeight = FontWeight.Bold)
         Text(
-            "FreeVoice AI website se free API key lijiye aur neeche se awaaz chuniye. Save karne ke baad ULTRON sabse pehle isi awaaz mein bolega; na chale to ElevenLabs / phone voice.",
+            "FreeVoice AI website se free API key lijiye aur neeche se awaaz chuniye. Voxa set na ho to ULTRON isi awaaz mein bolega; na chale to ElevenLabs / phone voice.",
             color = Holo.Ice, fontSize = 12.sp
         )
         IdField("Website / API URL", fvBase) { fvBase = it }
@@ -258,6 +309,17 @@ private fun IdField(label: String, value: String, secret: Boolean = false, onCha
             )
         }
     }
+}
+
+/** Speaks a short line through the Voxa server and reports what happened. */
+private fun testVoxa(context: Context, url: String, key: String, id: String): String {
+    val bytes = com.example.data.voice.VoxaClient().synthesize("Hello Boss. Main ULTRON hoon.", url, key, id)
+        ?: return "Test fail: ${com.example.data.voice.VoxaClient.lastError}"
+    return try {
+        val f = java.io.File(context.cacheDir, "voxa_test.mp3").apply { writeBytes(bytes) }
+        android.media.MediaPlayer().apply { setDataSource(f.absolutePath); prepare(); start() }
+        "Voxa chal gaya Boss! Ab Save Voxa dabaiye."
+    } catch (e: Exception) { "Audio mila par chal nahi paya: ${e.message?.take(80)}" }
 }
 
 /** Speaks a short line through FreeVoice AI with the typed key + voice ID and reports what happened. */

@@ -69,6 +69,7 @@ class ElevenLabsVoiceEngine(
 
     private val freeVoice = FreeVoiceSource()
     private val freeVoiceAi = FreeVoiceAiClient(context)
+    private val voxa = VoxaClient()
     private var mediaPlayer: MediaPlayer? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -143,7 +144,10 @@ class ElevenLabsVoiceEngine(
         if (clean.isBlank()) return
         interrupt()
 
-        // First choice: FreeVoice AI website voice, when its API key + voice ID are saved.
+        // First choice: the Boss's own Voxa server, when its URL + voice ID are saved.
+        if (VoxaPrefs.isConfigured(context) && speakVoxa(clean)) return
+
+        // Next: FreeVoice AI website voice, when its API key + voice ID are saved.
         if (FreeVoiceAiPrefs.isConfigured(context) && speakFreeVoiceAi(clean)) return
 
         if (isElevenLabsConfigured) {
@@ -165,6 +169,31 @@ class ElevenLabsVoiceEngine(
             lastError = "ElevenLabs API key daali nahi gayi — Connect screen mein key daaliye"
             if (speakFree(clean, "No ElevenLabs key")) return
             speakDeviceTts(clean, preferHindiLocale, "Device TTS active (no ElevenLabs key)")
+        }
+    }
+
+    /** Speaks through the Voxa server. False = fall through to the other voices. */
+    private suspend fun speakVoxa(text: String): Boolean {
+        _outputState.value = VoiceOutputState(
+            isSynthesizing = true,
+            isSpeaking = false,
+            engineKind = SpeechEngineKind.FREE_ONLINE,
+            statusMessage = "Voxa synthesizing…"
+        )
+        val id = VoxaPrefs.voiceId(context)
+        val bytes = withContext(Dispatchers.IO) {
+            voxa.synthesize(text, VoxaPrefs.serverUrl(context), VoxaPrefs.apiKey(context), id)
+        } ?: return false
+        val file = File(context.cacheDir, "ultron_voxa_${System.currentTimeMillis()}.mp3")
+        return try {
+            withContext(Dispatchers.IO) { file.writeBytes(bytes) }
+            playFile(file, SpeechEngineKind.FREE_ONLINE, "Voxa: $id")
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            file.delete()
+            false
         }
     }
 

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ULTRON Simulation Lab</title>
+<style>
+body{margin:0;padding:16px;background:#020b18;color:#e6f4ff;font-family:sans-serif}
+h1{font-size:19px;color:#00e5ff;margin:0 0 12px}
+button{background:#0a2a4a;color:#fff;border:1px solid #00e5ff66;border-radius:12px;padding:12px;font-size:15px}
+#menu button{display:block;width:100%;text-align:left;margin-bottom:10px}
+canvas{width:100%;background:#061a33;border-radius:12px;display:block}
+label{display:block;margin-top:12px;font-size:14px;color:#9fb7d0}
+input[type=range]{width:100%}
+#out{margin-top:12px;font-size:15px;line-height:1.6;white-space:pre-line}
+.gates{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.on{background:#00798c}
+</style></head><body>
+<h1 id="title"></h1><div id="menu"></div>
+<div id="sim" hidden><button id="back">&larr; All simulations</button>
+<canvas id="c" width="720" height="440" style="margin-top:12px"></canvas>
+<div id="controls"></div><div id="out"></div></div>
+<script>
+const cv=document.getElementById('c'),g=cv.getContext('2d'),W=720,H=440;
+const $=id=>document.getElementById(id);
+let v={},frame=null,t0=0,draw=null;
+function slider(key,label,min,max,val,step){
+  v[key]=val;const l=document.createElement('label'),i=document.createElement('input');
+  const s=document.createElement('span');s.textContent=label+': '+val;
+  i.type='range';i.min=min;i.max=max;i.step=step||1;i.value=val;i.dataset.key=key;
+  i.oninput=()=>{v[key]=+i.value;s.textContent=label+': '+i.value;t0=performance.now()};
+  l.append(s,i);$('controls').append(l);
+}
+function toggle(key,label){
+  v[key]=0;const b=document.createElement('button');b.textContent=label+' = 0';
+  b.onclick=()=>{v[key]^=1;b.textContent=label+' = '+v[key];b.classList.toggle('on',!!v[key])};
+  let row=document.querySelector('.gates');
+  if(!row){row=document.createElement('div');row.className='gates';$('controls').append(row)}
+  row.append(b);
+}
+function line(x1,y1,x2,y2,c,w){g.strokeStyle=c||'#00e5ff';g.lineWidth=w||3;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()}
+function dot(x,y,r,c){g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+function text(s,x,y){g.fillStyle='#e6f4ff';g.font='28px sans-serif';g.fillText(s,x,y)}
+const out=s=>{if($('out').textContent!==s)$('out').textContent=s};
+const f=(n,d=2)=>Number(n).toFixed(d);
+
+const SIMS={
+projectile:{name:'Projectile motion',setup(){slider('u','Speed (m/s)',5,60,30);slider('a','Angle (deg)',5,85,45);slider('grav','Gravity (m/s²)',1.6,25,9.8,0.1)},
+ draw(t){const a=v.a*Math.PI/180,T=2*v.u*Math.sin(a)/v.grav,R=v.u*v.u*Math.sin(2*a)/v.grav,Hm=(v.u*Math.sin(a))**2/(2*v.grav);
+  const k=Math.min(660/Math.max(R,1),380/Math.max(Hm,1)),X=s=>30+v.u*Math.cos(a)*s*k,Y=s=>410-(v.u*Math.sin(a)*s-v.grav*s*s/2)*k;
+  line(0,410,W,410,'#9fb7d0',2);for(let i=0;i<60;i++)line(X(T*i/60),Y(T*i/60),X(T*(i+1)/60),Y(T*(i+1)/60),'#8e5cff',2);
+  const s=t%(T+0.7);dot(X(Math.min(s,T)),Y(Math.min(s,T)),10,'#ff4d9d');
+  out(`Range: ${f(R)} m\nMax height: ${f(Hm)} m\nFlight time: ${f(T)} s`)}},
+pendulum:{name:'Pendulum',setup(){slider('L','Length (m)',0.2,3,1,0.1);slider('A','Start angle (deg)',2,20,15);slider('grav','Gravity (m/s²)',1.6,25,9.8,0.1)},
+ draw(t){const T=2*Math.PI*Math.sqrt(v.L/v.grav),th=v.A*Math.PI/180*Math.cos(2*Math.PI*t/T),p=v.L*125;
+  const x=360+p*Math.sin(th),y=30+p*Math.cos(th);line(360,30,x,y);dot(360,30,6,'#9fb7d0');dot(x,y,18,'#ff4d9d');
+  out(`Time period: ${f(T)} s (small-angle formula)\nFrequency: ${f(1/T)} Hz`)}},
+circuit:{name:"Ohm's law: series and parallel",setup(){slider('V','Battery (V)',1,24,12);slider('R1','R1 (Ω)',1,100,10);slider('R2','R2 (Ω)',1,100,20)},
+ draw(){const s=v.R1+v.R2,p=v.R1*v.R2/s;text('Series',40,40);line(40,90,680,90);text(`R1 ${v.R1}Ω`,180,75);text(`R2 ${v.R2}Ω`,460,75);
+  text('Parallel',40,200);line(120,290,600,290);line(120,370,600,370);line(120,290,120,370);line(600,290,600,370);text(`R1 ${v.R1}Ω`,320,275);text(`R2 ${v.R2}Ω`,320,405);
+  out(`Series: R = ${f(s)} Ω, I = ${f(v.V/s,3)} A, P = ${f(v.V*v.V/s)} W\nParallel: R = ${f(p)} Ω, I = ${f(v.V/p,3)} A, P = ${f(v.V*v.V/p)} W`)}},
+rc:{name:'RC circuit: capacitor charging',setup(){slider('V','Battery (V)',1,24,9);slider('R','R (kΩ)',1,100,10);slider('C','C (µF)',10,1000,100,10)},
+ draw(t){const tau=v.R*v.C/1000,span=5*tau,s=t%(span+1),now=Math.min(s,span);line(50,390,690,390,'#9fb7d0',2);line(50,30,50,390,'#9fb7d0',2);
+  const X=q=>50+640*q/span,Y=q=>390-340*(1-Math.exp(-q/tau));for(let i=0;i<80;i++)line(X(span*i/80),Y(span*i/80),X(span*(i+1)/80),Y(span*(i+1)/80));
+  dot(X(now),Y(now),9,'#ff4d9d');text(`${v.V} V`,60,40);text(`${f(span)} s`,610,420);
+  out(`Time constant τ = RC = ${f(tau)} s\nAt ${f(now)} s: capacitor = ${f(v.V*(1-Math.exp(-now/tau)))} V`)}},
+logic:{name:'Logic gates',setup(){toggle('A','A');toggle('B','B')},
+ draw(){const A=v.A,B=v.B,r=[['AND',A&B],['OR',A|B],['NOT A',A^1],['NAND',(A&B)^1],['NOR',(A|B)^1],['XOR',A^B],['XNOR',(A^B)^1]];
+  r.forEach(([n,q],i)=>{const y=40+i*56;text(n,120,y+8);dot(420,y,20,q?'#7cffb2':'#1b3350');text(String(q),470,y+8)});out('Tap A and B to change the inputs.')}},
+wave:{name:'Wave interference',setup(){slider('f1','Wave 1 frequency (Hz)',0.5,5,1,0.1);slider('f2','Wave 2 frequency (Hz)',0.5,5,1.2,0.1);slider('ph','Phase of wave 2 (deg)',0,360,0,5)},
+ draw(t){const w=(fr,ph,x)=>Math.sin(2*Math.PI*fr*(x/240-t*0.3)+ph);
+  [[80,x=>w(v.f1,0,x),'#00e5ff','Wave 1'],[210,x=>w(v.f2,v.ph*Math.PI/180,x),'#8e5cff','Wave 2'],[350,x=>w(v.f1,0,x)+w(v.f2,v.ph*Math.PI/180,x),'#ff4d9d','Sum']].forEach(([y,fn,c,n])=>{
+   for(let x=0;x<W;x+=4)line(x,y-45*fn(x),x+4,y-45*fn(x+4),c,2);text(n,10,y-55)});
+  out(`Beat frequency: ${f(Math.abs(v.f1-v.f2),1)} Hz`)}},
+orbit:{name:'Planet orbit',setup(){slider('k','Launch speed (× circular)',0.6,1.6,1,0.05)},
+ draw(t){const k=v.k,e=Math.abs(k*k-1),closed=k*k<2,r0=110;
+  if(!closed){out('Escape: the planet never comes back.')}else{out(`Eccentricity: ${f(e)}\n${e<0.01?'Circular orbit':'Elliptical orbit'}`)}
+  const p=r0*k*k,ec=k*k-1,pos=th=>{const r=p/(1+ec*Math.cos(th));return[360+r*Math.cos(th),220+r*Math.sin(th),r]};
+  dot(360,220,22,'#ffc857');const lim=closed?Math.PI:Math.acos(-1/ec)*0.92;
+  for(let i=-90;i<90;i++){const a=pos(lim*i/90),b=pos(lim*(i+1)/90);line(a[0],a[1],b[0],b[1],'#8e5cff',2)}
+  if(closed){const a=r0*k*k/(1-ec*ec),P=4*Math.pow(a/r0,1.5),M=2*Math.PI*(t%P)/P+(ec<0?Math.PI:0);let E=M;for(let i=0;i<30;i++)E-=(E-e*Math.sin(E)-M)/(1-e*Math.cos(E));
+   let th=2*Math.atan2(Math.sqrt(1+e)*Math.sin(E/2),Math.sqrt(1-e)*Math.cos(E/2));if(ec<0)th+=Math.PI;const q=pos(th);dot(q[0],q[1],11,'#00e5ff')}
+  else{const q=pos(-lim+2*lim*((t/5)%1));dot(q[0],q[1],11,'#00e5ff')}}}
+};
+
+function tick(now){g.clearRect(0,0,W,H);draw((now-t0)/1000);frame=requestAnimationFrame(tick)}
+function show(){
+  const id=location.hash.slice(1),s=Object.prototype.hasOwnProperty.call(SIMS,id)?SIMS[id]:null;
+  cancelAnimationFrame(frame);v={};$('controls').textContent='';$('out').textContent='';
+  $('menu').hidden=!!s;$('sim').hidden=!s;$('title').textContent=s?s.name:'ULTRON Simulation Lab';
+  if(s){s.setup();draw=s.draw;t0=performance.now();frame=requestAnimationFrame(tick)}
+}
+for(const [id,s] of Object.entries(SIMS)){const b=document.createElement('button');b.textContent=s.name;b.onclick=()=>location.hash=id;$('menu').append(b)}
+$('back').onclick=()=>location.hash='';
+onhashchange=show;show();
+</script></body></html>

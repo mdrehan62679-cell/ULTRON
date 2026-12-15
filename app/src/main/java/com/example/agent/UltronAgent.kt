@@ -233,6 +233,8 @@ class UltronAgent private constructor(private val context: Context) {
             listOf(p("name", "Part of the file name; empty = open the library", false))),
         ToolDef("generate_image", "Generate an AI image and save it to the gallery.", listOf(p("prompt", "Detailed description"))),
         ToolDef("build_app", "Write a complete working mini app/game/tool and launch it on the phone.", listOf(p("idea", "What the app should do"))),
+        ToolDef("open_simulation", "Open a built-in offline simulation: projectile, pendulum, circuit (Ohm's law, series/parallel), rc (capacitor charging), logic (gates), wave (interference), orbit. Empty = menu. For any other simulation use build_app.",
+            listOf(p("name", "Simulation id from the list", false))),
         ToolDef("remember_fact", "Save a lasting fact/preference about the Boss to long-term memory.", listOf(p("fact", "The fact, short"))),
         ToolDef("forget_fact", "Delete memories containing a keyword.", listOf(p("keyword", "Keyword"))),
         ToolDef("weather", "Live weather and today's forecast for a city (free Open-Meteo).", listOf(p("city", "City name; empty = Boss's default city", false))),
@@ -308,6 +310,7 @@ class UltronAgent private constructor(private val context: Context) {
         "open_document" -> openDocumentTool(a.optString("name"))
         "generate_image" -> generateImage(a.optString("prompt"))
         "build_app" -> buildApp(a.optString("idea"))
+        "open_simulation" -> SimLabActivity.open(context, a.optString("name"))
         "remember_fact" -> memory.addFact(a.optString("fact"))
         "forget_fact" -> memory.forget(a.optString("keyword"))
         "weather" -> com.example.jarvis.FreeTools.weather(a.optString("city").ifBlank { com.example.jarvis.JarvisPrefs(context).city })
@@ -481,6 +484,7 @@ class UltronAgent private constructor(private val context: Context) {
         QuickIntent.Time -> "Boss, abhi " + SimpleDateFormat("h:mm a", Locale.ENGLISH).format(Date()) + " baj rahe hain."
         QuickIntent.Date -> "Boss, aaj " + SimpleDateFormat("EEEE, d MMMM yyyy", Locale.ENGLISH).format(Calendar.getInstance().time) + " hai."
         is QuickIntent.ReadNotifications -> notificationsSpoken(q.app)
+        is QuickIntent.Simulation -> SimLabActivity.open(context, q.sim)
     }
 
     private fun notificationsText(app: String): String {

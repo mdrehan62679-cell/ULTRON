@@ -188,6 +188,10 @@ fun UltronModeBar(active: Boolean, onToggle: (Boolean) -> Unit) {
                 context.startActivity(Intent(context, MiniAppActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }.padding(6.dp)
         )
+        Text(
+            "Sim Lab", color = Color(0xFF7CFFB2), fontSize = 12.sp,
+            modifier = Modifier.clickable { SimLabActivity.open(context) }.padding(6.dp)
+        )
         if (active) {
             Text(
                 "Talk", color = Color(0xFFFF4D9D), fontSize = 12.sp, fontWeight = FontWeight.Bold,

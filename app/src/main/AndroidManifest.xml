@@ -88,6 +88,11 @@
         android:theme="@style/Theme.MyApplication">
 
         <activity
+            android:name=".agent.SimLabActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
+
+        <activity
             android:name=".MainActivity"
             android:exported="true"
             android:label="@string/app_name"

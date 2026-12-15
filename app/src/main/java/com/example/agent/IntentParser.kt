@@ -19,6 +19,7 @@ sealed interface QuickIntent {
     data object Time : QuickIntent
     data object Date : QuickIntent
     data class ReadNotifications(val app: String) : QuickIntent
+    data class Simulation(val sim: String) : QuickIntent
 }
 
 object IntentParser {
@@ -60,6 +61,18 @@ object IntentParser {
     fun parse(raw: String): QuickIntent? {
         val t = normalize(raw)
         if (t.isBlank() || t.split(' ').size > 12) return null
+
+        // Simulation Lab: "pendulum simulation kholo". Requests to build a new one go to the AI.
+        Regex("^(?:(?:open|show|start) )?(?:(projectile|pendulum|circuit|ohm|rc|capacitor|logic gates?|wave|orbit) )?(?:simulations?|simulator|sim lab|simulation lab)(?: (?:kholo|khol|dikhao|chalao|open karo|open))?$").find(t)?.let {
+            val word = it.groupValues[1]
+            val sim = when {
+                word == "ohm" -> "circuit"
+                word == "capacitor" -> "rc"
+                word.startsWith("logic") -> "logic"
+                else -> word
+            }
+            return QuickIntent.Simulation(sim)
+        }
 
         // Time / date
         if (Regex("\\b(time kya|kitne baje|samay kya|what time|what's the time|time batao|time bolo)\\b").containsMatchIn(t)) return QuickIntent.Time
