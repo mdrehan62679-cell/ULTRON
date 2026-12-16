@@ -11,6 +11,7 @@ import com.example.v6.CallPriority
 import com.example.v6.ModelRank
 import com.example.v6.NetGuard
 import com.example.v6.NotificationRules
+import com.example.v6.PromptRules
 import com.example.v6.ResponseStyle
 import com.example.v6.Secrets
 import com.example.v6.Signing
@@ -119,5 +120,15 @@ class V6LogicTest {
         assertTrue("speech-to-text" in ModelRank.tags("whisper-large-v3", false, false))
         assertTrue(BatteryMath.report(80, 76, 60 * 60_000L, false).contains("4.0% per hour"))
         assertTrue(BatteryMath.report(80, 79, 5 * 60_000L, false).contains("too short"))
+    }
+
+    @Test fun shortHindiBecomesAPromptButChatterDoesNot() {
+        assertTrue(PromptRules.shouldExpand("thermal runaway par notes banao"))
+        assertTrue(PromptRules.shouldExpand("मेरे लिए रिज्यूम बना दो"))
+        assertFalse(PromptRules.shouldExpand("theek hai"))
+        assertFalse(PromptRules.shouldExpand("approve laptop"))
+        assertFalse(PromptRules.shouldExpand("mera password is abc123 yaad rakho"))
+        assertNull(PromptRules.clean("notes banao", "SAME"))
+        assertNotNull(PromptRules.clean("notes banao", "Create study notes on the topic."))
     }
 }

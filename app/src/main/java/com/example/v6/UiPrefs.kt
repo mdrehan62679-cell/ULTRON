@@ -29,6 +29,9 @@ object UiPrefs {
     fun offlineSpeech(c: Context) = p(c).getBoolean("offline_stt", false)
     fun setOfflineSpeech(c: Context, v: Boolean) = p(c).edit().putBoolean("offline_stt", v).apply()
 
+    fun smartPrompt(c: Context) = p(c).getBoolean("smart_prompt", true)
+    fun setSmartPrompt(c: Context, v: Boolean) = p(c).edit().putBoolean("smart_prompt", v).apply()
+
     fun appLock(c: Context) = p(c).getBoolean("app_lock", false)
     fun setAppLock(c: Context, v: Boolean) = p(c).edit().putBoolean("app_lock", v).apply()
 

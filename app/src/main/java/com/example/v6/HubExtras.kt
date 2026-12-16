@@ -150,6 +150,7 @@ fun TasksTab() {
         Line("Say \"continue my task\" to finish it. Finished steps will not be repeated.")
         TextButton(onClick = { TaskJournal.discard(c); interrupted = null }) { Text("Forget it") }
     } ?: Line("No interrupted task.")
+    PromptBuilder.last?.let { (said, built) -> Line("LAST PROMPT\nYou said: $said\nULTRON made: $built") }
     Line("RECENT TASKS", Color(0xFF22E3FF))
     if (recent.isEmpty()) Line("Nothing yet.")
     recent.forEach { Line(it) }

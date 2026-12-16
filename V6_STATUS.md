@@ -34,6 +34,10 @@ new logo, holographic core and dashboard strip.
 - Reminder edit and pause, daily briefing, per-app notification mute, battery test, offline speech option.
 - API keys from older versions are now encrypted with Android Keystore.
 
+## Added in 6.3
+- Smart prompt: a short Hindi or Hinglish request is first turned into a detailed task (shown as "Samjha: ..."), with the Boss's own
+  words taking precedence. Instant phone commands skip it. Switch in V6 Hub > Voice. Not yet tested with a real key.
+
 ## Not done or partial
 - Offline AI needs a model file you download; not tested with any model.
 - Capability tags come from provider flags and model names, not from testing each model.

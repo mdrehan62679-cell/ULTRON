@@ -134,9 +134,15 @@ class UltronAgent private constructor(private val context: Context) {
                 )
             }
 
-            val spokenInput = if (alternatives.size > 1)
+            // A few spoken Hindi words become a clear task first; the Boss's own words still decide.
+            val built = if (attachments.isNotEmpty()) null
+            else com.example.v6.PromptBuilder.build(context, text, recentTurns().takeLast(4).joinToString("\n") { (r, t) -> "$r: ${t.take(300)}" })
+            built?.let { onStatus("Samjha: $it") }
+            val words = if (alternatives.size > 1)
                 "$text\n(Speech-recognition alternatives, pick the one that makes sense: ${alternatives.joinToString(" | ")})"
             else text
+            val spokenInput = if (built == null) words
+            else "$words\n(Detailed task built from these words. Follow it, but if it differs from the words themselves, the words win: $built)"
             val heard = ResponseStyle.hint(text)?.let { "$spokenInput\n(Answer style: $it)" } ?: spokenInput
 
             val actions = mutableListOf<String>()

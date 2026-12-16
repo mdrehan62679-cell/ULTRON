@@ -173,6 +173,7 @@ class V6HubActivity : ComponentActivity() {
         Choice("Interrupt sensitivity", listOf("Low" to 0, "Medium" to 1, "High" to 2), UiPrefs.sensitivity(c)) { UiPrefs.setSensitivity(c, it) }
         Choice("Pause after silence", listOf("15 s" to 15, "30 s" to 30, "1 min" to 60, "3 min" to 180), UiPrefs.silenceSeconds(c)) { UiPrefs.setSilenceSeconds(c, it) }
         Toggle("Offline speech recognition (Android 12+, needs the phone's offline voice pack)", UiPrefs.offlineSpeech(c)) { UiPrefs.setOfflineSpeech(c, it) }
+        Toggle("Smart prompt: turn short Hindi requests into a detailed task first (one extra quick AI call)", UiPrefs.smartPrompt(c)) { UiPrefs.setSmartPrompt(c, it) }
         Toggle("Reduced motion", UiPrefs.reducedMotion(c)) { UiPrefs.setReducedMotion(c, it) }
         Choice("Battery profile", PowerMode.entries.map { it.label to it }, BatteryBrain.mode(c)) { BatteryBrain.setMode(c, it) }
     }

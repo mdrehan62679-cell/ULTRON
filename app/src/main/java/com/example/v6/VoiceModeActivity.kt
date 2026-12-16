@@ -81,6 +81,7 @@ class VoiceModeActivity : ComponentActivity() {
     private var heard by mutableStateOf("")
     private var reply by mutableStateOf("")
     private var note by mutableStateOf("")
+    private var understood by mutableStateOf("")
     private var micLevel by mutableFloatStateOf(0f)
 
     private var recognizer: SpeechRecognizer? = null
@@ -232,6 +233,7 @@ class VoiceModeActivity : ComponentActivity() {
         micLevel = 0f
         heard = text
         reply = ""
+        understood = ""
         val mine = ++turn
         val sentences = Channel<String>(Channel.UNLIMITED)
         speaker?.cancel()
@@ -253,7 +255,9 @@ class VoiceModeActivity : ComponentActivity() {
             history.addMessage(role = "user", content = text, providerUsed = "Voice")
             var streamed = false
             val result = runCatching {
-                UltronAgent.get(applicationContext).run(text, alternatives, onSpeak = { sentence ->
+                UltronAgent.get(applicationContext).run(text, alternatives, onStatus = { status ->
+                    runOnUiThread { if (mine == turn && status.startsWith("Samjha: ")) understood = status }
+                }, onSpeak = { sentence ->
                     runOnUiThread {
                         if (mine == turn) {
                             streamed = true
@@ -397,6 +401,7 @@ class VoiceModeActivity : ComponentActivity() {
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (heard.isNotBlank()) Text("“$heard”", color = Color(0xFF9FB7D0), fontSize = 15.sp, textAlign = TextAlign.Center)
+                if (understood.isNotBlank()) Text(understood, color = Color(0xFF7CFFB2), fontSize = 12.sp, textAlign = TextAlign.Center)
                 if (reply.isNotBlank()) Text(reply, color = Color.White, fontSize = 17.sp, textAlign = TextAlign.Center)
                 if (note.isNotBlank()) Text(note, color = Color(0xFFFFC46B), fontSize = 13.sp, textAlign = TextAlign.Center)
             }
