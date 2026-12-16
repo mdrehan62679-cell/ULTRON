@@ -19,6 +19,8 @@ import com.example.ui.UltronViewModel
 import com.example.ui.theme.UltronTheme
 
 class MainActivity : ComponentActivity() {
+    companion object { private var unlockedThisRun = false }
+
 
     private val viewModel: UltronViewModel by viewModels()
 
@@ -34,6 +36,10 @@ class MainActivity : ComponentActivity() {
         )
 
         handleLaunchIntent(intent)
+
+        com.example.agent.AiProviders.appContext = applicationContext
+        runCatching { com.example.v6.ModelRefreshJob.schedule(this) }
+        requireDeviceUnlock()
 
         // Test hooks used by the automated emulator run (owner code is required, so no bypass).
         intent?.getStringExtra("ultron_test_code")?.let { com.example.license.License.redeem(this, it) }
@@ -77,6 +83,12 @@ class MainActivity : ComponentActivity() {
                     .putExtra(com.example.agent.UltronOverlayActivity.EXTRA_DEMO, true)
             ) }, 2500)
         }
+        intent?.getStringExtra("ultron_open_hub")?.let { tab ->
+            window.decorView.postDelayed({ com.example.v6.V6HubActivity.open(this, tab) }, 2500)
+        }
+        if (intent?.getBooleanExtra("ultron_open_voice", false) == true) {
+            window.decorView.postDelayed({ com.example.v6.VoiceModeActivity.open(this) }, 2500)
+        }
         setContent {
             UltronTheme {
                 var unlocked by androidx.compose.runtime.remember {
@@ -89,6 +101,21 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private val unlockRequest = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) unlockedThisRun = true else finishAffinity()
+    }
+
+    /** Optional app lock using the phone's own PIN or fingerprint. */
+    private fun requireDeviceUnlock() {
+        if (unlockedThisRun || !com.example.v6.UiPrefs.appLock(this)) return
+        val keyguard = getSystemService(android.app.KeyguardManager::class.java)
+        @Suppress("DEPRECATION")
+        val request = keyguard.createConfirmDeviceCredentialIntent("ULTRON", "Unlock to continue") ?: return
+        unlockRequest.launch(request)
     }
 
     override fun onNewIntent(intent: Intent) {

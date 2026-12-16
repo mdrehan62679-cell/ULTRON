@@ -29,6 +29,9 @@ object AiProviders {
     const val CLAUDE_FAST = "claude-haiku-5-5"
     const val CLAUDE_SMART = "claude-sonnet-5-5"
 
+    /** Set once at start-up so experts can fall back to the extra free models. */
+    @Volatile var appContext: android.content.Context? = null
+
     fun hasGemini() = ApiKeys.isUsable(ApiKeys.gemini)
     fun hasClaude() = ApiKeys.isUsable(ApiKeys.claude)
     fun hasDeepSeek() = ApiKeys.isUsable(ApiKeys.deepSeek)
@@ -261,9 +264,9 @@ object AiProviders {
                 ?.optJSONObject("groundingMetadata")?.optJSONArray("groundingChunks")
             if (chunks != null && chunks.length() > 0) {
                 val src = (0 until minOf(5, chunks.length())).mapNotNull {
-                    chunks.optJSONObject(it)?.optJSONObject("web")?.optString("title")
+                    chunks.optJSONObject(it)?.optJSONObject("web")?.let { w -> "${w.optString("title")} ${w.optString("uri")}".trim() }
                 }.filter { it.isNotBlank() }
-                if (src.isNotEmpty()) text += "\nSources: " + src.joinToString(", ")
+                if (src.isNotEmpty()) text += "\nSources:\n" + src.joinToString("\n")
             }
         }
         return text
@@ -295,6 +298,9 @@ object AiProviders {
             } catch (e: Exception) {
                 last = e
             }
+        }
+        appContext?.let { c ->
+            if (com.example.v6.ModelHub.hasAny(c)) return com.example.v6.ModelHub.ask(c, task, system)
         }
         throw last ?: IllegalStateException("No AI key connected. Add a Gemini or Claude key in Connect.")
     }

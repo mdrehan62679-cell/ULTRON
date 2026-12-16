@@ -132,6 +132,7 @@ fun UltronHomeScreen(
     onPhotosToPdf: () -> Unit = {}
 ) {
     var inputText by remember { mutableStateOf("") }
+    val orbContext = androidx.compose.ui.platform.LocalContext.current
     var attachMenuOpen by remember { mutableStateOf(false) }
     val canSend = inputText.isNotBlank() || pendingAttachments.isNotEmpty()
     val listState = rememberLazyListState()
@@ -248,6 +249,8 @@ fun UltronHomeScreen(
             }
         }
 
+        com.example.v6.V6Dashboard()
+
         // Holographic Orb + Live Transcript / Interruption Controls
         Column(
             modifier = Modifier
@@ -258,7 +261,11 @@ fun UltronHomeScreen(
             HolographicVoiceOrb(
                 phase = corePhase,
                 rmsLevel = voiceInput.rmsLevel,
-                onTap = onOrbTap,
+                onTap = {
+                    // With conversation mode on, a tap starts the hands-free screen.
+                    if (settings.continuousListening && corePhase == CorePhase.IDLE) com.example.v6.VoiceModeActivity.open(orbContext)
+                    else onOrbTap()
+                },
                 size = if (messages.isEmpty()) 176.dp else 132.dp
             )
 

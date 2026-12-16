@@ -19,7 +19,7 @@ object Conversation {
     /** Not while music, a video or a call is playing: ULTRON would take that audio as a command. */
     fun canReopenMic(context: Context): Boolean {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        return !audio.isMusicActive && audio.mode == AudioManager.MODE_NORMAL
+        return !com.example.v6.VoiceSession.active.value && !audio.isMusicActive && audio.mode == AudioManager.MODE_NORMAL
     }
 
     /** Only a whole utterance ends the session, so "gaana band karo" is still a command. */

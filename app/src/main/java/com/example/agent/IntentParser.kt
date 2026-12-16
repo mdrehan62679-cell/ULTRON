@@ -20,6 +20,7 @@ sealed interface QuickIntent {
     data object Date : QuickIntent
     data class ReadNotifications(val app: String) : QuickIntent
     data class Simulation(val sim: String) : QuickIntent
+    data object VoiceMode : QuickIntent
 }
 
 object IntentParser {
@@ -73,6 +74,10 @@ object IntentParser {
                 else -> word
             }
             return QuickIntent.Simulation(sim)
+        }
+
+        if (Regex("^(?:(?:start|open) )?(?:voice|conversation) mode(?: (?:on|kholo|chalu karo|start karo|shuru karo))?$").matches(t)) {
+            return QuickIntent.VoiceMode
         }
 
         // Time / date

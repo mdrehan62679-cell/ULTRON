@@ -24,6 +24,7 @@ import com.example.agent.AssistantState
 import com.example.agent.Conversation
 import com.example.power.BatteryBrain
 import com.example.power.PowerProfile
+import com.example.v6.VoiceSession
 import com.example.agent.OverlayEvent
 import com.example.agent.UltronAgent
 import com.example.agent.UltronOverlayActivity
@@ -139,6 +140,20 @@ class UltronVoiceForegroundService : Service() {
             UltronPreferencesRepository(applicationContext).settingsFlow.collect {
                 settings = it
                 ApiKeys.apply(it)
+            }
+        }
+        scope.launch {
+            VoiceSession.active.collect { busy ->
+                if (!started) return@collect
+                if (busy) {
+                    mode = Mode.BUSY
+                    agentJob?.cancel()
+                    voice.interrupt()
+                    runCatching { recognizer?.cancel() }
+                    stopWakeMic()
+                    hideOverlay()
+                    showStatus("Voice mode open")
+                } else if (mode == Mode.BUSY) listenForWake()
             }
         }
         scope.launch {
@@ -261,6 +276,11 @@ class UltronVoiceForegroundService : Service() {
         if (!started) return
         mode = Mode.WAKE
         runCatching { recognizer?.cancel() }
+        if (VoiceSession.active.value) {
+            stopWakeMic()
+            showStatus("Voice mode open")
+            return
+        }
         if (!BatteryBrain.wakeMicAllowed(this)) {
             stopWakeMic()
             showStatus("Ultra Eco: wake word paused until screen on or charging")

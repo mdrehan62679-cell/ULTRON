@@ -96,6 +96,36 @@ class ElevenLabsVoiceEngine(
     )
     val outputState: StateFlow<VoiceOutputState> = _outputState.asStateFlow()
 
+    /** Loudness (0..1) of what ULTRON is playing right now, for the orb. */
+    private val _speechLevel = MutableStateFlow(0f)
+    val speechLevel: StateFlow<Float> = _speechLevel.asStateFlow()
+    private var meter: android.media.audiofx.Visualizer? = null
+
+    private fun startMeter(session: Int) {
+        stopMeter()
+        meter = runCatching {
+            android.media.audiofx.Visualizer(session).apply {
+                captureSize = android.media.audiofx.Visualizer.getCaptureSizeRange()[0]
+                setDataCaptureListener(object : android.media.audiofx.Visualizer.OnDataCaptureListener {
+                    override fun onWaveFormDataCapture(v: android.media.audiofx.Visualizer?, wave: ByteArray?, rate: Int) {
+                        if (wave == null || wave.isEmpty()) return
+                        var sum = 0.0
+                        for (b in wave) { val s = (b.toInt() and 0xFF) - 128; sum += (s * s).toDouble() }
+                        _speechLevel.value = (kotlin.math.sqrt(sum / wave.size) / 48.0).toFloat().coerceIn(0f, 1f)
+                    }
+                    override fun onFftDataCapture(v: android.media.audiofx.Visualizer?, fft: ByteArray?, rate: Int) = Unit
+                }, android.media.audiofx.Visualizer.getMaxCaptureRate() / 2, true, false)
+                enabled = true
+            }
+        }.getOrNull()
+    }
+
+    private fun stopMeter() {
+        runCatching { meter?.release() }
+        meter = null
+        _speechLevel.value = 0f
+    }
+
     init {
         tts = TextToSpeech(context.applicationContext) { status ->
             if (status == TextToSpeech.SUCCESS) {
@@ -352,9 +382,15 @@ class ElevenLabsVoiceEngine(
                         engineKind = kind,
                         statusMessage = speakingLabel
                     )
+                    val volume = com.example.v6.UiPrefs.volume(context)
+                    mp.setVolume(volume, volume)
+                    startMeter(mp.audioSessionId)
                     mp.start()
+                    val rate = com.example.v6.UiPrefs.speechRate(context)
+                    if (rate != 1f) runCatching { mp.playbackParams = mp.playbackParams.setSpeed(rate) }
                 }
                 setOnCompletionListener {
+                    stopMeter()
                     _outputState.value = _outputState.value.copy(
                         isSpeaking = false,
                         isSynthesizing = false,
@@ -400,7 +436,9 @@ class ElevenLabsVoiceEngine(
             engineKind = SpeechEngineKind.DEVICE_TTS,
             statusMessage = note
         )
-        tts?.speak(text.take(1800), TextToSpeech.QUEUE_FLUSH, Bundle(), UUID.randomUUID().toString())
+        tts?.setSpeechRate(com.example.jarvis.VoiceStudioPrefs.rate(context) * com.example.v6.UiPrefs.speechRate(context))
+        val options = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, com.example.v6.UiPrefs.volume(context)) }
+        tts?.speak(text.take(1800), TextToSpeech.QUEUE_FLUSH, options, UUID.randomUUID().toString())
     }
 
     fun interrupt() {
@@ -452,6 +490,7 @@ class ElevenLabsVoiceEngine(
     }
 
     private fun releasePlayer() {
+        stopMeter()
         runCatching { mediaPlayer?.stop() }
         runCatching { mediaPlayer?.release() }
         mediaPlayer = null

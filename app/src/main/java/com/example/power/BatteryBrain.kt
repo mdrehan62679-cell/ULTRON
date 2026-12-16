@@ -21,13 +21,15 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class PowerMode(val label: String) {
     AUTO("Auto"),
     ULTRA_ECO("Ultra Eco"),
-    BALANCED("Balanced")
+    BALANCED("Balanced"),
+    PERFORMANCE("Performance")
 }
 
 /** What is in force right now. */
 enum class PowerProfile(val label: String) {
     ULTRA_ECO("Ultra Eco"),
-    BALANCED("Balanced")
+    BALANCED("Balanced"),
+    PERFORMANCE("Performance")
 }
 
 data class PowerSnapshot(
@@ -50,6 +52,7 @@ object BatteryBrain {
         s.overheating -> PowerProfile.ULTRA_ECO
         mode == PowerMode.ULTRA_ECO -> PowerProfile.ULTRA_ECO
         mode == PowerMode.BALANCED -> PowerProfile.BALANCED
+        mode == PowerMode.PERFORMANCE -> PowerProfile.PERFORMANCE
         !s.charging && (s.batterySaver || s.percent <= LOW_PERCENT) -> PowerProfile.ULTRA_ECO
         else -> PowerProfile.BALANCED
     }

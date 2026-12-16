@@ -49,6 +49,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import com.example.power.BatteryBrain
 import com.example.power.PowerMode
 import com.example.power.rememberEcoVisuals
@@ -634,8 +636,11 @@ private fun PowerModePicker() {
     val context = androidx.compose.ui.platform.LocalContext.current
     var mode by remember { mutableStateOf(BatteryBrain.mode(context)) }
     val eco = rememberEcoVisuals()
-    Text("Battery Profile (now: ${if (eco) "Ultra Eco" else "Balanced"})", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text("Battery Profile (now: ${if (eco) "Ultra Eco" else BatteryBrain.profile.value.label})", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    androidx.compose.material3.OutlinedButton(onClick = { com.example.v6.V6HubActivity.open(context, "Models") }) {
+        Text("Open V6 Hub (voice, models, laptop, security)", style = MaterialTheme.typography.labelSmall)
+    }
+    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PowerMode.entries.forEach { option ->
             FilterChip(
                 selected = mode == option,

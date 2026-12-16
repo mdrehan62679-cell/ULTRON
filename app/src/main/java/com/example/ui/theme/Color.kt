@@ -3,13 +3,13 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // Deep Space Obsidian + JARVIS Holographic Electric Blue Palette
-val HoloVoid = Color(0xFF040812)
-val HoloBase = Color(0xFF080F1E)
-val HoloSurface = Color(0xFF0D172B)
-val HoloSurfaceHigh = Color(0xFF13223D)
-val HoloSurfaceHighest = Color(0xFF1A2D50)
-val HoloOutline = Color(0xFF233B66)
-val HoloOutlineSubtle = Color(0xFF162847)
+val HoloVoid = Color(0xFF06080D)
+val HoloBase = Color(0xFF0B0E16)
+val HoloSurface = Color(0xCC111725)
+val HoloSurfaceHigh = Color(0xE6182033)
+val HoloSurfaceHighest = Color(0xFF1F2A41)
+val HoloOutline = Color(0x8046C8FF)
+val HoloOutlineSubtle = Color(0x404D6BB3)
 
 // Primary Holographic Arc Blue
 val HoloCyan = Color(0xFF00D4FF)

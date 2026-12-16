@@ -824,12 +824,13 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             try {
                 val transcriptText = updatedTranscript.joinToString("\n") { "${it.speaker}: ${it.text}" }
-                val reply = geminiClient.evaluateCallReceptionTurn(
+                val judged = geminiClient.evaluateCallReceptionTurn(
                     callerName = session.callerName,
                     callerNumber = session.callerNumber,
                     transcriptSoFar = transcriptText,
                     latestCallerUtterance = clean
                 )
+                val reply = judged.copy(priority = com.example.v6.CallPriority.atLeast(judged.priority, clean))
 
                 val finalTranscript = updatedTranscript + ReceptionistMessage("ULTRON", reply.spokenHindiReply)
 
@@ -939,6 +940,11 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
         )
         val savedId = repository.saveCallReception(entry)
         val saved = entry.copy(id = savedId)
+        if (priority == "CRITICAL" || priority == "HIGH") {
+            com.example.v6.Reminders.add(
+                appContext, "Call back ${saved.callerName} ${saved.callerNumber}", if (priority == "CRITICAL") 5 else 30, -1, 0, false
+            )
+        }
         UltronNotificationManager.sendHinglishCallSummaryNotification(appContext, saved)
         repository.logTask(
             title = "Call Screened: ${saved.callerName} [$priority]",

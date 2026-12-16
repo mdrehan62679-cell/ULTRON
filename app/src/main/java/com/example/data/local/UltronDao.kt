@@ -42,6 +42,9 @@ interface ConversationDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(message: ConversationMessageEntity): Long
 
+    @Query("DELETE FROM conversation_messages WHERE timestamp >= :since")
+    suspend fun deleteSince(since: Long)
+
     @Query("DELETE FROM conversation_messages")
     suspend fun clearAll()
 }
@@ -68,6 +71,9 @@ interface TaskHistoryDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entry: TaskHistoryEntity): Long
+
+    @Query("DELETE FROM task_history WHERE timestamp >= :since")
+    suspend fun deleteSince(since: Long)
 
     @Query("DELETE FROM task_history")
     suspend fun clearAll()

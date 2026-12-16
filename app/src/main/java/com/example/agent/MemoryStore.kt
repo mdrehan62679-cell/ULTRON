@@ -39,6 +39,7 @@ class MemoryStore(context: Context) {
     fun addFact(fact: String): String = synchronized(lock) {
         val f = fact.trim()
         if (f.isEmpty()) return "nothing to remember"
+        if (com.example.v6.Secrets.looksSensitive(f)) return "not saved: passwords, keys and card numbers are never remembered"
         val current = facts().toMutableList()
         if (current.any { it.equals(f, ignoreCase = true) }) return "already remembered"
         current += f
