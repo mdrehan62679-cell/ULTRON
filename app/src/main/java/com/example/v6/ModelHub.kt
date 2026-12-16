@@ -150,19 +150,6 @@ object ModelHub {
         return report.ifEmpty { listOf("No provider configured yet.") }
     }
 
-    fun chat(c: Context, m: Model, prompt: String, system: String = ""): String {
-        val messages = JSONArray()
-        if (system.isNotBlank()) messages.put(JSONObject().put("role", "system").put("content", system))
-        messages.put(JSONObject().put("role", "user").put("content", prompt))
-        val body = JSONObject().put("model", m.id).put("messages", messages)
-        val headers = apiKey(c, m.provider).let { if (it.isBlank()) emptyMap() else mapOf("Authorization" to "Bearer $it") }
-        val (code, raw) = AiProviders.post(base(c, m.provider) + "/chat/completions", headers, body)
-        check(code in 200..299) { "HTTP $code" }
-        count(c, m.provider)
-        return JSONObject(raw).getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content")
-            .replace(Regex("(?s)<think>.*?</think>"), "").trim()
-    }
-
     /** Providers the Boss wants tried first, in order. */
     fun priority(c: Context): List<String> = prefs(c).getString("order", "").orEmpty().split(",").filter { it.isNotBlank() }
 
