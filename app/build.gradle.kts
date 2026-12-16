@@ -20,6 +20,9 @@ android {
     versionName = "6.2"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+    // The downloadable APK is for phones only; the emulator build keeps every processor type.
+    if (project.hasProperty("phoneOnly")) ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,

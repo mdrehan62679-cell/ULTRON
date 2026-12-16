@@ -70,7 +70,20 @@ jobs:
         run: gradle --no-daemon assembleDebug
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/debug/*.apk ULTRON.apk
+        run: cp app/build/outputs/apk/debug/*.apk ULTRON-emulator.apk
+
+      - name: Build smaller APK for phones
+        run: |
+          gradle --no-daemon assembleDebug -PphoneOnly
+          cp app/build/outputs/apk/debug/*.apk ULTRON.apk
+          ls -l ULTRON.apk ULTRON-emulator.apk
+
+      - name: Upload emulator APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ULTRON-emulator-APK
+          path: ULTRON-emulator.apk
+          retention-days: 3
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -87,7 +100,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: ULTRON-APK
+          name: ULTRON-emulator-APK
 
       - name: Enable KVM
         run: |
@@ -107,7 +120,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             mkdir -p shots
-            adb install -r -g ULTRON.apk
+            adb install -r -g ULTRON-emulator.apk
             adb logcat -c
             adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity ; sleep 12 ; adb exec-out screencap -p > shots/1_paywall.png
             adb shell am force-stop com.aistudio.ultron.kxvqzm
