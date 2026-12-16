@@ -1,4 +1,4 @@
-# ULTRON V6.1 – status, setup and test report
+# ULTRON V6.2 – status, setup and test report
 
 ## Install
 1. Open the release link on the phone and tap `ULTRON.apk`.
@@ -24,15 +24,23 @@ laptop agent with signed requests and approval; context capsules, private mode, 
 notification summary with code masking; answer styles; diagnostics; app lock; Keystore storage for new keys and laptop token;
 new logo, holographic core and dashboard strip.
 
-## Not done
-- Semantic (embedding) search and a local knowledge vault; memory search is keyword based.
-- Conversation bookmarks.
-- Hardware wake-word (not exposed to normal apps) and on-device LLM.
-- Separate VAD / own speech-to-text; Android's recognizer is used.
-- File upload from the background browser.
-- Automatic resume of a half-finished task after the app is killed.
-- Older API keys keep their previous storage; only keys added in V6 Hub use Keystore.
-- Full rework of every old screen; colours, core, logo and home strip changed.
+## Added in 6.2
+- Backup free models can run phone actions (a core set of tools).
+- Model list with search, capability tags, last real test result, and provider priority.
+- Knowledge vault and bookmarks with meaning search (Gemini embeddings) or word matching offline; chat history by day.
+- Interrupted tasks can be continued without repeating finished actions.
+- Visible browser for sign-in, CAPTCHA and file upload.
+- Optional offline AI from a .litertlm file, on-device OCR of attached pictures, offline JavaScript sandbox, Crossref paper search.
+- Reminder edit and pause, daily briefing, per-app notification mute, battery test, offline speech option.
+- API keys from older versions are now encrypted with Android Keystore.
+
+## Not done or partial
+- Offline AI needs a model file you download; not tested with any model.
+- Capability tags come from provider flags and model names, not from testing each model.
+- No cloud virtual computer; code and builds run on your laptop, small JavaScript on the phone.
+- ULTRON has no speech-to-speech model; voice is turn based.
+- Older screens have the new backdrop but the same layout.
+- Dedicated app-specific summaries and translation engines are not included (the chat models translate).
 
 ## Limited by Android or providers
 - No guaranteed 24/7 background run; force-stop ends everything, and after reboot one tap is needed for the microphone.
@@ -51,7 +59,7 @@ new logo, holographic core and dashboard strip.
 | Voice output | Android TTS, Voxa, FreeVoice AI, Gemini voice, ElevenLabs |
 | Search | Gemini grounding, background browser (DuckDuckGo), research tool |
 | Browser automation | Built-in background browser, Claude/ChatGPT agents outside ULTRON, Playwright on the laptop |
-| Local inference | Ollama, LM Studio, llama.cpp (only Ollama is wired in) |
+| Local inference | On-phone LiteRT-LM, Ollama, LM Studio or llama.cpp server (enter their address in the Ollama field) |
 
 The model list is read from providers at run time. It is not a claim that 100 models were tested.
 
@@ -60,5 +68,5 @@ The model list is read from providers at run time. It is not a claim that 100 mo
   secret filter, call priority, code masking, answer styles, approval words, home-network check, circuit breaker, model ranking, request signature.
 - Laptop agent run locally: signed command ran and reply verified; wrong token, replayed request and old timestamp were refused.
 - Emulator in CI: install, launch, screenshots of home, hub tabs and voice mode.
-- Not tested: real microphone conversation, echo and interruption, wake word, screen-off behaviour, battery and heat,
+- Not tested: offline model, OCR, vault embeddings, task resume on a killed app, browser upload, key migration from 6.0, real microphone conversation, echo and interruption, wake word, screen-off behaviour, battery and heat,
   reboot, real provider keys, laptop from a phone, real calls.

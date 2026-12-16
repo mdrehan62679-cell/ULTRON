@@ -15,7 +15,7 @@ object SecureStore {
     private const val ALIAS = "ultron_v6"
     private const val PREFS = "ultron_v6_secrets"
 
-    private fun key(): SecretKey {
+    @Synchronized private fun key(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (ks.getKey(ALIAS, null) as? SecretKey)?.let { return it }
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
