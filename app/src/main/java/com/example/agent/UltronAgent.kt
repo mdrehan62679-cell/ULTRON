@@ -9,6 +9,7 @@ import com.example.v6.ModelHub
 import com.example.v6.NotificationRules
 import com.example.v6.PrivateMode
 import com.example.v6.ResponseStyle
+import com.example.v6.TaskJournal
 import com.example.v6.UiPrefs
 import com.example.v6.V6Tools
 import com.example.v6.VoiceModeActivity
@@ -107,12 +108,23 @@ class UltronAgent private constructor(private val context: Context) {
             }
 
             if (ApiKeys.offline || !online()) {
+                if (com.example.v6.LocalAi.installed(context)) {
+                    val local = runCatching {
+                        com.example.v6.LocalAi.ask(context, "You are ULTRON, a helpful offline assistant. Answer briefly in the user's language.\n" + conversationAsText(text))
+                    }.getOrNull()
+                    if (!local.isNullOrBlank()) {
+                        remember(text, local)
+                        return@withLock AgentResult(local, emptyList(), "Offline AI on phone")
+                    }
+                }
                 val reply = "Boss, abhi main offline hoon. Phone ke kaam — call, apps kholna, gaana, alarm, timer, torch, volume — turant kar sakta hoon. Baaki ke liye internet chahiye."
                 return@withLock AgentResult(reply, emptyList(), "ULTRON Offline")
             }
             if (!AiProviders.hasGemini() && !AiProviders.hasClaude() && !AiProviders.hasDeepSeek()) {
                 if (ModelHub.hasAny(context)) {
-                    val free = freeBrain(text)
+                    TaskJournal.begin(context, text)
+                    val free = freeBrain(text, mutableListOf(), onStatus)
+                    TaskJournal.end(context)
                     remember(text, free.reply)
                     return@withLock free
                 }
@@ -130,6 +142,8 @@ class UltronAgent private constructor(private val context: Context) {
             val actions = mutableListOf<String>()
             // DeepSeek only reads text: give it the readable text of attached documents (it cannot see photos).
             val textOnly = heard + attachmentNote(attachments)
+            TaskJournal.begin(context, text)
+            var failed = false
             var result = try {
                 if (AiProviders.hasGemini()) geminiLoop(heard, actions, onStatus, onSpeak, attachments)
                 else if (AiProviders.hasClaude()) claudeLoop(heard, actions, onStatus, attachments)
@@ -142,9 +156,11 @@ class UltronAgent private constructor(private val context: Context) {
                 } else if (AiProviders.hasDeepSeek()) {
                     runCatching { AgentResult(AiProviders.deepSeekText(conversationAsText(textOnly), systemPrompt()), actions, "DeepSeek") }
                         .getOrElse { err(it) }
-                } else if (ModelHub.hasAny(context)) freeBrain(textOnly)
-                else err(e)
+                } else if (ModelHub.hasAny(context)) freeBrain(textOnly, actions, onStatus)
+                else err(e).also { failed = true }
             }
+            // A request cut off by an error stays in the journal so it can be resumed.
+            if (!failed) TaskJournal.end(context)
             // Show the exact command being approved, not the model's description of it.
             LaptopLink.pendingCommand()?.let {
                 result = result.copy(reply = result.reply + "\nWaiting command: $it\nSay \"approve laptop\" to run it.", spoken = result.spoken)
@@ -181,14 +197,85 @@ class UltronAgent private constructor(private val context: Context) {
 
     private var privateTurns = 0
 
-    /** Extra free models answer in words only; they do not get the phone tools. */
-    private fun freeBrain(text: String): AgentResult = runCatching {
-        val (who, answer) = ModelHub.ask(
-            context, conversationAsText(text),
-            "You are ULTRON, the Boss's assistant. Reply in the Boss's language, briefly and honestly. You cannot run phone actions in this mode."
-        )
-        AgentResult(answer, emptyList(), who)
-    }.getOrElse { err(it) }
+    /** Free tiers have small token limits, so backup models get the most used tools only. */
+    private val freeToolNames = setOf(
+        "open_app", "make_call", "send_sms", "send_whatsapp", "compose_email", "play_youtube", "play_music", "media_control",
+        "navigate", "open_website", "set_alarm", "set_timer", "flashlight", "volume", "open_settings", "read_notifications",
+        "remember_fact", "weather", "news", "search_notes", "save_note", "browser_open", "browser_click", "browser_type",
+        "laptop_run", "set_reminder", "list_reminders", "vault_search", "vault_add", "chat_history", "resume_task",
+        "paper_search", "run_code", "save_capsule", "load_capsule", "notification_summary"
+    )
+
+    /**
+     * Backup brain on the free models, with phone actions. When a model fails, the next one
+     * gets the same message history, so actions already done are not repeated.
+     */
+    private suspend fun freeBrain(text: String, actions: MutableList<String>, onStatus: (String) -> Unit): AgentResult {
+        val messages = JSONArray().put(JSONObject().put("role", "system").put("content", systemPrompt()))
+        recentTurns().forEach { (r, t) ->
+            messages.put(JSONObject().put("role", if (r == "user") "user" else "assistant").put("content", t))
+        }
+        messages.put(JSONObject().put("role", "user").put("content", text))
+        val tools = openAiTools(toolDefs.filter { it.name in freeToolNames })
+        var models = ModelHub.candidates(context, com.example.v6.ModelRank.kindOf(text.takeLast(400)))
+        // Models known to accept tools go first.
+        models = models.sortedBy { if (it.tools || it.provider != ModelHub.Provider.OPENROUTER) 0 else 1 }.take(5)
+        var last: Throwable = IllegalStateException("no free model is set up")
+        for (model in models) {
+            var useTools = true
+            var attempts = 0
+            while (attempts++ < 8) {
+                val message = try {
+                    ModelHub.complete(context, model, messages, if (useTools) tools else null)
+                } catch (e: Exception) {
+                    last = e
+                    // Some models reject tool definitions; try the same one once in words only.
+                    if (useTools && e.message?.contains("HTTP 4") == true && e.message?.contains("429") != true) {
+                        useTools = false
+                        continue
+                    }
+                    break
+                }
+                val calls = message.optJSONArray("tool_calls")
+                if (calls == null || calls.length() == 0) {
+                    val reply = ModelHub.textOf(message)
+                    if (reply.isBlank()) break
+                    return AgentResult(reply, actions, "${model.provider.label} ${model.id}")
+                }
+                messages.put(JSONObject().put("role", "assistant").put("content", ModelHub.textOf(message)).put("tool_calls", calls))
+                for (i in 0 until calls.length()) {
+                    val call = calls.getJSONObject(i)
+                    val function = call.getJSONObject("function")
+                    val name = function.optString("name")
+                    val result = if (name in freeToolNames) {
+                        val args = runCatching { JSONObject(function.optString("arguments", "{}")) }.getOrDefault(JSONObject())
+                        runTool(name, args, actions, onStatus)
+                    } else "That tool is not available to backup models."
+                    messages.put(JSONObject().put("role", "tool").put("tool_call_id", call.optString("id")).put("content", result.take(3000)))
+                }
+            }
+        }
+        return err(last)
+    }
+
+    private fun openAiTools(defs: List<ToolDef>): JSONArray {
+        val out = JSONArray()
+        defs.forEach { d ->
+            val properties = JSONObject()
+            val required = JSONArray()
+            d.params.forEach { p ->
+                properties.put(p.name, JSONObject().put("type", p.type).put("description", p.desc))
+                if (p.required) required.put(p.name)
+            }
+            out.put(
+                JSONObject().put("type", "function").put(
+                    "function", JSONObject().put("name", d.name).put("description", d.desc)
+                        .put("parameters", JSONObject().put("type", "object").put("properties", properties).put("required", required))
+                )
+            )
+        }
+        return out
+    }
 
     private fun online(): Boolean {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -401,13 +488,20 @@ class UltronAgent private constructor(private val context: Context) {
         "run_agency" -> com.example.agency.AgencyRunner.get(context).start(a.optString("goal"))
         "agency_status" -> com.example.agency.AgencyRunner.get(context).status()
         "agency_approve" -> com.example.agency.AgencyRunner.get(context).approveHeld()
+        "read_image_text" -> com.example.v6.Ocr.attached(context, currentAttachments)
+        "vault_add_attached" -> com.example.v6.Knowledge.add(context, "document", a.optString("title"), com.example.v6.readableOrEmpty(attachmentNote(currentAttachments)))
         else -> V6Tools.execute(context, phone, { memory.facts() }, name, a) ?: "Unknown tool $name"
     }
 
     private suspend fun runTool(name: String, args: JSONObject, actions: MutableList<String>, onStatus: (String) -> Unit): String {
         onStatus(statusFor(name))
-        val result = try { execute(name, args) } catch (e: Exception) {
-            Log.e(TAG, "tool $name failed", e); "ERROR: ${e.message}"
+        val result = TaskJournal.blocked(name, args.toString()) ?: run {
+            val step = TaskJournal.starting(context, name, args.toString())
+            val output = try { execute(name, args) } catch (e: Exception) {
+                Log.e(TAG, "tool $name failed", e); "ERROR: ${e.message}"
+            }
+            if (step >= 0) TaskJournal.finished(context, step, output)
+            output
         }
         actions += "$name → ${result.take(110)}"
         return result.take(12000)

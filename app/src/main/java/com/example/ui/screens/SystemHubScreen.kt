@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.v6.holoBackground
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -118,7 +119,7 @@ fun SystemHubScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(HoloVoid)
+            .holoBackground()
     ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(

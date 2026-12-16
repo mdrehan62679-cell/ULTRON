@@ -42,6 +42,9 @@ interface ConversationDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(message: ConversationMessageEntity): Long
 
+    @Query("SELECT * FROM conversation_messages WHERE timestamp >= :from AND timestamp < :to ORDER BY timestamp ASC LIMIT 400")
+    suspend fun between(from: Long, to: Long): List<ConversationMessageEntity>
+
     @Query("DELETE FROM conversation_messages WHERE timestamp >= :since")
     suspend fun deleteSince(since: Long)
 
@@ -71,6 +74,9 @@ interface TaskHistoryDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entry: TaskHistoryEntity): Long
+
+    @Query("SELECT * FROM task_history ORDER BY timestamp DESC LIMIT :limit")
+    suspend fun recent(limit: Int): List<TaskHistoryEntity>
 
     @Query("DELETE FROM task_history WHERE timestamp >= :since")
     suspend fun deleteSince(since: Long)

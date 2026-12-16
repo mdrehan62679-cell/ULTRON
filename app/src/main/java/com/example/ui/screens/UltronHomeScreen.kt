@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.v6.holoBackground
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -154,11 +155,7 @@ fun UltronHomeScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(Color(0xFF061126), HoloVoid, HoloVoid)
-                )
-            )
+            .holoBackground()
             .imePadding()
     ) {
         // Futuristic JARVIS-style HUD Top Identity Header

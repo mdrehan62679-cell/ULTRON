@@ -135,6 +135,7 @@ object Routines {
 object Reminders {
     private const val KEY = "reminders"
     const val ACTION = "com.example.v6.REMINDER"
+    const val BRIEFING = "Daily briefing"
     private const val DAY = 24 * 60 * 60_000L
 
     private fun pending(c: Context, id: Int) = PendingIntent.getBroadcast(
@@ -168,8 +169,37 @@ object Reminders {
         return "Reminder set for ${time(at)}${if (daily) ", every day" else ""}."
     }
 
+    @Synchronized fun edit(c: Context, id: Int, text: String, inMinutes: Int, hour: Int, minute: Int): String {
+        val items = read(c, KEY)
+        val o = items.firstOrNull { it.optInt("id") == id } ?: return "No reminder with that number."
+        if (text.isNotBlank()) o.put("text", text.trim())
+        if (inMinutes > 0) o.put("at", System.currentTimeMillis() + inMinutes * 60_000L)
+        else if (hour in 0..23 && minute in 0..59) o.put("at", Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, minute); set(Calendar.SECOND, 0)
+            if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
+        }.timeInMillis)
+        write(c, KEY, items)
+        if (!o.optBoolean("paused")) schedule(c, o)
+        return "Reminder updated."
+    }
+
+    @Synchronized fun pause(c: Context, id: Int, paused: Boolean): String {
+        val items = read(c, KEY)
+        val o = items.firstOrNull { it.optInt("id") == id } ?: return "No reminder with that number."
+        o.put("paused", paused)
+        if (paused) (c.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pending(c, id))
+        else {
+            var at = o.optLong("at")
+            if (o.optBoolean("daily")) while (at <= System.currentTimeMillis()) at += DAY
+            o.put("at", at)
+            schedule(c, o)
+        }
+        write(c, KEY, items)
+        return if (paused) "Reminder paused." else "Reminder resumed."
+    }
+
     fun list(c: Context): String = read(c, KEY).sortedBy { it.optLong("at") }.joinToString("\n") {
-        "#${it.optInt("id")} ${time(it.optLong("at"))}${if (it.optBoolean("daily")) " (daily)" else ""}: ${it.optString("text")}"
+        "#${it.optInt("id")}${if (it.optBoolean("paused")) " (paused)" else ""} ${time(it.optLong("at"))}${if (it.optBoolean("daily")) " (daily)" else ""}: ${it.optString("text")}"
     }.ifBlank { "No reminders." }
 
     @Synchronized fun delete(c: Context, id: Int): String {
@@ -181,12 +211,14 @@ object Reminders {
     }
 
     /** After a reboot: alarms are gone, so set them again. Overdue ones fire right away, once. */
-    fun restore(c: Context) = read(c, KEY).forEach { schedule(c, it) }
+    fun restore(c: Context) = read(c, KEY).filterNot { it.optBoolean("paused") }.forEach { schedule(c, it) }
 
     @Synchronized fun fire(c: Context, id: Int) {
         val items = read(c, KEY)
         val o = items.firstOrNull { it.optInt("id") == id } ?: return
-        notify(c, id, o.optString("text"))
+        if (o.optBoolean("paused")) return
+        val text = o.optString("text")
+        notify(c, id, if (text != BRIEFING) text else "Reminders:\n" + list(c) + "\n\n" + NotificationDigest.summary(c).take(1500))
         if (o.optBoolean("daily")) {
             var next = o.optLong("at")
             while (next <= System.currentTimeMillis()) next += DAY
@@ -230,6 +262,19 @@ class ReminderReceiver : BroadcastReceiver() {
             }
             Reminders.ACTION -> Reminders.fire(app, intent.getIntExtra("id", -1))
         }
+    }
+}
+
+/** Apps whose notifications ULTRON leaves alone. */
+object MutedApps {
+    fun all(c: Context): Set<String> = store(c).getStringSet("muted_apps", emptySet()).orEmpty()
+
+    fun set(c: Context, app: String, muted: Boolean): String {
+        val name = app.trim().lowercase()
+        if (name.length < 3) return "Which app?"
+        val next = if (muted) all(c) + name else all(c) - name
+        store(c).edit().putStringSet("muted_apps", next).apply()
+        return if (muted) "I will ignore notifications from $name." else "I will read $name again."
     }
 }
 

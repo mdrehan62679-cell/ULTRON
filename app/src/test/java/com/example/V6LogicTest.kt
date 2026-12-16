@@ -2,6 +2,10 @@ package com.example
 
 import com.example.v6.Approval
 import com.example.v6.BargeInDetector
+import com.example.v6.BatteryMath
+import com.example.v6.ResumeRules
+import com.example.v6.Step
+import com.example.v6.TextSearch
 import com.example.v6.Breaker
 import com.example.v6.CallPriority
 import com.example.v6.ModelRank
@@ -92,5 +96,28 @@ class V6LogicTest {
     /** Same value the Python laptop agent computes. */
     @Test fun signatureMatchesLaptopAgent() {
         assertEquals("c3dfd0e18cd13765a82a2fd257a5727711fffe7e0dfdb741fff6ba923aef1ba7", Signing.hmac("secret", "1\nabc\n{}"))
+    }
+
+    @Test fun resumedTaskNeverRepeatsAnAction() {
+        val done = listOf(Step("send_sms", "{\"target\":\"Ali\",\"message\":\"hi\"}", true, "sent"))
+        assertNotNull(ResumeRules.repeatOf(done, "send_sms", "{\"target\":\"Ali\", \"message\":\"hi\"}"))
+        assertNull(ResumeRules.repeatOf(done, "send_sms", "{\"target\":\"Sara\",\"message\":\"hi\"}"))
+        assertNull(ResumeRules.repeatOf(done, "weather", "{}"))
+    }
+
+    @Test fun offlineSearchFindsTheRightNote() {
+        val battery = "Lithium battery thermal runaway notes"
+        val recipe = "Chicken biryani recipe"
+        assertTrue(TextSearch.similarity("thermal runway battery", battery) > TextSearch.similarity("thermal runway battery", recipe))
+        assertEquals(1.0, TextSearch.cosine(listOf(1.0, 2.0), listOf(1.0, 2.0)), 0.0001)
+        assertEquals(0.0, TextSearch.cosine(listOf(1.0), listOf(1.0, 2.0)), 0.0001)
+    }
+
+    @Test fun modelTagsAndBatteryReport() {
+        assertTrue("coding" in ModelRank.tags("qwen3-coder", true, false))
+        assertTrue("tools" in ModelRank.tags("qwen3-coder", true, false))
+        assertTrue("speech-to-text" in ModelRank.tags("whisper-large-v3", false, false))
+        assertTrue(BatteryMath.report(80, 76, 60 * 60_000L, false).contains("4.0% per hour"))
+        assertTrue(BatteryMath.report(80, 79, 5 * 60_000L, false).contains("too short"))
     }
 }

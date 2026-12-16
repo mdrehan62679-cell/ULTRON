@@ -155,6 +155,15 @@
             android:theme="@style/Theme.MyApplication" />
 
         <activity
+            android:name=".v6.BrowserActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout"
+            android:theme="@style/Theme.MyApplication" />
+
+        <uses-native-library android:name="libvndksupport.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
+
+        <activity
             android:name=".v6.V6HubActivity"
             android:exported="false"
             android:theme="@style/Theme.MyApplication"

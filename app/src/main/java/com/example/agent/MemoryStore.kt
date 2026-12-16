@@ -102,6 +102,7 @@ object NotificationStore {
             "sms", "messages" -> "messaging"
             else -> ""
         }
-        return items.filter { pkg.isEmpty() || it.app.contains(pkg) }.take(limit)
+        val muted = com.example.v6.MutedApps.all(context)
+        return items.filter { item -> (pkg.isEmpty() || item.app.contains(pkg)) && muted.none { item.app.contains(it, true) } }.take(limit)
     }
 }

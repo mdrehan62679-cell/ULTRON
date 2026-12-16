@@ -26,6 +26,9 @@ object UiPrefs {
     fun bargeIn(c: Context) = p(c).getBoolean("barge_in", true)
     fun setBargeIn(c: Context, v: Boolean) = p(c).edit().putBoolean("barge_in", v).apply()
 
+    fun offlineSpeech(c: Context) = p(c).getBoolean("offline_stt", false)
+    fun setOfflineSpeech(c: Context, v: Boolean) = p(c).edit().putBoolean("offline_stt", v).apply()
+
     fun appLock(c: Context) = p(c).getBoolean("app_lock", false)
     fun setAppLock(c: Context, v: Boolean) = p(c).edit().putBoolean("app_lock", v).apply()
 

@@ -42,7 +42,24 @@ object V6Tools {
         tool("test_models", "Time a few free models with a tiny prompt."),
         tool("browser_download", "Download an https file to Downloads/ULTRON when the Boss asks.", s("url", "Direct file address")),
         tool("open_voice_mode", "Open the hands-free continuous voice conversation screen."),
-        tool("open_v6_hub", "Open the V6 Hub screen (models, health, routines, laptop, memory).")
+        tool("open_v6_hub", "Open the V6 Hub screen (models, health, routines, laptop, memory)."),
+        tool("vault_add", "Save a note or piece of knowledge in the local vault.", s("title", "Short title"), s("text", "Content")),
+        tool("vault_add_attached", "Save the text of the attached document in the local vault.", s("title", "Short title")),
+        tool("vault_search", "Search the knowledge vault and bookmarks by meaning.", s("query", "What to find, empty = latest")),
+        tool("vault_delete", "Delete a vault entry by its # number.", s("id", "Number")),
+        tool("bookmark_chat", "Bookmark the recent conversation.", s("label", "Name", false)),
+        tool("chat_history", "Look up past conversation ('what did we discuss yesterday').", i("days_ago", "0 today, 1 yesterday, -1 any day"), s("query", "Topic, may be empty", false)),
+        tool("resume_task", "Continue a task that was cut off, without repeating finished steps."),
+        tool("discard_task", "Forget the cut-off task."),
+        tool("run_code", "Run JavaScript in an offline sandbox on the phone to calculate or test logic.", s("code", "JavaScript")),
+        tool("paper_search", "Find real research papers with links.", s("query", "Topic")),
+        tool("read_image_text", "Read the text in attached pictures on the phone (OCR)."),
+        tool("browser_takeover", "Show the browser to the Boss for sign-in, CAPTCHA, payment or choosing a file to upload."),
+        tool("edit_reminder", "Change a reminder's text or time.", i("id", "Reminder number"), s("text", "New text", false),
+            i("in_minutes", "Minutes from now", false), i("hour", "0-23", false), i("minute", "0-59", false)),
+        tool("pause_reminder", "Pause or resume a reminder.", i("id", "Reminder number"), s("state", "pause | resume")),
+        tool("daily_briefing", "Schedule a daily briefing notification.", i("hour", "0-23"), i("minute", "0-59", false)),
+        tool("mute_app_notifications", "Stop (or start again) reading one app's notifications.", s("app", "App or package word"), s("state", "mute | unmute"))
     )
 
     suspend fun execute(c: Context, phone: PhoneActions, facts: () -> List<String>, name: String, a: JSONObject): String? = when (name) {
@@ -81,6 +98,21 @@ object V6Tools {
             V6HubActivity.open(c, "Models")
             "V6 Hub opened."
         }
+        "vault_add" -> Knowledge.add(c, "note", a.optString("title"), a.optString("text"))
+        "vault_search" -> Knowledge.search(c, a.optString("query"))
+        "vault_delete" -> a.optString("id").trim().removePrefix("#").toLongOrNull()?.let { Knowledge.delete(c, it) } ?: "Which number?"
+        "bookmark_chat" -> Knowledge.bookmark(c, a.optString("label"))
+        "chat_history" -> Knowledge.history(c, a.optInt("days_ago", -1), a.optString("query"))
+        "resume_task" -> TaskJournal.resume(c)
+        "discard_task" -> { TaskJournal.discard(c); "Forgotten." }
+        "run_code" -> Sandbox.run(c, a.optString("code"))
+        "paper_search" -> Research.papers(a.optString("query"))
+        "browser_takeover" -> { BrowserActivity.open(c); "Browser opened for the Boss. Wait until he is done." }
+        "edit_reminder" -> Reminders.edit(c, a.optInt("id", -1), a.optString("text"), a.optInt("in_minutes", 0),
+            a.optInt("hour", -1), a.optInt("minute", 0))
+        "pause_reminder" -> Reminders.pause(c, a.optInt("id", -1), !a.optString("state").equals("resume", true))
+        "daily_briefing" -> Reminders.add(c, Reminders.BRIEFING, 0, a.optInt("hour", 8), a.optInt("minute", 0), true)
+        "mute_app_notifications" -> MutedApps.set(c, a.optString("app"), !a.optString("state").equals("unmute", true))
         else -> null
     }
 

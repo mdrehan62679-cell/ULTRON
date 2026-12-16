@@ -1,9 +1,12 @@
 package com.example.v6
 
 import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.MutableContextWrapper
 import android.content.Context
 import android.graphics.Bitmap
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -38,7 +41,7 @@ object BrowserAgent {
     )
 
     @SuppressLint("SetJavaScriptEnabled")
-    private fun view(c: Context): WebView = web ?: WebView(c.applicationContext).also { w ->
+    private fun view(c: Context): WebView = web ?: WebView(MutableContextWrapper(c.applicationContext)).also { w ->
         w.settings.javaScriptEnabled = true
         w.settings.domStorageEnabled = true
         w.settings.allowFileAccess = false
@@ -54,13 +57,35 @@ object BrowserAgent {
                 loading?.complete(Unit)
             }
         }
-        // Give it a phone-sized page even though it is never shown.
+        // Give it a phone-sized page even while it is not shown.
+        offscreen(w)
+        web = w
+    }
+
+    private fun offscreen(w: WebView) {
         w.measure(
             View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(2200, View.MeasureSpec.EXACTLY)
         )
         w.layout(0, 0, 1080, 2200)
-        web = w
+    }
+
+    /** Hands the current page to a visible screen. */
+    fun attach(activity: Activity): WebView {
+        closer?.cancel()
+        val w = view(activity)
+        (w.parent as? ViewGroup)?.removeView(w)
+        (w.context as MutableContextWrapper).baseContext = activity
+        if (w.url == null) w.loadUrl("https://duckduckgo.com/")
+        return w
+    }
+
+    fun detach(w: WebView) {
+        (w.parent as? ViewGroup)?.removeView(w)
+        (w.context as MutableContextWrapper).baseContext = w.context.applicationContext
+        w.webChromeClient = null
+        offscreen(w)
+        keepAlive()
     }
 
     private suspend fun js(script: String): String = suspendCoroutine { done ->

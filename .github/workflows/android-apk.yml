@@ -123,7 +123,7 @@ jobs:
             adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --ez ultron_test_free true ; sleep 70 ; adb exec-out screencap -p > shots/7_free_tools.png
             adb shell am force-stop com.aistudio.ultron.kxvqzm
             adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity ; sleep 10 ; adb shell input keyevent 4 ; sleep 3 ; adb exec-out screencap -p > shots/8_dashboard.png
-            for tab in Models Health Voice; do adb shell am force-stop com.aistudio.ultron.kxvqzm ; adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --es ultron_open_hub $tab ; sleep 9 ; adb exec-out screencap -p > shots/9_hub_$tab.png ; done
+            for tab in Models Health Voice Memory Tasks Alerts; do adb shell am force-stop com.aistudio.ultron.kxvqzm ; adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --es ultron_open_hub $tab ; sleep 9 ; adb exec-out screencap -p > shots/9_hub_$tab.png ; done
             adb shell am force-stop com.aistudio.ultron.kxvqzm
             adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --ez ultron_open_voice true ; sleep 10 ; adb exec-out screencap -p > shots/10_voice_mode.png
             adb logcat -d -s UltronTest:I AndroidRuntime:E VoskWake:* UltronWake:* > shots/logcat.txt || true

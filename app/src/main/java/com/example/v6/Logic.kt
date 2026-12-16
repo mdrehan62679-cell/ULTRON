@@ -101,6 +101,29 @@ object ModelRank {
 
     fun isChatModel(id: String): Boolean = !notChat.containsMatchIn(id)
 
+    /** Capability labels from the provider's flags and the model name. */
+    fun tags(id: String, tools: Boolean, vision: Boolean): Set<String> {
+        val m = id.lowercase()
+        fun any(pattern: String) = Regex(pattern).containsMatchIn(m)
+        return buildSet {
+            when {
+                any("whisper|transcribe|asr") -> add("speech-to-text")
+                any("tts|speech") -> add("text-to-speech")
+                any("embed") -> add("embeddings")
+                any("rerank") -> add("rerank")
+                any("guard|moderation|safety") -> add("safety")
+                any("ocr") -> add("ocr")
+                else -> add("chat")
+            }
+            if (any("coder|code|devstral|codestral")) add("coding")
+            if (any("r1|reason|think|magistral")) add("reasoning")
+            if (any("math|prover")) add("math")
+            if (any("translat")) add("translation")
+            if (vision || any("vision|-vl|llava|pixtral|multimodal")) add("vision")
+            if (tools) add("tools")
+        }
+    }
+
     fun kindOf(task: String): String = normalized(task).let { t ->
         when {
             Regex("\\b(code|coding|kotlin|python|java|bug|debug|function|program)\\b").containsMatchIn(t) -> "coding"
@@ -143,5 +166,18 @@ class Breaker(
             blockedUntil[key] = now() + pauseMs
             failures.remove(key)
         }
+    }
+}
+
+/** Turns two battery readings into an honest summary. */
+object BatteryMath {
+    fun report(startPercent: Int, endPercent: Int, millis: Long, chargedDuring: Boolean): String {
+        val minutes = millis / 60_000
+        if (chargedDuring) return "The phone was charging, so this test says nothing about battery use. Unplug and start again."
+        if (minutes < 30) return "Only $minutes minutes: too short to mean much. Run it for at least 30 minutes."
+        val drop = startPercent - endPercent
+        val perHour = drop * 60.0 / minutes
+        return "Battery fell $drop% in $minutes minutes, about ${"%.1f".format(java.util.Locale.US, perHour)}% per hour. " +
+            "This is the whole phone, not ULTRON alone."
     }
 }

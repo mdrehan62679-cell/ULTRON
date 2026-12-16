@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.v6.holoBackground
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -117,7 +118,7 @@ fun CallReceptionistScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(HoloVoid),
+            .holoBackground(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {

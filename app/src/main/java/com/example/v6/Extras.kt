@@ -55,6 +55,8 @@ fun V6Dashboard() {
         chip(if (laptop) "Runs: phone + laptop" else "Runs: phone", "Laptop")
         chip("Automations", "Routines")
         chip("Memory", "Memory")
+        chip("Recent tasks", "Tasks")
+        chip("Notifications", "Alerts")
         chip("Diagnostics", "Health")
     }
 }

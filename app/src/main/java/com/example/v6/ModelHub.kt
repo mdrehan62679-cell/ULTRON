@@ -28,7 +28,13 @@ object ModelHub {
         OLLAMA("Ollama (your laptop)", "", true, false)
     }
 
-    data class Model(val provider: Provider, val id: String, val free: Boolean)
+    data class Model(
+        val provider: Provider, val id: String, val free: Boolean,
+        val context: Int = 0, val tools: Boolean = false, val vision: Boolean = false
+    ) {
+        val key get() = provider.name + "/" + id
+        val tags get() = ModelRank.tags(id, tools, vision)
+    }
 
     private const val PREFS = "ultron_models"
     private val breaker = Breaker()
@@ -76,7 +82,8 @@ object ModelHub {
         val a = JSONArray(prefs(c).getString("models", "[]"))
         (0 until a.length()).map {
             val o = a.getJSONObject(it)
-            Model(Provider.valueOf(o.getString("p")), o.getString("id"), o.getBoolean("f"))
+            Model(Provider.valueOf(o.getString("p")), o.getString("id"), o.getBoolean("f"),
+                o.optInt("c"), o.optBoolean("t"), o.optBoolean("v"))
         }
     }.getOrDefault(emptyList())
 
@@ -119,7 +126,10 @@ object ModelHub {
                             val price = o.optJSONObject("pricing")
                             price != null && isZero(price.optString("prompt")) && isZero(price.optString("completion"))
                         } else true
-                        Model(p, id, free)
+                        val supported = o.optJSONArray("supported_parameters")?.toString().orEmpty()
+                        val inputs = o.optJSONObject("architecture")?.optJSONArray("input_modalities")?.toString().orEmpty()
+                        Model(p, id, free, o.optInt("context_length", o.optInt("context_window", o.optInt("max_context_length"))),
+                            supported.contains("\"tools\""), inputs.contains("image"))
                     }
                     found.removeAll { it.provider == p }
                     found.addAll(fresh)
@@ -132,7 +142,10 @@ object ModelHub {
             }
         }
         val a = JSONArray()
-        found.forEach { a.put(JSONObject().put("p", it.provider.name).put("id", it.id).put("f", it.free)) }
+        found.forEach {
+            a.put(JSONObject().put("p", it.provider.name).put("id", it.id).put("f", it.free)
+                .put("c", it.context).put("t", it.tools).put("v", it.vision))
+        }
         prefs(c).edit().putString("models", a.toString()).apply()
         return report.ifEmpty { listOf("No provider configured yet.") }
     }
@@ -150,27 +163,85 @@ object ModelHub {
             .replace(Regex("(?s)<think>.*?</think>"), "").trim()
     }
 
+    /** Providers the Boss wants tried first, in order. */
+    fun priority(c: Context): List<String> = prefs(c).getString("order", "").orEmpty().split(",").filter { it.isNotBlank() }
+
+    fun prefer(c: Context, p: Provider) =
+        prefs(c).edit().putString("order", (listOf(p.name) + priority(c).filter { it != p.name }).joinToString(",")).apply()
+
+    fun clearPriority(c: Context) = prefs(c).edit().remove("order").apply()
+
+    /** What really happened the last time this model was called. */
+    fun result(c: Context, m: Model): String = prefs(c).getString("st_" + m.key, "").orEmpty()
+
+    private fun note(c: Context, m: Model, text: String) = prefs(c).edit().putString("st_" + m.key, text).apply()
+
+    fun testedOk(c: Context) = models(c).count { result(c, it).startsWith("OK") }
+
+    /** Best free models for the task, those still allowed by the circuit breaker. */
+    fun candidates(c: Context, kind: String): List<Model> {
+        val order = priority(c)
+        return usable(c).filter { breaker.allows(it.key) }.sortedWith(
+            compareBy<Model> { order.indexOf(it.provider.name).let { i -> if (i < 0) order.size else i } }
+                .thenBy { if (result(c, it).startsWith("Failed")) 1 else 0 }
+                .thenByDescending { ModelRank.score(it.id, kind) }
+        )
+    }
+
+    /** One OpenAI-style call. Returns the reply message, which may ask for tools. */
+    fun complete(c: Context, m: Model, messages: JSONArray, tools: JSONArray? = null): JSONObject {
+        check(!ApiKeys.offline) { "Offline mode is on" }
+        val body = JSONObject().put("model", m.id).put("messages", messages)
+        if (tools != null && tools.length() > 0) body.put("tools", tools)
+        val headers = apiKey(c, m.provider).let { if (it.isBlank()) emptyMap() else mapOf("Authorization" to "Bearer $it") }
+        val start = System.nanoTime()
+        try {
+            val (code, raw) = AiProviders.post(base(c, m.provider) + "/chat/completions", headers, body)
+            check(code in 200..299) { "HTTP $code" }
+            val message = JSONObject(raw).getJSONArray("choices").getJSONObject(0).getJSONObject("message")
+            count(c, m.provider)
+            breaker.success(m.key)
+            note(c, m, "OK ${TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start)} ms")
+            return message
+        } catch (e: Exception) {
+            note(c, m, "Failed: ${e.message?.take(60)}")
+            breaker.failure(m.key, rateLimited = e.message?.contains("429") == true)
+            throw e
+        }
+    }
+
+    fun textOf(message: JSONObject): String =
+        (if (message.isNull("content")) "" else message.optString("content")).replace(Regex("(?s)<think>.*?</think>"), "").trim()
+
+    fun chat(c: Context, m: Model, prompt: String, system: String = ""): String {
+        val messages = JSONArray()
+        if (system.isNotBlank()) messages.put(JSONObject().put("role", "system").put("content", system))
+        messages.put(JSONObject().put("role", "user").put("content", prompt))
+        return textOf(complete(c, m, messages))
+    }
+
     /** Picks the best free model for the task and moves on when one fails. */
     fun ask(c: Context, prompt: String, system: String = ""): Pair<String, String> {
         check(!ApiKeys.offline) { "Offline mode is on" }
-        val kind = ModelRank.kindOf(prompt.takeLast(400))
-        val candidates = usable(c)
-            .filter { breaker.allows(it.provider.name + "/" + it.id) }
-            .sortedByDescending { ModelRank.score(it.id, kind) }
         var last = "no free model is set up"
-        for (m in candidates.take(5)) {
-            val key = m.provider.name + "/" + m.id
+        for (m in candidates(c, ModelRank.kindOf(prompt.takeLast(400))).take(5)) {
             try {
                 val answer = chat(c, m, prompt, system)
                 check(answer.isNotBlank()) { "empty answer" }
-                breaker.success(key)
                 return "${m.provider.label} ${m.id}" to answer
             } catch (e: Exception) {
                 last = "${m.id}: ${e.message?.take(80)}"
-                breaker.failure(key, rateLimited = e.message?.contains("429") == true)
             }
         }
         throw IllegalStateException("No free model answered ($last)")
+    }
+
+    /** For the model list screen. */
+    fun search(c: Context, text: String, tag: String, limit: Int = 30): Pair<Int, List<Model>> {
+        val hits = models(c).filter {
+            (tag == "all" || tag in it.tags) && (text.isBlank() || it.key.contains(text.trim(), true))
+        }
+        return hits.size to hits.sortedByDescending { if (result(c, it).startsWith("OK")) 1 else 0 }.take(limit)
     }
 
     private fun count(c: Context, p: Provider) {

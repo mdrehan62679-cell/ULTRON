@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.v6.holoBackground
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
@@ -98,7 +99,7 @@ fun ConnectDialog(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(HoloVoid)
+                .holoBackground()
                 .statusBarsPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState())

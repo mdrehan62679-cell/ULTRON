@@ -63,13 +63,13 @@ class V6HubActivity : ComponentActivity() {
     private fun Hub(first: String) {
         var tab by remember { mutableStateOf(first) }
         Column(
-            Modifier.fillMaxSize().background(Color(0xFF020B18)).statusBarsPadding().navigationBarsPadding()
+            Modifier.fillMaxSize().holoBackground().statusBarsPadding().navigationBarsPadding()
                 .imePadding().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text("V6 HUB", color = HoloCyan, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Voice", "Models", "Health", "Routines", "Laptop", "Memory", "Security").forEach {
+                listOf("Voice", "Models", "Health", "Routines", "Laptop", "Memory", "Tasks", "Alerts", "Security").forEach {
                     FilterChip(selected = tab == it, onClick = { tab = it }, label = { Text(it) })
                 }
             }
@@ -77,11 +77,13 @@ class V6HubActivity : ComponentActivity() {
                 when (tab) {
                     "Voice" -> Voice()
                     "Security" -> Security()
-                    "Health" -> Health()
+                    "Health" -> { Health(); BatteryTest() }
                     "Routines" -> RoutineList()
                     "Laptop" -> Laptop()
-                    "Memory" -> Memory()
-                    else -> Models()
+                    "Memory" -> { Memory(); VaultSection() }
+                    "Tasks" -> TasksTab()
+                    "Alerts" -> AlertsTab()
+                    else -> { Models(); OfflineAiSection(); ModelBrowser() }
                 }
             }
         }
@@ -170,6 +172,7 @@ class V6HubActivity : ComponentActivity() {
         Toggle("Interrupt by talking (needs echo cancellation on the phone)", UiPrefs.bargeIn(c)) { UiPrefs.setBargeIn(c, it) }
         Choice("Interrupt sensitivity", listOf("Low" to 0, "Medium" to 1, "High" to 2), UiPrefs.sensitivity(c)) { UiPrefs.setSensitivity(c, it) }
         Choice("Pause after silence", listOf("15 s" to 15, "30 s" to 30, "1 min" to 60, "3 min" to 180), UiPrefs.silenceSeconds(c)) { UiPrefs.setSilenceSeconds(c, it) }
+        Toggle("Offline speech recognition (Android 12+, needs the phone's offline voice pack)", UiPrefs.offlineSpeech(c)) { UiPrefs.setOfflineSpeech(c, it) }
         Toggle("Reduced motion", UiPrefs.reducedMotion(c)) { UiPrefs.setReducedMotion(c, it) }
         Choice("Battery profile", PowerMode.entries.map { it.label to it }, BatteryBrain.mode(c)) { BatteryBrain.setMode(c, it) }
     }
@@ -209,6 +212,7 @@ class V6HubActivity : ComponentActivity() {
         var url by remember { mutableStateOf(LaptopLink.url(this)) }
         var token by remember { mutableStateOf("") }
         var message by remember { mutableStateOf(if (LaptopLink.configured(this)) "Set up." else "Not set up.") }
+        Button(onClick = { BrowserActivity.open(this@V6HubActivity) }) { Text("Open ULTRON's browser") }
         Note("1. On the laptop run:  python ultron_agent.py  (file is in the laptop-agent folder of your repo).\n2. Enter the address and token it prints. Phone and laptop must be on the same Wi-Fi.\n3. Every command waits until you say \"approve laptop\".")
         Field(url, "Address, e.g. http://192.168.1.5:8765") { url = it }
         Field(token, "Token", secret = true) { token = it }

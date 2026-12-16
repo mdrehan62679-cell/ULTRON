@@ -16,6 +16,8 @@ import com.example.data.ai.configureAppCheck
 import com.example.service.UltronNotificationManager
 import com.example.ui.UltronApp
 import com.example.ui.UltronViewModel
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import com.example.ui.theme.UltronTheme
 
 class MainActivity : ComponentActivity() {
@@ -40,6 +42,9 @@ class MainActivity : ComponentActivity() {
         com.example.agent.AiProviders.appContext = applicationContext
         runCatching { com.example.v6.ModelRefreshJob.schedule(this) }
         requireDeviceUnlock()
+        lifecycleScope.launch {
+            runCatching { com.example.data.local.UltronPreferencesRepository(applicationContext).sealStoredKeys() }
+        }
 
         // Test hooks used by the automated emulator run (owner code is required, so no bypass).
         intent?.getStringExtra("ultron_test_code")?.let { com.example.license.License.redeem(this, it) }

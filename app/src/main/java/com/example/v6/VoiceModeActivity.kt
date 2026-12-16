@@ -169,7 +169,10 @@ class VoiceModeActivity : ComponentActivity() {
         if (resetSilence) lastSpeech = System.currentTimeMillis()
         monitor?.cancel()
         recognizer?.destroy()
-        val r = SpeechRecognizer.createSpeechRecognizer(this)
+        val onDevice = UiPrefs.offlineSpeech(this) && Build.VERSION.SDK_INT >= 31 &&
+            SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
+        val r = if (onDevice && Build.VERSION.SDK_INT >= 31) SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+        else SpeechRecognizer.createSpeechRecognizer(this)
         recognizer = r
         r.setRecognitionListener(listener)
         val silence = 900L

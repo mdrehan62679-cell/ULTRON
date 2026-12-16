@@ -1,5 +1,6 @@
 package com.example.data.local
 
+import com.example.v6.SecureStore
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -92,14 +93,21 @@ class UltronPreferencesRepository(context: Context) {
                 ?.let { name -> ReceptionistMode.entries.firstOrNull { it.name == name } }
                 ?: defaults.receptionistMode,
             backgroundVoiceEnabled = p[Keys.BACKGROUND_VOICE] ?: defaults.backgroundVoiceEnabled,
-            geminiApiKey = p[Keys.GEMINI_KEY] ?: "",
+            geminiApiKey = SecureStore.unseal(p[Keys.GEMINI_KEY] ?: ""),
             geminiModel = p[Keys.GEMINI_MODEL] ?: "",
-            elevenLabsApiKey = p[Keys.ELEVEN_KEY] ?: "",
-            deepSeekApiKey = p[Keys.DEEPSEEK_KEY] ?: "",
-            claudeApiKey = p[Keys.CLAUDE_KEY] ?: "",
+            elevenLabsApiKey = SecureStore.unseal(p[Keys.ELEVEN_KEY] ?: ""),
+            deepSeekApiKey = SecureStore.unseal(p[Keys.DEEPSEEK_KEY] ?: ""),
+            claudeApiKey = SecureStore.unseal(p[Keys.CLAUDE_KEY] ?: ""),
             offlineMode = p[Keys.OFFLINE] ?: false,
             loaded = true
         )
+    }
+
+    /** Encrypts keys saved by older versions. */
+    suspend fun sealStoredKeys() = store.edit { p ->
+        listOf(Keys.GEMINI_KEY, Keys.ELEVEN_KEY, Keys.DEEPSEEK_KEY, Keys.CLAUDE_KEY).forEach { k ->
+            p[k]?.let { p[k] = SecureStore.seal(it) }
+        }
     }
 
     suspend fun setVoiceId(id: String) = store.edit { it[Keys.VOICE_ID] = id }
@@ -118,14 +126,14 @@ class UltronPreferencesRepository(context: Context) {
         voiceId: String,
         deepSeekApiKey: String
     ) = store.edit {
-        it[Keys.GEMINI_KEY] = geminiApiKey.trim()
+        it[Keys.GEMINI_KEY] = SecureStore.seal(geminiApiKey.trim())
         it[Keys.GEMINI_MODEL] = geminiModel.trim()
-        it[Keys.ELEVEN_KEY] = elevenLabsApiKey.trim()
+        it[Keys.ELEVEN_KEY] = SecureStore.seal(elevenLabsApiKey.trim())
         if (voiceId.isNotBlank()) it[Keys.VOICE_ID] = voiceId.trim()
-        it[Keys.DEEPSEEK_KEY] = deepSeekApiKey.trim()
+        it[Keys.DEEPSEEK_KEY] = SecureStore.seal(deepSeekApiKey.trim())
     }
 
-    suspend fun setClaudeKey(key: String) = store.edit { it[Keys.CLAUDE_KEY] = key.trim() }
+    suspend fun setClaudeKey(key: String) = store.edit { it[Keys.CLAUDE_KEY] = SecureStore.seal(key.trim()) }
     suspend fun setOfflineMode(enabled: Boolean) = store.edit { it[Keys.OFFLINE] = enabled }
 
     suspend fun setBackgroundVoiceEnabled(enabled: Boolean) = store.edit { it[Keys.BACKGROUND_VOICE] = enabled }
