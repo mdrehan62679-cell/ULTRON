@@ -9,8 +9,8 @@ object OfflineVoicePrefs {
     fun enabled(c: Context) = sp(c).getBoolean("enabled", true)
     fun setEnabled(c: Context, on: Boolean) = sp(c).edit().putBoolean("enabled", on).apply()
 
-    fun speaker(c: Context) = sp(c).getInt("sid", 6)
-    fun setSpeaker(c: Context, sid: Int) = sp(c).edit().putInt("sid", sid).apply()
+    fun speaker(c: Context) = sp(c).getInt("voice_style", 6)
+    fun setSpeaker(c: Context, sid: Int) = sp(c).edit().putInt("voice_style", sid).apply()
 
     /** Extra pitch multiplier on top of the delivery mode; below 1 is deeper. */
     fun depth(c: Context) = sp(c).getFloat("depth", 0.98f)
