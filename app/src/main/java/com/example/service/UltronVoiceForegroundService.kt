@@ -394,7 +394,9 @@ class UltronVoiceForegroundService : Service() {
         val instant = IntentParser.parse(text) != null || alts.any { IntentParser.parse(it) != null }
         val aiAvailable = !ApiKeys.offline && (AiProviders.hasGemini() || AiProviders.hasClaude() || AiProviders.hasDeepSeek())
         // 1) Instant acknowledgement: speak within ~0.1 s while the AI works in the background.
-        if (!instant && aiAvailable && ackReady) {
+        val offlineAck = !instant && aiAvailable && com.example.data.voice.offline.OfflineVoicePrefs.enabled(this) &&
+            com.example.data.voice.offline.OfflineVoiceModel.isReady(this)
+        if (!instant && aiAvailable && ackReady && !com.example.data.voice.offline.OfflineVoicePrefs.enabled(this)) {
             runCatching { ackTts?.speak(acks.random(), TextToSpeech.QUEUE_FLUSH, null, "ack") }
         }
         agentJob = scope.launch {
@@ -402,6 +404,7 @@ class UltronVoiceForegroundService : Service() {
             val queue = Channel<String>(Channel.UNLIMITED)
             val speaker = launch {
                 waitForAck()
+                if (offlineAck) speakAndWait(acks.random())
                 for (first in queue) {
                     val chunk = StringBuilder(first)
                     while (true) { val more = queue.tryReceive().getOrNull() ?: break; chunk.append(' ').append(more) }
@@ -457,7 +460,7 @@ class UltronVoiceForegroundService : Service() {
         val err = ElevenLabsVoiceEngine.lastError
         if (err.isNotBlank() && err != lastToast) {
             lastToast = err
-            main.post { android.widget.Toast.makeText(applicationContext, "Awaaz: $err — phone voice use ho rahi hai", android.widget.Toast.LENGTH_LONG).show() }
+            main.post { android.widget.Toast.makeText(applicationContext, "Awaaz: $err", android.widget.Toast.LENGTH_LONG).show() }
         }
         withTimeoutOrNull(400) { while (!voice.outputState.value.isSpeaking && !voice.outputState.value.isSynthesizing) delay(20) }
         withTimeoutOrNull(90_000) {

@@ -82,6 +82,10 @@ class MainActivity : ComponentActivity() {
                 t("skills") { "count=" + ft.SKILLS.size + " tools=" + ft.WEB_TOOLS.size }
             }
         }
+        intent?.getStringExtra("ultron_demo_mask")?.let { name ->
+            window.decorView.postDelayed({ com.example.v6.mask.MaskPreviewActivity.open(this, name) }, 2500)
+        }
+        com.example.data.voice.offline.OfflineVoiceModel.autoDownload(applicationContext)
         if (intent?.getBooleanExtra("ultron_demo_overlay", false) == true) {
             window.decorView.postDelayed({ startActivity(
                 android.content.Intent(this, com.example.agent.UltronOverlayActivity::class.java)

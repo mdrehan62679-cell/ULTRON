@@ -7,9 +7,14 @@ import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
+import com.example.data.voice.offline.OfflineVoiceEngine
+import com.example.data.voice.offline.OfflineVoiceModel
+import com.example.data.voice.offline.OfflineVoicePrefs
+import com.example.data.voice.offline.VoiceBus
 import com.example.BuildConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,6 +40,7 @@ data class VoiceOption(
 enum class SpeechEngineKind {
     ELEVENLABS,
     FREE_ONLINE,
+    OFFLINE_NEURAL,
     DEVICE_TTS
 }
 
@@ -77,6 +83,8 @@ class ElevenLabsVoiceEngine(
     private var mediaPlayer: MediaPlayer? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    private var offlineJob: kotlinx.coroutines.Job? = null
+    @Volatile private var offlineTurn = 0
 
     val isElevenLabsConfigured: Boolean
         get() {
@@ -112,6 +120,7 @@ class ElevenLabsVoiceEngine(
                         var sum = 0.0
                         for (b in wave) { val s = (b.toInt() and 0xFF) - 128; sum += (s * s).toDouble() }
                         _speechLevel.value = (kotlin.math.sqrt(sum / wave.size) / 48.0).toFloat().coerceIn(0f, 1f)
+                        VoiceBus.level.value = _speechLevel.value
                     }
                     override fun onFftDataCapture(v: android.media.audiofx.Visualizer?, fft: ByteArray?, rate: Int) = Unit
                 }, android.media.audiofx.Visualizer.getMaxCaptureRate() / 2, true, false)
@@ -178,6 +187,52 @@ class ElevenLabsVoiceEngine(
         if (clean.isBlank()) return
         interrupt()
 
+        // Primary: the neural voice on this phone. No internet, no credits.
+        if (OfflineVoicePrefs.enabled(context)) {
+            if (OfflineVoiceModel.isReady(context)) {
+                speakOffline(clean, voiceId, preferHindiLocale)
+                return
+            }
+            _outputState.value = _outputState.value.copy(statusMessage = "Offline voice abhi download nahi hui")
+        }
+        speakOnline(clean, studioVoice, preferHindiLocale)
+    }
+
+    private fun speakOffline(clean: String, voiceId: String, preferHindiLocale: Boolean) {
+        _outputState.value = VoiceOutputState(
+            isSynthesizing = true, engineKind = SpeechEngineKind.OFFLINE_NEURAL, statusMessage = "Offline voice…"
+        )
+        // Late callbacks of a replaced line must not touch the state of the new one.
+        val mine = ++offlineTurn
+        offlineJob = OfflineVoiceEngine.speak(context, clean, object : OfflineVoiceEngine.Listener {
+            override fun onStart() {
+                if (mine != offlineTurn) return
+                lastError = ""
+                _outputState.value = VoiceOutputState(
+                    isSpeaking = true, engineKind = SpeechEngineKind.OFFLINE_NEURAL, statusMessage = "Offline neural voice"
+                )
+            }
+            override fun onDone() {
+                if (mine != offlineTurn) return
+                _outputState.value = _outputState.value.copy(isSpeaking = false, isSynthesizing = false)
+            }
+            override fun onError(message: String) {
+                if (mine != offlineTurn) return
+                lastError = "Offline voice error: ${message.take(80)}"
+                _outputState.value = _outputState.value.copy(isSpeaking = false, isSynthesizing = false, statusMessage = lastError)
+            }
+        })
+        // Mirror the real playback loudness for screens that watch this engine.
+        val job = offlineJob
+        meterScope.launch {
+            VoiceBus.level.collect { if (job?.isActive == true) _speechLevel.value = it }
+        }.also { collector -> job?.invokeOnCompletion { collector.cancel(); _speechLevel.value = 0f } }
+    }
+
+    private val meterScope = kotlinx.coroutines.CoroutineScope(Dispatchers.Main)
+
+    /** The online voices the Boss configured; used only when the offline voice is off or not yet downloaded. */
+    private suspend fun speakOnline(clean: String, studioVoice: String, preferHindiLocale: Boolean) {
         // First choice: the Boss's own Voxa server, when its URL + voice ID are saved.
         if (VoxaPrefs.isConfigured(context) && speakVoxa(clean)) return
 
@@ -386,11 +441,13 @@ class ElevenLabsVoiceEngine(
                     mp.setVolume(volume, volume)
                     startMeter(mp.audioSessionId)
                     mp.start()
+                    VoiceBus.speaking.value = true
                     val rate = com.example.v6.UiPrefs.speechRate(context)
                     if (rate != 1f) runCatching { mp.playbackParams = mp.playbackParams.setSpeed(rate) }
                 }
                 setOnCompletionListener {
                     stopMeter()
+                    VoiceBus.quiet()
                     _outputState.value = _outputState.value.copy(
                         isSpeaking = false,
                         isSynthesizing = false,
@@ -399,6 +456,7 @@ class ElevenLabsVoiceEngine(
                     file.delete()
                 }
                 setOnErrorListener { _, _, _ ->
+                    VoiceBus.quiet()
                     _outputState.value = _outputState.value.copy(
                         isSpeaking = false,
                         isSynthesizing = false
@@ -416,6 +474,10 @@ class ElevenLabsVoiceEngine(
     }
 
     private fun speakDeviceTts(text: String, preferHindi: Boolean, note: String) {
+        if (OfflineVoicePrefs.enabled(context)) {
+            _outputState.value = VoiceOutputState(statusMessage = "Offline voice download karein (Voice Studio)")
+            return
+        }
         if (!ttsReady) {
             _outputState.value = _outputState.value.copy(
                 isSynthesizing = false,
@@ -442,6 +504,9 @@ class ElevenLabsVoiceEngine(
     }
 
     fun interrupt() {
+        offlineJob?.cancel()
+        offlineJob = null
+        if (mediaPlayer != null) VoiceBus.quiet()
         releasePlayer()
         tts?.stop()
         _outputState.value = _outputState.value.copy(

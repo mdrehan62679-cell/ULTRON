@@ -49,6 +49,11 @@ jobs:
           done
           du -sh model-en-in || echo "::warning::Vosk model missing - wake word falls back to online recognizer"
 
+      - name: Fetch offline neural voice library (sherpa-onnx)
+        run: |
+          mkdir -p app/libs
+          curl -fsSL --retry 3 -o app/libs/sherpa-onnx.aar https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-1.13.8.aar
+
       - name: Write API keys and Firebase config from secrets
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
@@ -64,7 +69,7 @@ jobs:
           fi
 
       - name: Unit tests
-        run: gradle --no-daemon testDebugUnitTest --tests com.example.V6BehaviourTest --tests com.example.V6LogicTest --tests com.example.SimulationIntentTest
+        run: gradle --no-daemon testDebugUnitTest --tests com.example.V6BehaviourTest --tests com.example.V6LogicTest --tests com.example.SimulationIntentTest --tests com.example.OfflineVoiceTest
 
       - name: Build APK
         run: gradle --no-daemon assembleDebug
@@ -139,6 +144,7 @@ jobs:
             for tab in Models Health Voice Memory Tasks Alerts; do adb shell am force-stop com.aistudio.ultron.kxvqzm ; adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --es ultron_open_hub $tab ; sleep 9 ; adb exec-out screencap -p > shots/9_hub_$tab.png ; done
             adb shell am force-stop com.aistudio.ultron.kxvqzm
             adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --ez ultron_open_voice true ; sleep 10 ; adb exec-out screencap -p > shots/10_voice_mode.png
+            for m in LISTENING THINKING SPEAKING ALERT IDLE; do adb shell am force-stop com.aistudio.ultron.kxvqzm ; adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --es ultron_demo_mask $m ; sleep 9 ; adb exec-out screencap -p > shots/11_mask_$m.png ; done
             adb logcat -d -s UltronTest:I AndroidRuntime:E VoskWake:* UltronWake:* > shots/logcat.txt || true
             adb logcat -d | grep -E "FATAL EXCEPTION|com.example|ultron" | tail -n 200 > shots/crashes.txt || true
 

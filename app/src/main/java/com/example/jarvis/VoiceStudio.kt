@@ -121,6 +121,8 @@ fun VoiceStudioScreen(onClose: () -> Unit) {
         Text("ULTRON VOICE STUDIO", color = Holo.Cyan, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
         Text("Bilkul free, phone ke andar. Awaaz, gehraai (pitch) aur raftaar (speed) chuniye.", color = Holo.Ice, fontSize = 13.sp)
 
+        com.example.data.voice.offline.OfflineVoiceSection()
+
         // ── Voxa (first choice when server URL + voice ID are saved) ──
         Text("Voxa Voice Studio (aapka apna app)", color = Holo.Violet, fontWeight = FontWeight.Bold)
         Text(

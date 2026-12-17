@@ -110,7 +110,6 @@ private fun HoloOverlay(state: AssistantState, onDismiss: () -> Unit, onMic: () 
     val energy by animateFloatAsState(
         when (state.phase) {
             AssistantPhase.LISTENING -> state.micLevel
-            AssistantPhase.SPEAKING -> 0.55f
             else -> 0f
         }, label = "energy"
     )
@@ -129,7 +128,9 @@ private fun HoloOverlay(state: AssistantState, onDismiss: () -> Unit, onMic: () 
             val appear by animateFloatAsState(if (shown) 1f else 0.6f, tween(420), label = "appear")
             HologramOrb(
                 Modifier.size(250.dp).graphicsLayer { scaleX = appear; scaleY = appear },
-                energy = energy, thinking = state.phase == AssistantPhase.THINKING
+                energy = energy,
+                thinking = state.phase == AssistantPhase.THINKING || state.phase == AssistantPhase.SPEAKING,
+                listening = state.phase == AssistantPhase.LISTENING
             )
             Spacer(Modifier.height(10.dp))
             Text(

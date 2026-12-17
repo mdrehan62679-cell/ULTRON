@@ -13,6 +13,11 @@ import java.util.Locale
 /** Speaks who is calling ("Boss, Mummy ka call aa raha hai") as soon as the phone rings. */
 object CallAnnouncer {
     private var tts: TextToSpeech? = null
+    private val silent = object : com.example.data.voice.offline.OfflineVoiceEngine.Listener {
+        override fun onStart() = Unit
+        override fun onDone() = Unit
+        override fun onError(message: String) = Unit
+    }
 
     fun contactName(context: Context, number: String): String? {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return null
@@ -30,6 +35,14 @@ object CallAnnouncer {
         val text = if (name != null) "Boss, $name ka call aa raha hai."
         else "Boss, ek unknown number se call aa raha hai: $spokenNumber."
         val app = context.applicationContext
+        val offline = com.example.data.voice.offline.OfflineVoicePrefs.enabled(app) &&
+            com.example.data.voice.offline.OfflineVoiceModel.isReady(app)
+        if (offline) {
+            com.example.data.voice.offline.OfflineVoiceEngine.speak(
+                app, text, silent, usage = AudioAttributes.USAGE_NOTIFICATION_RINGTONE
+            )
+            return
+        }
         tts?.shutdown()
         tts = TextToSpeech(app) { status ->
             if (status == TextToSpeech.SUCCESS) {

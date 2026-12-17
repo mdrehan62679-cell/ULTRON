@@ -15,7 +15,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ui.CorePhase
 import com.example.v6.CoreState
-import com.example.v6.HoloCore
 
 /** The home screen's core. Tap to talk. */
 @Composable
@@ -41,6 +40,6 @@ fun HolographicVoiceOrb(
             .semantics { contentDescription = "ULTRON Voice Core: ${state.name}" }
             .clickable(interactionSource = interactionSource, indication = null, onClick = onTap)
     ) {
-        HoloCore(state, if (phase == CorePhase.SPEAKING) 0.5f else rmsLevel, Modifier.size(size))
+        com.example.v6.mask.VoiceMask(state, rmsLevel, Modifier.size(size))
     }
 }

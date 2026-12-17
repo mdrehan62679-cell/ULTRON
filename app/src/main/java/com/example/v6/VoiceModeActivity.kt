@@ -364,8 +364,6 @@ class VoiceModeActivity : ComponentActivity() {
 
     @androidx.compose.runtime.Composable
     private fun Screen() {
-        val out by voice.outputState.collectAsState()
-        val playback by voice.speechLevel.collectAsState()
         val core = when {
             note.contains("permission") || note.contains("recognizer") -> CoreState.ERROR
             state == VoiceState.THINKING -> CoreState.THINKING
@@ -391,9 +389,8 @@ class VoiceModeActivity : ComponentActivity() {
                 color = Color(0xFF22E3FF), fontSize = 15.sp, fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.weight(0.5f))
-            HoloCore(
-                core,
-                if (state == VoiceState.SPEAKING && out.isSpeaking) playback else micLevel,
+            com.example.v6.mask.VoiceMask(
+                core, micLevel,
                 Modifier.size(300.dp).clickable { if (state == VoiceState.PAUSED) resume() else interrupt() }
             )
             Column(

@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.ultron.kxvqzm"
     minSdk = 24
     targetSdk = 36
-    versionCode = 18
-    versionName = "6.3"
+    versionCode = 19
+    versionName = "7.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -133,6 +133,9 @@ dependencies {
   implementation("net.java.dev.jna:jna:5.13.0@aar")
   // implementation(libs.play.services.location)
   implementation(libs.retrofit)
+  // Offline neural voice (sherpa-onnx, downloaded into libs/ by the build workflow)
+  implementation(files("libs/sherpa-onnx.aar"))
+  implementation("org.apache.commons:commons-compress:1.21")
   // On-device text reading and the optional offline language model
   implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")
   implementation("com.google.ai.edge.litertlm:litertlm-android:0.19.1")

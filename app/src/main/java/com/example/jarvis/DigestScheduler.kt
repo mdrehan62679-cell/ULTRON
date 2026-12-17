@@ -71,6 +71,17 @@ class DigestReceiver : BroadcastReceiver() {
     }
 
     private fun speak(c: Context, text: String) {
+        if (com.example.data.voice.offline.OfflineVoicePrefs.enabled(c) && com.example.data.voice.offline.OfflineVoiceModel.isReady(c)) {
+            val done = java.util.concurrent.CountDownLatch(1)
+            com.example.data.voice.offline.OfflineVoiceEngine.speak(c, text.take(600), object : com.example.data.voice.offline.OfflineVoiceEngine.Listener {
+                override fun onStart() = Unit
+                override fun onDone() = done.countDown()
+                override fun onError(message: String) = done.countDown()
+            })
+            // Keeps the broadcast alive while the first part of the briefing is spoken.
+            done.await(8, java.util.concurrent.TimeUnit.SECONDS)
+            return
+        }
         tts = TextToSpeech(c) { st ->
             if (st == TextToSpeech.SUCCESS) {
                 tts?.language = Locale("en", "IN")

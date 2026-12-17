@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.example.v6.CoreState
-import com.example.v6.HoloCore
 
 object Holo {
     val Cyan = Color(0xFF00F0FF)
@@ -17,11 +16,11 @@ object Holo {
 
 /** The floating assistant's core; [energy] 0..1 is the live audio level. */
 @Composable
-fun HologramOrb(modifier: Modifier, energy: Float = 0f, thinking: Boolean = false) {
+fun HologramOrb(modifier: Modifier, energy: Float = 0f, thinking: Boolean = false, listening: Boolean = false) {
     val state = when {
         thinking -> CoreState.THINKING
-        energy > 0.05f -> CoreState.LISTENING
+        listening || energy > 0.05f -> CoreState.LISTENING
         else -> CoreState.IDLE
     }
-    HoloCore(state, energy, modifier)
+    com.example.v6.mask.VoiceMask(state, energy, modifier)
 }

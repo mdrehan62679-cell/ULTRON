@@ -28,3 +28,8 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Offline voice
+- sherpa-onnx (https://github.com/k2-fsa/sherpa-onnx), bundled library.
+- Supertonic 3 voice model by Supertone, downloaded by the app on first use. Check its model licence before selling the app.
+- Apache Commons Compress, used to unpack the model.
