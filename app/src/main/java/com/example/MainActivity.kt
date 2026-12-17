@@ -89,6 +89,14 @@ class MainActivity : ComponentActivity() {
         if (intent?.getBooleanExtra("ultron_voice_test", false) == true) {
             com.example.data.voice.offline.VoiceSelfTest.run(applicationContext)
         }
+        if (intent?.getBooleanExtra("ultron_research_test", false) == true) {
+            // Build's emulator test: are real pages reached and read from a phone?
+            Thread {
+                val found = runCatching { com.example.agent.GroundedResearch.gather("population of India 2025") }.getOrDefault(emptyList())
+                found.forEach { android.util.Log.i("UltronTest", "RESEARCHTEST SOURCE ${it.text.length} chars ${it.url.take(90)} | ${it.text.take(160).replace('\n', ' ')}") }
+                android.util.Log.i("UltronTest", "RESEARCHTEST DONE sources=${found.size}")
+            }.start()
+        }
         if (intent?.getBooleanExtra("ultron_demo_overlay", false) == true) {
             window.decorView.postDelayed({ startActivity(
                 android.content.Intent(this, com.example.agent.UltronOverlayActivity::class.java)

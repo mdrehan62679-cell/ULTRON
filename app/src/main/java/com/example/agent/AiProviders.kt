@@ -254,25 +254,25 @@ object AiProviders {
         }
     }
 
-    fun geminiText(prompt: String, json: Boolean = false, search: Boolean = false, fast: Boolean = true): String {
+    fun geminiText(prompt: String, json: Boolean = false, fast: Boolean = true): String {
         val body = JSONObject().put(
             "contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt))))
         )
         if (json) body.put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
-        if (search) body.put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
-        val resp = gemini(body, if (fast) geminiModels() else geminiSmartModels(), fast = fast)
-        var text = geminiTextOf(resp)
-        if (search) {
-            val chunks = resp.optJSONArray("candidates")?.optJSONObject(0)
-                ?.optJSONObject("groundingMetadata")?.optJSONArray("groundingChunks")
-            if (chunks != null && chunks.length() > 0) {
-                val src = (0 until minOf(5, chunks.length())).mapNotNull {
-                    chunks.optJSONObject(it)?.optJSONObject("web")?.let { w -> "${w.optString("title")} ${w.optString("uri")}".trim() }
-                }.filter { it.isNotBlank() }
-                if (src.isNotEmpty()) text += "\nSources:\n" + src.joinToString("\n")
-            }
-        }
-        return text
+        return geminiTextOf(gemini(body, if (fast) geminiModels() else geminiSmartModels(), fast = fast))
+    }
+
+    /** Gemini with Google Search. The link list is empty when Google was not actually searched. */
+    fun geminiGrounded(prompt: String): Pair<String, List<Pair<String, String>>> {
+        val body = JSONObject()
+            .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
+            .put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
+        val resp = gemini(body, geminiSmartModels(), fast = false)
+        val chunks = resp.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("groundingMetadata")?.optJSONArray("groundingChunks")
+        val links = (0 until (chunks?.length() ?: 0)).mapNotNull { i ->
+            chunks?.optJSONObject(i)?.optJSONObject("web")?.let { w -> w.optString("title") to w.optString("uri") }
+        }.filter { it.second.isNotBlank() }
+        return geminiTextOf(resp).trim() to links
     }
 
     // ---------------- routing ----------------
@@ -280,12 +280,13 @@ object AiProviders {
     /**
      * Picks the best available AI for a kind of work.
      * coding/app → Claude › Gemini › DeepSeek; writing/reasoning → Claude › DeepSeek › Gemini;
-     * anything live/factual → Gemini with Google Search.
+     * anything live/factual → [GroundedResearch] (real sources only).
      */
     fun expert(task: String, kind: String, system: String = ""): Pair<String, String> {
         val order = when (kind.lowercase()) {
             "coding", "code", "app" -> listOf("claude", "gemini", "deepseek")
-            "research", "news", "live" -> listOf("gemini-search", "claude", "deepseek")
+            // Facts never come from an AI's memory: these kinds go through real web sources or say they cannot.
+            "research", "news", "live" -> return GroundedResearch.run(task, system)
             "writing", "reasoning", "math", "analysis" -> listOf("claude", "deepseek", "gemini")
             else -> listOf("gemini", "claude", "deepseek")
         }
@@ -296,7 +297,6 @@ object AiProviders {
                     "claude" -> if (hasClaude()) return "Claude" to claudeText(task, system)
                     "deepseek" -> if (hasDeepSeek()) return "DeepSeek" to deepSeekText(task, system)
                     "gemini" -> if (hasGemini()) return "Gemini" to geminiText(if (system.isBlank()) task else "$system\n\n$task", fast = false)
-                    "gemini-search" -> if (hasGemini()) return "Gemini+Web" to geminiText(task, search = true)
                 }
             } catch (e: Exception) {
                 last = e

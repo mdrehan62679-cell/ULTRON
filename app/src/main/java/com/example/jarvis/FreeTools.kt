@@ -217,7 +217,7 @@ object FreeTools {
     fun runSkill(name: String, input: String): String {
         val key = SKILLS.keys.firstOrNull { it.equals(name.trim(), true) }
             ?: return "Skill '$name' nahi mili. Skills: ${SKILLS.keys.joinToString()}"
-        val (who, out) = AiProviders.expert("${SKILLS.getValue(key)}\n\nINPUT:\n$input", "general", "You are ULTRON's '$key' skill. Be precise and well structured.")
+        val (who, out) = AiProviders.expert("${SKILLS.getValue(key)}\n\nINPUT:\n$input", if (key == "topic-research") "research" else "general", "You are ULTRON's '$key' skill. Be precise and well structured.")
         return "[$who] $out"
     }
 

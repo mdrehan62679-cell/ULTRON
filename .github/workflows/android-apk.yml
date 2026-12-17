@@ -69,7 +69,7 @@ jobs:
           fi
 
       - name: Unit tests
-        run: gradle --no-daemon testDebugUnitTest --tests com.example.V6BehaviourTest --tests com.example.V6LogicTest --tests com.example.SimulationIntentTest --tests com.example.OfflineVoiceTest
+        run: gradle --no-daemon testDebugUnitTest --tests com.example.V6BehaviourTest --tests com.example.V6LogicTest --tests com.example.SimulationIntentTest --tests com.example.OfflineVoiceTest --tests com.example.ResearchGuardTest
 
       - name: Build APK
         run: gradle --no-daemon assembleDebug
@@ -146,6 +146,7 @@ jobs:
             adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --ez ultron_open_voice true ; sleep 10 ; adb exec-out screencap -p > shots/10_voice_mode.png
             for m in LISTENING THINKING SPEAKING ALERT IDLE; do adb shell am force-stop com.aistudio.ultron.kxvqzm ; adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --es ultron_demo_mask $m ; sleep 9 ; adb exec-out screencap -p > shots/11_mask_$m.png ; done
             adb shell am force-stop com.aistudio.ultron.kxvqzm ; adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --ez ultron_voice_test true ; for i in $(seq 1 60); do sleep 6 ; adb logcat -d -s UltronTest:I | grep -qE "VOICETEST (DONE|FAIL)" && break ; done ; adb logcat -d -s UltronTest:I | grep VOICETEST || echo "VOICETEST no result"
+            adb shell am force-stop com.aistudio.ultron.kxvqzm ; adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --ez ultron_research_test true ; for i in $(seq 1 15); do sleep 4 ; adb logcat -d -s UltronTest:I | grep -q "RESEARCHTEST DONE" && break ; done ; adb logcat -d -s UltronTest:I | grep RESEARCHTEST || echo "RESEARCHTEST no result"
             adb logcat -d -s UltronTest:I AndroidRuntime:E VoskWake:* UltronWake:* > shots/logcat.txt || true
             adb logcat -d | grep -E "FATAL EXCEPTION|com.example|ultron" | tail -n 200 > shots/crashes.txt || true
 
