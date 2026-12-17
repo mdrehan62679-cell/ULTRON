@@ -1,0 +1,49 @@
+--------- beginning of main
+--------- beginning of system
+--------- beginning of kernel
+12-17 17:12:13.341  5367  5367 I UltronTest: COMMAND=time kya hua hai | BRAIN=ULTRON Instant | REPLY=Boss, abhi 5:12 PM baj rahe hain. | ACTIONS=[Time → done]
+12-17 17:12:31.902  5706  5706 I UltronTest: COMMAND=torch on karo | BRAIN=ULTRON Instant | REPLY=Boss, is phone par flashlight nahi mili. | ACTIONS=[Torch → done]
+12-17 17:12:47.115  6210  6210 I UltronTest: COMMAND=youtube pe arijit singh ke gaane chalao | BRAIN=ULTRON Instant | REPLY=YouTube par 'arijit singh' chala raha hoon, Boss. | ACTIONS=[YouTube → done]
+12-17 17:13:01.898  6616  6652 I UltronTest: FREE weather = Bengaluru: abhi 21°C (feels 21°C), halke baadal, humidity 60%, hawa 8 km/h. Aaj max 28°C, min 16°C, baarish ka chance 0%.
+12-17 17:13:03.062  6616  6652 I UltronTest: FREE news = 1. India-EU trade deal: What the 'mother of all deals' means - BBC / 2. EU and India sign free trade agreement - Reuters / 3. Modi’s mega trade deals could turn India into a $2 trillion export powerhouse - CNBC
+12-17 17:13:04.354  6616  6652 I UltronTest: FREE grammar = 3 galtiyan mili. Sahi text: / He goes to school yesterday and bought an apple.
+12-17 17:13:04.694  6616  6652 I UltronTest: FREE note_save = Note 'Test Note' save ho gaya (Obsidian format). Copy: Downloads/ULTRON/Test Note.md — Obsidian app mein vault ke andar daal sakte hain.
+12-17 17:13:04.695  6616  6652 I UltronTest: FREE note_search = # Test Note / # Test Note /  / Hello from ULTRON
+12-17 17:13:04.751  6616  6652 I UltronTest: FREE gmail_unconfigured = Boss, Gmail connect nahi hai. ULTRON → Hub mein Gmail address aur App Password daaliye.
+12-17 17:13:05.576  6616  6652 I UltronTest: FREE site Gemini = HTTP 200
+12-17 17:13:06.774  6616  6652 I UltronTest: FREE site Hedra = HTTP 200
+12-17 17:13:07.880  6616  6652 I UltronTest: FREE site Hailuo = HTTP 200
+12-17 17:13:08.979  6616  6652 I UltronTest: FREE site MiniMax = HTTP 200
+12-17 17:13:10.154  6616  6652 I UltronTest: FREE site Vista = HTTP 200
+12-17 17:13:10.495  6616  6652 I UltronTest: FREE site Ideogram = HTTP 200
+12-17 17:13:11.110  6616  6652 I UltronTest: FREE site Open Code = HTTP 200
+12-17 17:13:11.925  6616  6652 I UltronTest: FREE site Cline = HTTP 200
+12-17 17:13:13.223  6616  6652 I UltronTest: FREE site Obsidian = HTTP 200
+12-17 17:13:14.690  6616  6652 I UltronTest: FREE site Google Meet = HTTP 200
+12-17 17:13:15.136  6616  6652 I UltronTest: FREE site n8n = HTTP 200
+12-17 17:13:16.412  6616  6652 I UltronTest: FREE site LanguageTool = HTTP 200
+12-17 17:13:17.078  6616  6652 I UltronTest: FREE site ComfyUI = HTTP 200
+12-17 17:13:17.454  6616  6652 I UltronTest: FREE site Codex CLI = HTTP 200
+12-17 17:13:17.936  6616  6652 I UltronTest: FREE site VoiceStudio PC = HTTP 200
+12-17 17:13:18.359  6616  6652 I UltronTest: FREE site Zed = HTTP 200
+12-17 17:13:18.882  6616  6652 I UltronTest: FREE site Voicebox = HTTP 200
+12-17 17:13:19.319  6616  6652 I UltronTest: FREE site goose = HTTP 200
+12-17 17:13:19.807  6616  6652 I UltronTest: FREE site Aider = HTTP 200
+12-17 17:13:20.188  6616  6652 I UltronTest: FREE site Slidev = HTTP 200
+12-17 17:13:20.614  6616  6652 I UltronTest: FREE site Presenton = HTTP 200
+12-17 17:13:21.224  6616  6652 I UltronTest: FREE site Tabby = HTTP 200
+12-17 17:13:21.224  6616  6652 I UltronTest: FREE guide = 723 chars
+12-17 17:13:21.224  6616  6652 I UltronTest: FREE skills = count=20 tools=22
+12-17 17:15:38.239  7735  7735 I UltronTest: VOICE native library loaded=true
+12-17 17:15:50.663  7843  7843 I UltronTest: VOICE native library loaded=true
+12-17 17:16:03.144  7945  7945 I UltronTest: VOICE native library loaded=true
+12-17 17:16:16.696  8051  8051 I UltronTest: VOICE native library loaded=true
+12-17 17:16:27.372  8145  8145 I UltronTest: VOICE native library loaded=true
+12-17 17:18:27.026  8229  8262 I UltronTest: VOICETEST START Pehli awaaz: 7469 ms • App RAM: 326 MB
+12-17 17:18:35.847  8229  8262 I UltronTest: VOICETEST DONE Pehli awaaz: 7469 ms • App RAM: 326 MB • Speed: 2.68x real-time
+12-17 17:18:54.871  8572  8602 I UltronTest: RESEARCHTEST SOURCE 1800 chars https://www.unfpa.org/data/world-population/IN | India Population 2025 - United Nations Population Fund | United Nations Population Fund Skip to main content India Population 2025 - United Nations Population F
+12-17 17:18:54.871  8572  8602 I UltronTest: RESEARCHTEST SOURCE 1800 chars https://www.worldometers.info/world-population/india-population/ | The current population of India is 1,481,547,939 as of Monday, November 16, 2026 , based on Worldometer's elaboration of the latest United Nations data1. India 
+12-17 17:18:54.871  8572  8602 I UltronTest: RESEARCHTEST SOURCE 196 chars https://www.populationpyramid.net/india/2025/ | See the projected population of India in 2025 based on the latest data and trends. Explore the population pyramid, density, growth, and other indicators for Ind
+12-17 17:18:54.871  8572  8602 I UltronTest: RESEARCHTEST SOURCE 1800 chars https://www.insightsonindia.com/2025/06/11/state-of-the-world-population-2025-report/ | India’s Population in 2025 Drops Below Replacement Fertility Rate – UNFPA Report Context: India’s population has reached 146.39 crore in April 2025 as per the U
+12-17 17:18:54.871  8572  8602 I UltronTest: RESEARCHTEST SOURCE 653 chars https://news.google.com/rss/articles/CBMi8AFBVV95cUxOOUpESERONU1oOHNXNEVHNHdHQXY3NC1rTTlUa | Fri, 20 Nov 2026 08:00:00 GMT: UNFPA puts India's population at 1.47 billion in 2026, calls for investment in 'youth dividend' - The Times of India Wed, 11 Nov 
+12-17 17:18:54.871  8572  8602 I UltronTest: RESEARCHTEST DONE sources=5
