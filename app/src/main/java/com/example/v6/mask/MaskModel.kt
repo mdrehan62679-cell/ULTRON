@@ -12,6 +12,9 @@ enum class Part { PLATE, DARK, CREST, EYE, MOUTH, JAW }
 
 class Plate(val points: List<V3>, val part: Part)
 
+/** One flat face of the finished solid. [shell] faces (sides and back) are hidden when turned away. */
+class Face(val points: List<V3>, val part: Part, val shell: Boolean)
+
 /**
  * ULTRON's own robot face, built from flat armour plates. x is right, y is down and z points
  * at the viewer. Only the right half is written out; the left is its mirror image.
@@ -66,6 +69,48 @@ object MaskModel {
 
     val plates: List<Plate> = (half + mouth + jaw).flatMap { listOf(it, mirror(it)) }
 
+    /** Bends the flat drawing round a head: the further from the middle, the further back. */
+    fun curve(v: V3) = V3(v.x, v.y, v.z - .42f * v.x * v.x - .10f * v.y * v.y + .12f)
+
+    private const val THICK = .11f
+
+    private fun move(v: V3, dz: Float) = V3(v.x, v.y, v.z + dz)
+
+    /** Armour with real thickness: a raised top, sloped edges and side walls. */
+    private fun solid(plate: Plate): List<Face> {
+        val base = plate.points.map(::curve)
+        if (plate.part == Part.EYE || plate.part == Part.MOUTH) return listOf(Face(base.map { move(it, .05f) }, plate.part, false))
+        val cx = base.map { it.x }.average().toFloat()
+        val cy = base.map { it.y }.average().toFloat()
+        val lift = if (plate.part == Part.DARK) -.04f else .07f
+        val top = base.map { V3(it.x + (cx - it.x) * .16f, it.y + (cy - it.y) * .16f, it.z + lift) }
+        val out = mutableListOf(Face(top, plate.part, false))
+        for (i in base.indices) {
+            val j = (i + 1) % base.size
+            out += Face(listOf(base[i], base[j], top[j], top[i]), plate.part, false)
+            out += Face(listOf(move(base[i], -THICK), move(base[j], -THICK), base[j], base[i]), Part.DARK, true)
+        }
+        return out
+    }
+
+    /** The back of the head, so turning the mask shows a whole skull and not an empty sheet. */
+    private fun skull(): List<Face> {
+        val around = 16
+        val down = 8
+        fun at(a: Int, b: Int): V3 {
+            val lat = (b.toFloat() / down - .5f) * PI.toFloat() * .96f
+            val lon = PI.toFloat() * (.5f + a.toFloat() / around)
+            return V3(sin(lon) * cos(lat) * .86f, sin(lat) * 1.10f - .10f, cos(lon) * cos(lat) * .80f - .18f)
+        }
+        return (0 until around).flatMap { a ->
+            (0 until down).map { b ->
+                Face(listOf(at(a, b), at(a + 1, b), at(a + 1, b + 1), at(a, b + 1)), if ((a + b) % 5 == 0) Part.DARK else Part.PLATE, true)
+            }
+        }
+    }
+
+    val faces: List<Face> = plates.flatMap(::solid) + skull()
+
     /** How far a vertex drops when the mouth is fully open. */
     fun jawDrop(part: Part, v: V3): Float = when {
         part == Part.JAW -> if (v.y > .52f) .17f else 0f
@@ -80,7 +125,7 @@ object MaskModel {
         var u = random.nextFloat()
         var v = random.nextFloat()
         if (u + v > 1f) { u = 1f - u; v = 1f - v }
-        val a = plate[0]; val b = plate[t]; val c = plate[t + 1]
+        val a = curve(plate[0]); val b = curve(plate[t]); val c = curve(plate[t + 1])
         V3(a.x + (b.x - a.x) * u + (c.x - a.x) * v, a.y + (b.y - a.y) * u + (c.y - a.y) * v, a.z + (b.z - a.z) * u + (c.z - a.z) * v)
     }
 

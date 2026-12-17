@@ -62,7 +62,7 @@ fun OfflineVoiceSection() {
             if (status.message.isNotBlank()) Text(status.message, color = Color(0xFFFFC46B), fontSize = 12.sp)
             return@Column
         }
-        Text("Voice style chuniye (sunke deep male style select karein):", color = Color.White, fontSize = 13.sp)
+        Text("Voice style (7 sabse deep male hai; 10, 8, 9 bhi male hain):", color = Color.White, fontSize = 13.sp)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (i in 0 until 10) {
                 val pick = {

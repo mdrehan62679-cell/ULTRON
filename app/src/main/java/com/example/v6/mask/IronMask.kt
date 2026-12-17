@@ -1,6 +1,7 @@
 package com.example.v6.mask
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,6 +19,7 @@ import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -42,6 +44,7 @@ private class Scene {
     val form = Formation()
     var time = 0f
     var mouth = 0f
+    var drag = 0f
 }
 
 /**
@@ -76,6 +79,7 @@ fun IronMask(state: MaskState, level: Float, modifier: Modifier) {
                 val dt = if (last == 0L) .033f else ((now - last) / 1e9f).coerceAtMost(.12f)
                 last = now
                 scene.time += dt
+                scene.drag *= 1f - (dt * .5f)
                 scene.form.approach(state, dt)
                 val want = if (state == MaskState.SPEAKING || state == MaskState.ALERT) loud else 0f
                 scene.mouth += (want - scene.mouth) * (dt * 22f).coerceAtMost(1f)
@@ -84,7 +88,15 @@ fun IronMask(state: MaskState, level: Float, modifier: Modifier) {
         }
     }
 
-    Canvas(modifier) {
+    // A sideways swipe turns the head by hand.
+    val turnable = modifier.pointerInput(Unit) {
+        detectHorizontalDragGestures { change, amount ->
+            change.consume()
+            scene.drag = (scene.drag + amount / size.width * 3f).coerceIn(-1.4f, 1.4f)
+            frame++
+        }
+    }
+    Canvas(turnable) {
         frame.let { draw(scene, state, loud) }
     }
 }
@@ -102,15 +114,21 @@ private fun DrawScope.draw(scene: Scene, state: MaskState, level: Float) {
     val deep = if (state == MaskState.ALERT || state == MaskState.ERROR) Color(0xFF5A0A14) else Color(0xFF08306B)
     val c = center
 
-    val yaw = sin(t * .7f) * .22f
+    val yaw = sin(t * .7f) * .55f + scene.drag
     val nod = sin(t * 1.1f) * .05f + if (state == MaskState.LISTENING) .07f else 0f
-    fun project(x: Float, y: Float, z: Float, a: Float, b: Float): Triple<Offset, Float, Float> {
+    fun turned(x: Float, y: Float, z: Float, a: Float, b: Float): V3 {
         val x1 = x * cos(a) + z * sin(a)
         val z1 = -x * sin(a) + z * cos(a)
-        val y1 = y * cos(b) - z1 * sin(b)
-        val z2 = y * sin(b) + z1 * cos(b)
-        val k = 4f / (4f - z2)
-        return Triple(Offset(c.x + x1 * unit * k, c.y + y1 * unit * k), z2, k)
+        return V3(x1, y * cos(b) - z1 * sin(b), y * sin(b) + z1 * cos(b))
+    }
+    // Real perspective: nearer parts are drawn larger.
+    fun screen(v: V3): Offset {
+        val k = 3.2f / (3.2f - v.z)
+        return Offset(c.x + v.x * unit * k, c.y + v.y * unit * k)
+    }
+    fun project(x: Float, y: Float, z: Float, a: Float, b: Float): Pair<Offset, Float> {
+        val v = turned(x, y, z, a, b)
+        return screen(v) to v.z
     }
 
     // dark smoke and bloom
@@ -168,26 +186,41 @@ private fun DrawScope.draw(scene: Scene, state: MaskState, level: Float) {
     // armour plates, far ones first
     val solid = ((f.mask - .35f) / .65f).coerceIn(0f, 1f)
     if (solid <= 0f) return
-    val shapes = MaskModel.plates.map { plate ->
-        val pts = plate.points.map { v -> project(v.x, v.y + MaskModel.jawDrop(plate.part, v) * scene.mouth, v.z, yaw, nod) }
+    val shapes = ArrayList<Projected>(MaskModel.faces.size)
+    for (face in MaskModel.faces) {
+        val world = face.points.map { v ->
+            val drop = MaskModel.jawDrop(face.part, v) * scene.mouth
+            turned(v.x, v.y + drop, v.z, yaw, nod)
+        }
+        // Newell's method gives a reliable normal even for thin or slightly bent faces.
+        var nx = 0f; var ny = 0f; var nz = 0f
+        for (i in world.indices) {
+            val p = world[i]; val q = world[(i + 1) % world.size]
+            nx += (p.y - q.y) * (p.z + q.z); ny += (p.z - q.z) * (p.x + q.x); nz += (p.x - q.x) * (p.y + q.y)
+        }
+        val mid = V3(
+            world.map { it.x }.average().toFloat(), world.map { it.y }.average().toFloat(), world.map { it.z }.average().toFloat()
+        )
+        // Make the normal point away from the middle of the head.
+        val core = turned(0f, 0f, -.25f, yaw, nod)
+        if (nx * (mid.x - core.x) + ny * (mid.y - core.y) + nz * (mid.z - core.z) < 0f) { nx = -nx; ny = -ny; nz = -nz }
+        val len = sqrt(nx * nx + ny * ny + nz * nz).coerceAtLeast(1e-6f)
+        if (face.shell && nz / len < -.05f) continue
+        val diffuse = ((nx * -.55f + ny * -.50f + nz * .67f) / len).coerceIn(0f, 1f)
+        val pts = world.map { screen(it) }
         val path = Path().apply {
-            pts.forEachIndexed { i, p -> if (i == 0) moveTo(p.first.x, p.first.y) else lineTo(p.first.x, p.first.y) }
+            pts.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
             close()
         }
-        // lighting from the face normal of the first triangle
-        val a = plate.points[0]; val b = plate.points[1]; val d = plate.points[2]
-        val ux = b.x - a.x; val uy = b.y - a.y; val uz = b.z - a.z
-        val vx = d.x - a.x; val vy = d.y - a.y; val vz = d.z - a.z
-        var nx = uy * vz - uz * vy; var ny = uz * vx - ux * vz; var nz = ux * vy - uy * vx
-        val len = sqrt(nx * nx + ny * ny + nz * nz).coerceAtLeast(1e-6f)
-        if (nz < 0f) { nx = -nx; ny = -ny; nz = -nz }
-        val light = ((nx * (-.45f + yaw) + ny * -.55f + nz * .70f) / len).coerceIn(0f, 1f)
-        val detail = plate.part == Part.EYE || plate.part == Part.MOUTH
-        Projected(
-            path, pts.map { it.second }.average().toFloat() + if (detail) .06f else 0f, light, plate.part,
-            Offset(pts.map { it.first.x }.average().toFloat(), pts.map { it.first.y }.average().toFloat())
+        val detail = face.part == Part.EYE || face.part == Part.MOUTH
+        shapes.add(
+            Projected(
+                path, mid.z + if (detail) .08f else 0f, diffuse, face.part,
+                Offset(pts.map { it.x }.average().toFloat(), pts.map { it.y }.average().toFloat())
+            )
         )
-    }.sortedBy { it.depth }
+    }
+    shapes.sortBy { it.depth }
 
     val steel = Color(0xFF9FD8F5)
     val shadow = Color(0xFF04101F)
@@ -209,10 +242,10 @@ private fun DrawScope.draw(scene: Scene, state: MaskState, level: Float) {
                 val base = when (s.part) {
                     Part.DARK -> mix(shadow, deep, s.light * .5f)
                     Part.CREST -> mix(deep, steel, s.light * s.light)
-                    else -> mix(shadow, mix(deep, steel, .55f), s.light)
+                    else -> mix(mix(shadow, mix(deep, steel, .55f), s.light), Color.White, s.light * s.light * s.light * s.light * .55f)
                 }
                 drawPath(s.path, base.copy(alpha = .93f * solid))
-                drawPath(s.path, main.copy(alpha = (.30f + .25f * level + .45f * (s.light * s.light * s.light)) * solid), style = Stroke(1.dp.toPx()))
+                drawPath(s.path, main.copy(alpha = (.14f + .20f * level + .40f * (s.light * s.light * s.light)) * solid), style = Stroke(1.dp.toPx()))
             }
         }
     }
