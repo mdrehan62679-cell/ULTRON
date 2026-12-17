@@ -42,7 +42,7 @@ class MaskPreviewActivity : ComponentActivity() {
                     .clickable { state = MaskState.entries[(state.ordinal + 1) % MaskState.entries.size] },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
             ) {
-                IronMask(state, if (state == MaskState.SPEAKING || state == MaskState.ALERT) .65f else .1f, Modifier.fillMaxWidth().aspectRatio(1f))
+                ParticleHologram(state, if (state == MaskState.SPEAKING || state == MaskState.ALERT) .65f else .1f, Modifier.fillMaxWidth().aspectRatio(1f))
                 Text(state.name + " • tap for next", color = Color(0xFF27D8FF))
             }
         }

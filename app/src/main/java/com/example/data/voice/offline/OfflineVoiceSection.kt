@@ -83,7 +83,7 @@ fun OfflineVoiceSection() {
             OutlinedButton({ test("Boss, aapka kaam ho gaya hai, report ready hai.", DeliveryMode.NORMAL) }) { Text("Hinglish") }
             OutlinedButton({ test("Warning, Boss. Battery critical hai, abhi charger lagaiye.", DeliveryMode.ALERT) }) { Text("Alert") }
         }
-        OutlinedButton({ com.example.v6.mask.MaskPreviewActivity.open(context) }) { Text("3D mask dekhein") }
+        OutlinedButton({ com.example.v6.mask.MaskPreviewActivity.open(context) }) { Text("3D hologram dekhein") }
         if (note.isNotBlank()) Text(note, color = Color(0xFFFFC46B), fontSize = 12.sp)
     }
 }

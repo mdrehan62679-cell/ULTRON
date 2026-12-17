@@ -13,7 +13,7 @@ import com.example.v6.CoreState
 import kotlinx.coroutines.delay
 
 /**
- * The mask wired to the real voice: it speaks only while audio is really playing, forms the
+ * The hologram wired to the real voice: it speaks only while audio is really playing, forms the
  * globe while the answer is being prepared, and returns to the mask before resting.
  */
 @Composable
@@ -30,12 +30,12 @@ fun VoiceMask(state: CoreState, micLevel: Float, modifier: Modifier) {
     }
     var shown by remember { mutableStateOf(target) }
     LaunchedEffect(target) {
-        // Response complete: show the mask again for a moment, then settle into the idle core.
+        // Response complete: show the open cloud again for a moment, then settle into the idle core.
         if (target == MaskState.IDLE && shown != MaskState.IDLE) {
             shown = MaskState.LISTENING
             delay(1800)
         }
         shown = target
     }
-    IronMask(shown, if (speaking) playback else micLevel, modifier)
+    ParticleHologram(shown, if (speaking) playback else micLevel, modifier)
 }
