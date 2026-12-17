@@ -201,6 +201,7 @@ fun UltronHomeScreen(
                             SpeechEngineKind.ELEVENLABS -> "ElevenLabs"
                             SpeechEngineKind.FREE_ONLINE -> "Free voice"
                             SpeechEngineKind.DEVICE_TTS -> "Device TTS"
+                            SpeechEngineKind.OFFLINE_NEURAL -> "Offline voice"
                         }
                     }",
                     style = MaterialTheme.typography.labelSmall,
