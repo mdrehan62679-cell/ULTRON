@@ -190,7 +190,7 @@ class ElevenLabsVoiceEngine(
         // Primary: the neural voice on this phone. No internet, no credits.
         if (OfflineVoicePrefs.enabled(context)) {
             if (OfflineVoiceModel.isReady(context)) {
-                speakOffline(clean, voiceId, preferHindiLocale)
+                speakOffline(clean, studioVoice, preferHindiLocale)
                 return
             }
             _outputState.value = _outputState.value.copy(statusMessage = "Offline voice abhi download nahi hui")
@@ -198,7 +198,7 @@ class ElevenLabsVoiceEngine(
         speakOnline(clean, studioVoice, preferHindiLocale)
     }
 
-    private fun speakOffline(clean: String, voiceId: String, preferHindiLocale: Boolean) {
+    private fun speakOffline(clean: String, studioVoice: String, preferHindiLocale: Boolean) {
         _outputState.value = VoiceOutputState(
             isSynthesizing = true, engineKind = SpeechEngineKind.OFFLINE_NEURAL, statusMessage = "Offline voice…"
         )
@@ -219,7 +219,12 @@ class ElevenLabsVoiceEngine(
             override fun onError(message: String) {
                 if (mine != offlineTurn) return
                 lastError = "Offline voice error: ${message.take(80)}"
-                _outputState.value = _outputState.value.copy(isSpeaking = false, isSynthesizing = false, statusMessage = lastError)
+                _outputState.value = _outputState.value.copy(isSynthesizing = true, isSpeaking = false, statusMessage = lastError)
+                meterScope.launch {
+                    if (mine != offlineTurn) return@launch
+                    speakOnline(clean, studioVoice, preferHindiLocale)
+                    lastError = "Offline voice error: ${message.take(80)}"
+                }
             }
         })
         // Mirror the real playback loudness for screens that watch this engine.

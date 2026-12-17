@@ -15,6 +15,9 @@ object PromptRules {
     private val hinglish = Regex(
         "(?i)\\b(karo|kar|karna|do|banao|bana|batao|likho|likh|samjhao|dikhao|nikalo|dhundo|chahiye|mujhe|mera|meri|mere|kya|kaise|kyun|liye|wala|wali|hai|hain)\\b"
     )
+    private val making = Regex(
+        "(?i)\\b(banao|bana|banado|banana|banwa|likho|likh|taiyar|research|report|ppt|presentation|notes|resume|design|document|pdf|email|assignment)\\b|बना|लिख|तैयार"
+    )
     private val chatter = Regex(
         "(?i)^(ultron |boss )?(hi|hello|hey|salam|assalamualaikum|thanks|thank you|shukriya|ok|okay|theek hai|thik hai|accha|acha|haan|han|ha|nahi|no|yes|bas|stop|ruko|chup|हाँ|हां|नहीं|ठीक है|अच्छा|शुक्रिया|बस|रुको)[ .!।]*$"
     )
@@ -23,6 +26,7 @@ object PromptRules {
         val t = text.trim()
         if (t.length > 300 || chatter.matches(t) || Approval.isApproval(t)) return false
         if (t.split(Regex("\\s+")).size < 2 || Secrets.looksSensitive(t)) return false
+        if (!making.containsMatchIn(t)) return false
         return t.any { it in 'ऀ'..'ॿ' } || hinglish.containsMatchIn(t)
     }
 

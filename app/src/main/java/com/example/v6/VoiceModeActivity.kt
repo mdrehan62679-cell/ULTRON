@@ -117,6 +117,7 @@ class VoiceModeActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         VoiceSession.active.value = true
+        com.example.data.voice.offline.OfflineVoiceEngine.warmUp(this)
         if (state == VoiceState.ENDED) return
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             micPermission.launch(Manifest.permission.RECORD_AUDIO)
@@ -176,7 +177,7 @@ class VoiceModeActivity : ComponentActivity() {
         else SpeechRecognizer.createSpeechRecognizer(this)
         recognizer = r
         r.setRecognitionListener(listener)
-        val silence = 900L
+        val silence = 600L
         r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, settings.speechLanguage.localeTag)

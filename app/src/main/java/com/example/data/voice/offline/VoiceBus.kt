@@ -8,6 +8,18 @@ object VoiceBus {
     val level = MutableStateFlow(0f)
     val alert = MutableStateFlow(false)
 
+    @Volatile private var askedAt = 0L
+
+    /** Called when the Boss has finished speaking. */
+    fun asked() { askedAt = System.currentTimeMillis() }
+
+    /** Milliseconds from the question to now, once per question. */
+    fun takeWait(): Long {
+        val at = askedAt
+        askedAt = 0
+        return if (at == 0L) 0 else System.currentTimeMillis() - at
+    }
+
     fun quiet() {
         speaking.value = false
         level.value = 0f

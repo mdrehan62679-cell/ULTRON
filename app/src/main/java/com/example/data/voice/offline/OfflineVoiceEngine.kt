@@ -36,6 +36,8 @@ import java.util.concurrent.Executors
  */
 object OfflineVoiceEngine {
     private const val TAG = "UltronVoice"
+    /** Fewer refinement steps give the first sound sooner. */
+    private const val STEPS = 5
     private const val IDLE_RELEASE_MS = 5 * 60_000L
 
     /** One thread owns the native model, so it is never used and freed at the same time. */
@@ -89,6 +91,17 @@ object OfflineVoiceEngine {
         return job
     }
 
+    /** Loads the model ahead of the first answer, so that answer does not wait for it. */
+    fun warmUp(context: Context) {
+        val app = context.applicationContext
+        if (!OfflineVoicePrefs.enabled(app) || !OfflineVoiceModel.isReady(app)) return
+        watchMemory(app)
+        scope.launch(model) {
+            runCatching { load(app) }.onFailure { Log.e(TAG, "Voice warm-up failed", it) }
+            scheduleRelease()
+        }
+    }
+
     private fun load(c: Context): OfflineTts {
         tts?.let { return it }
         val started = SystemClock.elapsedRealtime()
@@ -105,7 +118,7 @@ object OfflineVoiceEngine {
                     unicodeIndexer = p("unicode_indexer.bin"),
                     voiceStyle = p("voice.bin")
                 ),
-                numThreads = 2
+                numThreads = if (Runtime.getRuntime().availableProcessors() >= 8) 4 else 2
             )
         )
         return OfflineTts(assetManager = null, config = config).also {
@@ -127,14 +140,20 @@ object OfflineVoiceEngine {
         launch(model) {
             val engine = load(c)
             val sid = OfflineVoicePrefs.speaker(c).coerceIn(0, maxOf(0, engine.numSpeakers() - 1))
-            for (chunk in SpeechText.chunks(text)) {
+            for (chunk in SpeechText.quickStart(SpeechText.chunks(text))) {
                 ensureActive()
                 val (spoken, lang) = SpeechText.prepare(chunk)
                 val t0 = SystemClock.elapsedRealtime()
+                // A real class, not a lambda: the native library calls invoke(FloatArray) by its exact signature.
+                val job = coroutineContext
+                val keepGoing = object : Function1<FloatArray, Int> {
+                    override fun invoke(p1: FloatArray): Int = if (job.isActive) 1 else 0
+                }
                 val audio = engine.generateWithConfigAndCallback(
                     spoken,
-                    GenerationConfig(sid = sid, speed = speed, numSteps = 8, extra = mapOf("lang" to lang))
-                ) { if (isActive) 1 else 0 }
+                    GenerationConfig(sid = sid, speed = speed, numSteps = STEPS, extra = mapOf("lang" to lang)),
+                    keepGoing
+                )
                 ensureActive()
                 synthMs += SystemClock.elapsedRealtime() - t0
                 val rate = (audio.sampleRate * pitch).toInt()
@@ -154,6 +173,8 @@ object OfflineVoiceEngine {
                 val latency = SystemClock.elapsedRealtime() - asked
                 val memory = Debug.MemoryInfo().also { Debug.getMemoryInfo(it) }.totalPss / 1024
                 metrics = "Pehli awaaz: $latency ms • App RAM: $memory MB"
+                val waited = VoiceBus.takeWait()
+                if (waited > 0) metrics = "Jawab ${"%.1f".format(waited / 1000f)} s mein • $metrics"
                 VoiceBus.alert.value = mode == DeliveryMode.ALERT
                 listener.onStart()
             }

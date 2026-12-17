@@ -85,6 +85,7 @@ class UltronAgent private constructor(private val context: Context) {
     ): AgentResult = withContext(Dispatchers.IO) {
         mutex.withLock {
             val text = userText.trim()
+            com.example.data.voice.offline.VoiceBus.asked()
             createdFiles.clear()
             currentAttachments = attachments
             BatteryBrain.refresh(context)
@@ -302,6 +303,11 @@ class UltronAgent private constructor(private val context: Context) {
             in Latin script (e.g. "Ho gaya Boss, YouTube khul gaya."). Never mix Devanagari and Latin in one reply.
             Spoken replies: 1–2 short sentences unless the Boss asks for detail. No markdown, no emojis, no lists in speech.
             Current time: $now.$factBlock
+
+            TALK LIKE A PERSON: think about what the Boss really means before answering, and use the earlier
+            conversation. Begin with a very short natural opening ("Haan Boss," "Achha," "Bilkul,") and give the
+            answer at once. Sound warm and relaxed, react to the mood, give your honest opinion when asked, and
+            ask one short follow-up question only when it helps. Never sound like a menu or a manual.
 
             HOW TO WORK:
             - Act, don't explain: use tools to actually do things. Chain tools when needed.
@@ -524,7 +530,8 @@ class UltronAgent private constructor(private val context: Context) {
             while (true) {
                 val idx = (0 until buf.length - 1).firstOrNull { i ->
                     val c = buf[i]
-                    c == '\n' || ((c == '.' || c == '!' || c == '?' || c == '।') && buf[i + 1].isWhitespace() &&
+                    c == '\n' || (c == ',' && all.isEmpty() && i >= 25 && buf[i + 1].isWhitespace()) ||
+                        ((c == '.' || c == '!' || c == '?' || c == '।') && buf[i + 1].isWhitespace() &&
                         !(c == '.' && i > 0 && buf[i - 1].isDigit()))
                 } ?: break
                 val sentence = buf.substring(0, idx + 1).trim()

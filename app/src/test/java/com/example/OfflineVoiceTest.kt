@@ -28,6 +28,12 @@ class OfflineVoiceTest {
         assertEquals(text, chunks.joinToString(" "))
     }
 
+    @Test fun longFirstSentenceStartsAtAComma() {
+        val pieces = SpeechText.quickStart(listOf("Haan Boss, main dekh raha hoon, aaj ka mausam saaf rahega aur shaam ko halki hawa chalegi."))
+        assertEquals(2, pieces.size)
+        assertTrue(pieces[0].endsWith(","))
+    }
+
     @Test fun deliveryModes() {
         assertEquals(DeliveryMode.ALERT, SpeechText.modeFor("Warning: battery critical"))
         assertEquals(DeliveryMode.COMMAND, SpeechText.modeFor("Ho gaya Boss."))

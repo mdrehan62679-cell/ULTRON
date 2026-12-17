@@ -66,6 +66,14 @@ object SpeechText {
         return out
     }
 
+    /** Splits a long first piece at a comma, so speaking can begin while the rest is prepared. */
+    fun quickStart(pieces: List<String>): List<String> {
+        val first = pieces.firstOrNull() ?: return pieces
+        if (first.length <= 60) return pieces
+        val cut = (20..60).lastOrNull { first[it] == ',' || first[it] == ';' || first[it] == ':' } ?: return pieces
+        return listOf(first.substring(0, cut + 1), first.substring(cut + 1).trim()) + pieces.drop(1)
+    }
+
     private val alertWords = Regex(
         "\\b(alert|warning|danger|emergency|critical|urgent|khatra|savdhan)\\b|खतरा|सावधान|चेतावनी", RegexOption.IGNORE_CASE
     )

@@ -86,6 +86,9 @@ class MainActivity : ComponentActivity() {
             window.decorView.postDelayed({ com.example.v6.mask.MaskPreviewActivity.open(this, name) }, 2500)
         }
         com.example.data.voice.offline.OfflineVoiceModel.autoDownload(applicationContext)
+        if (intent?.getBooleanExtra("ultron_voice_test", false) == true) {
+            com.example.data.voice.offline.VoiceSelfTest.run(applicationContext)
+        }
         if (intent?.getBooleanExtra("ultron_demo_overlay", false) == true) {
             window.decorView.postDelayed({ startActivity(
                 android.content.Intent(this, com.example.agent.UltronOverlayActivity::class.java)

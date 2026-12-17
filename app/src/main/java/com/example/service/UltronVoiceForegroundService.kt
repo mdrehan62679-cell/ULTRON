@@ -254,8 +254,8 @@ class UltronVoiceForegroundService : Service() {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, localeTag())
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1000L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 800L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 700L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 600L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 700L)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
             if (ApiKeys.offline) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
@@ -365,6 +365,7 @@ class UltronVoiceForegroundService : Service() {
     // ---------------- assistant flow ----------------
 
     private fun onWake(rest: String) {
+        com.example.data.voice.offline.OfflineVoiceEngine.warmUp(this)
         mode = Mode.BUSY
         runCatching { recognizer?.cancel() }
         voice.interrupt()

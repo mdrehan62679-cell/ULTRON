@@ -129,6 +129,8 @@ object AiProviders {
 
     /** The last model that answered — tried first so we never waste a round-trip on a 404 model again. */
     @Volatile var workingModel: String = ""
+    /** The last quick model that answered a conversation. */
+    @Volatile private var chatModel: String = ""
 
     /** Gemini 3.8 Flash first (newest Flash), then cheaper/free fallbacks. */
     fun geminiModels(): List<String> =
@@ -137,7 +139,7 @@ object AiProviders {
 
     /** For spoken conversation: the light, quickest models first, then the usual list. */
     fun geminiChatModels(): List<String> =
-        (listOf("gemini-3.5-flash-lite", "gemini-3.1-flash-lite") + geminiModels()).distinct()
+        (listOf(chatModel, "gemini-3.5-flash-lite", "gemini-3.1-flash-lite") + geminiModels()).filter { it.isNotBlank() }.distinct()
 
     /** Strongest models first, for heavy jobs (slides, apps, research). */
     fun geminiSmartModels(): List<String> =
@@ -222,6 +224,7 @@ object AiProviders {
             }
             if (ok) {
                 workingModel = m
+                if (fast && m.contains("lite")) chatModel = m
                 val cand = JSONObject().put("content", JSONObject().put("role", "model").put("parts", JSONArray(parts)))
                 grounding?.let { cand.put("groundingMetadata", it) }
                 return JSONObject().put("candidates", JSONArray().put(cand))
