@@ -38,6 +38,13 @@ new logo, holographic core and dashboard strip.
 - Smart prompt: a short Hindi or Hinglish request is first turned into a detailed task (shown as "Samjha: ..."), with the Boss's own
   words taking precedence. Instant phone commands skip it. Switch in V6 Hub > Voice. Not yet tested with a real key.
 
+## Added in 6.4
+- Honest limits: a request may use up to 12 tool rounds (was 7). If it still is not finished, ULTRON says so, lists the last steps and keeps the task in the journal ("resume task") instead of saying "Ho gaya".
+- Failed steps are named in the reply, so "done" is never shown over an error.
+- Work rules in the prompt: split a multi-part request into parts, do all of them, check each against tool results, change no names, numbers or recipients.
+- No-key fallback: with no cloud key, or when every cloud brain fails, an installed offline model (.litertlm) answers. It still has no phone tools.
+- Not tested: all of the above was written without a local build; CI must compile it. Offline model quality is far below ChatGPT Astra, and no on-phone model matches it.
+
 ## Not done or partial
 - Offline AI needs a model file you download; not tested with any model.
 - Capability tags come from provider flags and model names, not from testing each model.
