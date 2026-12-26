@@ -128,11 +128,8 @@ jobs:
             mkdir -p shots
             adb install -r -g ULTRON-emulator.apk
             adb logcat -c
-            # Video and stills of the opening animation
-            adb shell screenrecord --time-limit 12 /sdcard/boot.mp4 & sleep 1
-            adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity
-            for i in 1 2 3 4 5 6 ; do sleep 1 ; adb exec-out screencap -p > shots/0_boot_$i.png ; done
-            sleep 8 ; adb pull /sdcard/boot.mp4 shots/0_boot.mp4 || true
+            # Video of the opening animation (one line: each script line runs in its own shell)
+            adb shell screenrecord --time-limit 14 /sdcard/boot.mp4 >/dev/null 2>&1 & sleep 3 ; adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity ; sleep 15 ; adb pull /sdcard/boot.mp4 shots/0_boot.mp4 || true
             adb shell am force-stop com.aistudio.ultron.kxvqzm
             adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity ; sleep 12 ; adb exec-out screencap -p > shots/1_paywall.png
             adb shell am force-stop com.aistudio.ultron.kxvqzm
