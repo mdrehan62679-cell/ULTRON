@@ -140,7 +140,7 @@ private fun HoloOverlay(state: AssistantState, onDismiss: () -> Unit, onMic: () 
                     AssistantPhase.SPEAKING -> "R E S P O N D I N G"
                     else -> "U L T R O N"
                 },
-                color = Holo.Cyan, fontSize = 12.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold
+                color = if (state.phase == AssistantPhase.SPEAKING) Color(0xFFFF2B3D) else Holo.Cyan, fontSize = 12.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.height(14.dp))
             Column(

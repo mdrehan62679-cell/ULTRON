@@ -136,13 +136,15 @@ private fun DrawScope.draw(field: Field, state: MaskState) {
     val unit = size.minDimension / 2.9f
     val alarm = state == MaskState.ALERT || state == MaskState.ERROR
     val thinking = state == MaskState.THINKING
+    // Red while ULTRON's voice is really playing.
+    val red = alarm || state == MaskState.SPEAKING
     val main = when {
-        alarm -> Color(0xFFFF3348)
+        red -> Color(0xFFFF3348)
         thinking -> Color(0xFF6E8BFF)
         else -> Color(0xFF1FD6FF)
     }
-    val hot = if (alarm) Color(0xFFFFC2C8) else Color(0xFFD6F8FF)
-    val accent = if (alarm) Color(0xFFFF8A3D) else Color(0xFF9B6BFF)
+    val hot = if (red) Color(0xFFFFC2C8) else Color(0xFFD6F8FF)
+    val accent = if (red) Color(0xFFFF8A3D) else Color(0xFF9B6BFF)
 
     // The whole cloud trembles with the voice.
     val shake = v * unit * .055f

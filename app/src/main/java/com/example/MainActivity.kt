@@ -21,7 +21,10 @@ import kotlinx.coroutines.launch
 import com.example.ui.theme.UltronTheme
 
 class MainActivity : ComponentActivity() {
-    companion object { private var unlockedThisRun = false }
+    companion object {
+        private var unlockedThisRun = false
+        private var booted = false
+    }
 
 
     private val viewModel: UltronViewModel by viewModels()
@@ -114,10 +117,17 @@ class MainActivity : ComponentActivity() {
                 var unlocked by androidx.compose.runtime.remember {
                     androidx.compose.runtime.mutableStateOf(com.example.license.License.isUnlocked(this))
                 }
-                if (unlocked) {
-                    UltronApp(viewModel = viewModel)
-                } else {
-                    com.example.license.PaywallScreen(onUnlocked = { unlocked = true })
+                var booting by androidx.compose.runtime.remember {
+                    androidx.compose.runtime.mutableStateOf(!booted)
+                }
+                androidx.compose.foundation.layout.Box {
+                    if (unlocked) {
+                        UltronApp(viewModel = viewModel)
+                    } else {
+                        com.example.license.PaywallScreen(onUnlocked = { unlocked = true })
+                    }
+                    // Opening animation, once per app start. Tap to skip.
+                    if (booting) com.example.ui.BootAnimation { booting = false; booted = true }
                 }
             }
         }

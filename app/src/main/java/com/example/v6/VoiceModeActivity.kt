@@ -387,7 +387,7 @@ class VoiceModeActivity : ComponentActivity() {
                     VoiceState.PAUSED -> "Paused"
                     else -> "Voice mode"
                 },
-                color = Color(0xFF22E3FF), fontSize = 15.sp, fontWeight = FontWeight.Bold
+                color = if (state == VoiceState.SPEAKING) Color(0xFFFF2B3D) else Color(0xFF22E3FF), fontSize = 15.sp, fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.weight(0.5f))
             com.example.v6.mask.VoiceMask(

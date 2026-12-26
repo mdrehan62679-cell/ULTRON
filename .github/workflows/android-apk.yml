@@ -7,6 +7,7 @@ on:
       - main
       - agency-agents-team
       - v6-battery-voice
+      - v8-boot-red-selflearn
 
 permissions:
   contents: write
@@ -69,7 +70,7 @@ jobs:
           fi
 
       - name: Unit tests
-        run: gradle --no-daemon testDebugUnitTest --tests com.example.V6BehaviourTest --tests com.example.V6LogicTest --tests com.example.SimulationIntentTest --tests com.example.OfflineVoiceTest --tests com.example.ResearchGuardTest
+        run: gradle --no-daemon testDebugUnitTest --tests com.example.V6BehaviourTest --tests com.example.V6LogicTest --tests com.example.SimulationIntentTest --tests com.example.OfflineVoiceTest --tests com.example.ResearchGuardTest --tests com.example.SelfLearningTest
 
       - name: Build APK
         run: gradle --no-daemon assembleDebug
@@ -127,6 +128,12 @@ jobs:
             mkdir -p shots
             adb install -r -g ULTRON-emulator.apk
             adb logcat -c
+            # Video and stills of the opening animation
+            adb shell screenrecord --time-limit 12 /sdcard/boot.mp4 & sleep 1
+            adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity
+            for i in 1 2 3 4 5 6 ; do sleep 1 ; adb exec-out screencap -p > shots/0_boot_$i.png ; done
+            sleep 8 ; adb pull /sdcard/boot.mp4 shots/0_boot.mp4 || true
+            adb shell am force-stop com.aistudio.ultron.kxvqzm
             adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity ; sleep 12 ; adb exec-out screencap -p > shots/1_paywall.png
             adb shell am force-stop com.aistudio.ultron.kxvqzm
             adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --es ultron_test_code 7HJW-HQDX-UMHC ; sleep 12 ; adb exec-out screencap -p > shots/2_home_unlocked.png

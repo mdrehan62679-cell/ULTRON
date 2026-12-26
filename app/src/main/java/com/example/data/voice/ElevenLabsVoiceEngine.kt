@@ -150,6 +150,7 @@ class ElevenLabsVoiceEngine(
                 tts?.setSpeechRate(0.98f)
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {
+                        VoiceBus.speaking.value = true
                         _outputState.value = _outputState.value.copy(
                             isSpeaking = true,
                             isSynthesizing = false
@@ -157,6 +158,7 @@ class ElevenLabsVoiceEngine(
                     }
 
                     override fun onDone(utteranceId: String?) {
+                        VoiceBus.quiet()
                         _outputState.value = _outputState.value.copy(
                             isSpeaking = false,
                             isSynthesizing = false
@@ -165,6 +167,7 @@ class ElevenLabsVoiceEngine(
 
                     @Deprecated("Deprecated in Java")
                     override fun onError(utteranceId: String?) {
+                        VoiceBus.quiet()
                         _outputState.value = _outputState.value.copy(
                             isSpeaking = false,
                             isSynthesizing = false
@@ -511,7 +514,7 @@ class ElevenLabsVoiceEngine(
     fun interrupt() {
         offlineJob?.cancel()
         offlineJob = null
-        if (mediaPlayer != null) VoiceBus.quiet()
+        if (mediaPlayer != null || tts?.isSpeaking == true) VoiceBus.quiet()
         releasePlayer()
         tts?.stop()
         _outputState.value = _outputState.value.copy(

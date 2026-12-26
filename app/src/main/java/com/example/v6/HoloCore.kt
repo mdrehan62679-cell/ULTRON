@@ -49,7 +49,7 @@ fun HoloCore(state: CoreState, level: Float, modifier: Modifier) {
         CoreState.IDLE -> Color(0xFF22E3FF)
         CoreState.LISTENING -> Color(0xFF35F2C0)
         CoreState.THINKING -> Color(0xFF9B7CFF)
-        CoreState.SPEAKING -> Color(0xFF4FC3FF)
+        CoreState.SPEAKING -> Color(0xFFFF2B3D)
         CoreState.ERROR -> Color(0xFFFF5470)
         CoreState.OFFLINE -> Color(0xFF7D8AA0)
     }
