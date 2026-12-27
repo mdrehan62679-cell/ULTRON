@@ -96,10 +96,10 @@ class UltronAgent private constructor(private val context: Context) {
     ): AgentResult = withContext(Dispatchers.IO) {
         mutex.withLock {
             untrustedSeen = attachments.isNotEmpty()
-            approvalSaid = Regex("\\b(approve|approved|manzoor)\\b|अप्रूव", RegexOption.IGNORE_CASE).containsMatchIn(text)
+            approvalSaid = Regex("\\b(approve|approved|manzoor)\\b|अप्रूव", RegexOption.IGNORE_CASE).containsMatchIn(userText)
             recalledNotes = if (PrivateMode.isOn(context)) "" else runCatching {
                 com.example.data.local.UltronRepository(com.example.data.local.UltronDatabase.getInstance(context))
-                    .recallMemories(text, topK = 5).joinToString("") { "\n- " + it.memory.content.take(300) }
+                    .recallMemories(userText, topK = 5).joinToString("") { "\n- " + it.memory.content.take(300) }
             }.getOrDefault("")
             val text = userText.trim()
             com.example.data.voice.offline.VoiceBus.asked()
