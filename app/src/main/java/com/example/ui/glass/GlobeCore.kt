@@ -94,7 +94,7 @@ fun GlobeCore(state: MaskState, level: Float, modifier: Modifier) {
         // Body
         drawCircle(
             Brush.radialGradient(
-                listOf(Color(0xFF05061A), Color(0xFF0B1033), Color(0xFF26346E)),
+                listOf(Color(0xFF02030E), Color(0xFF070B24), Color(0xFF18234F)),
                 center = Offset(c.x - r * .12f, c.y - r * .05f), radius = r * 1.12f
             ), r, c
         )
@@ -105,23 +105,30 @@ fun GlobeCore(state: MaskState, level: Float, modifier: Modifier) {
                 if (depth <= 0f) continue
                 val at = Offset(c.x + r * sin(lon) * cos(p[1]), c.y + r * sin(p[1]))
                 val s = r * p[2] * (.45f + .55f * sqrt(depth))
-                drawCircle(
-                    Brush.radialGradient(listOf(Color(0xFF6E8BE0).copy(alpha = p[3] * 2f), Color.Transparent), at, s * 1.6f),
-                    s * 1.6f, at
-                )
+                // Rocky facets: an irregular polygon, flattened towards the edge of the sphere.
+                val facet = Path()
+                for (k in 0 until 7) {
+                    val angle = k * .8976f + p[0]
+                    val reach = s * (1.1f + .55f * sin(k * 2.7f + p[1] * 9f))
+                    val x = at.x + cos(angle) * reach * (.35f + .65f * depth)
+                    val y = at.y + sin(angle) * reach
+                    if (k == 0) facet.moveTo(x, y) else facet.lineTo(x, y)
+                }
+                facet.close()
+                drawPath(facet, Color(0xFF5F7FD6).copy(alpha = p[3] * 1.5f * depth))
             }
-            // Lit edges: ice from the upper right, violet or warm from below.
+            // Lit edges: ice from the upper right, violet or warm from below. The middle stays dark.
             drawCircle(
-                Brush.radialGradient(listOf(Color.Transparent, Color.Transparent, cool.copy(alpha = .9f)),
-                    center = Offset(c.x - r * .22f, c.y + r * .16f), radius = r * 1.3f), r, c
+                Brush.radialGradient(0f to Color.Transparent, .68f to Color.Transparent, 1f to cool.copy(alpha = .85f),
+                    center = Offset(c.x - r * .2f, c.y + r * .14f), radius = r * 1.26f), r, c
             )
             drawCircle(
-                Brush.radialGradient(listOf(Color.Transparent, Color.Transparent, warm.copy(alpha = .95f)),
-                    center = Offset(c.x + r * .14f, c.y - r * .28f), radius = r * 1.32f), r, c
+                Brush.radialGradient(0f to Color.Transparent, .68f to Color.Transparent, 1f to warm.copy(alpha = .9f),
+                    center = Offset(c.x + r * .12f, c.y - r * .24f), radius = r * 1.28f), r, c
             )
             // Glass reflection
             drawOval(
-                Brush.verticalGradient(listOf(Color(0x40FFFFFF), Color.Transparent), box.top, c.y - r * .35f),
+                Brush.verticalGradient(listOf(Color(0x1CFFFFFF), Color.Transparent), box.top, c.y - r * .35f),
                 Offset(c.x - r * .55f, box.top + r * .06f), Size(r * 1.1f, r * .55f)
             )
         }
