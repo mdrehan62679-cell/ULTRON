@@ -7,7 +7,6 @@ on:
       - main
       - agency-agents-team
       - v6-battery-voice
-      - neural-core
 
 permissions:
   contents: write
