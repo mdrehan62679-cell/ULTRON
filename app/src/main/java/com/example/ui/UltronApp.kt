@@ -72,7 +72,7 @@ fun UltronApp(viewModel: UltronViewModel, startScreen: String? = null) {
     val snackbarHostState = remember { SnackbarHostState() }
     val connectionStatus by viewModel.connectionStatus.collectAsStateWithLifecycle()
     var showConnect by remember { mutableStateOf(false) }
-    var connectAutoShown by remember { mutableStateOf(false) }
+    var connectAutoShown by remember { mutableStateOf(startScreen != null) }
 
     // First launch (or keys removed): open the Connect screen automatically.
     LaunchedEffect(settings.loaded, settings.hasGemini) {
