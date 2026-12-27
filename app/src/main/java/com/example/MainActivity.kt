@@ -46,6 +46,26 @@ class MainActivity : ComponentActivity() {
             runCatching { com.example.data.local.UltronPreferencesRepository(applicationContext).sealStoredKeys() }
         }
 
+        // Test hooks exist only in the emulator build. Other apps can start this activity,
+        // so phone builds must never act on these extras.
+        if (BuildConfig.TEST_HOOKS) runTestHooks()
+        com.example.data.voice.offline.OfflineVoiceModel.autoDownload(applicationContext)
+        setContent {
+            UltronTheme {
+                var unlocked by androidx.compose.runtime.remember {
+                    androidx.compose.runtime.mutableStateOf(com.example.license.License.isUnlocked(this))
+                }
+                if (unlocked) {
+                    UltronApp(viewModel = viewModel)
+                } else {
+                    com.example.license.PaywallScreen(onUnlocked = { unlocked = true })
+                }
+            }
+        }
+    }
+
+    /** Used by the automated emulator run; see the workflow file. */
+    private fun runTestHooks() {
         // Test hooks used by the automated emulator run (owner code is required, so no bypass).
         intent?.getStringExtra("ultron_test_code")?.let { com.example.license.License.redeem(this, it) }
         intent?.getStringExtra("ultron_test_command")?.let { cmd ->
@@ -85,7 +105,6 @@ class MainActivity : ComponentActivity() {
         intent?.getStringExtra("ultron_demo_mask")?.let { name ->
             window.decorView.postDelayed({ com.example.v6.mask.MaskPreviewActivity.open(this, name) }, 2500)
         }
-        com.example.data.voice.offline.OfflineVoiceModel.autoDownload(applicationContext)
         if (intent?.getBooleanExtra("ultron_voice_test", false) == true) {
             com.example.data.voice.offline.VoiceSelfTest.run(applicationContext)
         }
@@ -108,18 +127,6 @@ class MainActivity : ComponentActivity() {
         }
         if (intent?.getBooleanExtra("ultron_open_voice", false) == true) {
             window.decorView.postDelayed({ com.example.v6.VoiceModeActivity.open(this) }, 2500)
-        }
-        setContent {
-            UltronTheme {
-                var unlocked by androidx.compose.runtime.remember {
-                    androidx.compose.runtime.mutableStateOf(com.example.license.License.isUnlocked(this))
-                }
-                if (unlocked) {
-                    UltronApp(viewModel = viewModel)
-                } else {
-                    com.example.license.PaywallScreen(onUnlocked = { unlocked = true })
-                }
-            }
         }
     }
 

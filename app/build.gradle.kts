@@ -21,6 +21,9 @@ android {
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
+    // True only for the emulator test build (-PtestHooks).
+    buildConfigField("boolean", "TEST_HOOKS", project.hasProperty("testHooks").toString())
+
     // The downloadable APK is for phones only; the emulator build keeps every processor type.
     if (project.hasProperty("phoneOnly")) ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
   }

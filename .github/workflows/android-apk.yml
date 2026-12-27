@@ -7,6 +7,7 @@ on:
       - main
       - agency-agents-team
       - v6-battery-voice
+      - fix/lock-test-hooks
 
 permissions:
   contents: write
@@ -72,7 +73,7 @@ jobs:
         run: gradle --no-daemon testDebugUnitTest --tests com.example.V6BehaviourTest --tests com.example.V6LogicTest --tests com.example.SimulationIntentTest --tests com.example.OfflineVoiceTest --tests com.example.ResearchGuardTest
 
       - name: Build APK
-        run: gradle --no-daemon assembleDebug
+        run: gradle --no-daemon assembleDebug -PtestHooks
 
       - name: Rename APK
         run: cp app/build/outputs/apk/debug/*.apk ULTRON-emulator.apk
