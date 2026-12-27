@@ -39,11 +39,16 @@ object BargeInMonitor {
             record.startRecording()
             val buffer = ShortArray(FRAME)
             val detector = BargeInDetector(sensitivity)
+            var waited = 0
+            var started = false
             while (currentCoroutineContext().isActive) {
                 val n = record.read(buffer, 0, FRAME)
                 if (n <= 0) break
                 var sum = 0.0
                 for (i in 0 until n) sum += buffer[i].toDouble() * buffer[i]
+                // Calibrate against ULTRON's own audio, not the silence before it starts (waits at most 1.5 s).
+                if (com.example.data.voice.offline.VoiceBus.speaking.value) started = true
+                if (!started && waited++ < 50) continue
                 if (detector.feed(sqrt(sum / n))) return@withContext true
             }
             false

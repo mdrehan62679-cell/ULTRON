@@ -62,6 +62,17 @@ class UltronAgent private constructor(private val context: Context) {
     val memory = MemoryStore(context)
     private val turns: MutableList<Pair<String, String>> = memory.loadTurns()
     private val mutex = Mutex()
+
+    /** True once outside text (mail, notifications, web, files) reached the model in this request. */
+    @Volatile private var untrustedSeen = false
+    @Volatile private var approvalSaid = false
+    @Volatile private var recalledNotes = ""
+    private val outsideTextTools = setOf(
+        "read_notifications", "read_gmail", "research", "browser_open", "browser_click", "browser_type", "news",
+        "search_notes", "vault_search", "paper_search", "chat_history", "notification_summary", "read_image_text",
+        "open_document", "ask_expert", "resume_task"
+    )
+    private val guardedTools = setOf("make_call", "n8n_trigger", "agency_approve", "remember_fact", "forget_fact")
     private val createdFiles: MutableList<CreatedFile> = java.util.Collections.synchronizedList(mutableListOf())
     @Volatile private var currentAttachments: List<ChatAttachment> = emptyList()
 
@@ -84,6 +95,12 @@ class UltronAgent private constructor(private val context: Context) {
         attachments: List<ChatAttachment> = emptyList()
     ): AgentResult = withContext(Dispatchers.IO) {
         mutex.withLock {
+            untrustedSeen = attachments.isNotEmpty()
+            approvalSaid = Regex("\\b(approve|approved|manzoor)\\b|अप्रूव", RegexOption.IGNORE_CASE).containsMatchIn(text)
+            recalledNotes = if (PrivateMode.isOn(context)) "" else runCatching {
+                com.example.data.local.UltronRepository(com.example.data.local.UltronDatabase.getInstance(context))
+                    .recallMemories(text, topK = 5).joinToString("") { "\n- " + it.memory.content.take(300) }
+            }.getOrDefault("")
             val text = userText.trim()
             com.example.data.voice.offline.VoiceBus.asked()
             createdFiles.clear()
@@ -295,7 +312,8 @@ class UltronAgent private constructor(private val context: Context) {
     private fun systemPrompt(): String {
         val now = SimpleDateFormat("EEEE, d MMMM yyyy, h:mm a", Locale.ENGLISH).format(Date())
         val facts = memory.facts()
-        val factBlock = if (facts.isEmpty()) "" else "\nWhat you know about the Boss (long-term memory):\n- " + facts.takeLast(60).joinToString("\n- ")
+        val saved = if (facts.isEmpty()) "" else "\nWhat you know about the Boss (long-term memory):\n- " + facts.takeLast(60).joinToString("\n- ")
+        val factBlock = if (recalledNotes.isBlank()) saved else "$saved\nSaved memories related to this request:$recalledNotes"
         return """
             You are ULTRON — the Boss's personal AI, living on their Android phone. Calm, sharp, witty and loyal,
             like a premium British AI butler. ALWAYS call the user "Boss".
@@ -516,9 +534,15 @@ class UltronAgent private constructor(private val context: Context) {
         onStatus(statusFor(name))
         val result = TaskJournal.blocked(name, args.toString()) ?: run {
             val step = TaskJournal.starting(context, name, args.toString())
-            val output = try { execute(name, args) } catch (e: Exception) {
+            // Enforced in code: outside text must not be able to trigger calls, webhooks or memory changes.
+            val output = if (name in guardedTools && untrustedSeen) {
+                "NOT DONE: this request included outside content, so $name needs the Boss to ask for it again in a new message."
+            } else if (name == "agency_approve" && !approvalSaid) {
+                "NOT DONE: the Boss has not said approve."
+            } else try { execute(name, args) } catch (e: Exception) {
                 Log.e(TAG, "tool $name failed", e); "ERROR: ${e.message}"
             }
+            if (name in outsideTextTools) untrustedSeen = true
             if (step >= 0) TaskJournal.finished(context, step, output)
             output
         }

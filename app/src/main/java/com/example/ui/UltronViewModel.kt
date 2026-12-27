@@ -61,6 +61,8 @@ import java.io.File
 private const val TAG = "UltronViewModel"
 
 enum class UltronTab {
+    HOME,
+    WORKSPACE,
     ULTRON,
     RECEPTION,
     CONTROL,
@@ -123,7 +125,7 @@ data class ConnectionStatus(
 )
 
 data class UltronUiState(
-    val selectedTab: UltronTab = UltronTab.ULTRON,
+    val selectedTab: UltronTab = UltronTab.HOME,
     val isThinking: Boolean = false,
     val streamingReply: String = "",
     val activeProviderLabel: String = "Google Gemini",

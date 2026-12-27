@@ -13,7 +13,7 @@ class JarvisPrefs(context: Context) {
 
     var city: String get() = s("city", "Bengaluru"); set(v) = put("city", v)
     var gmailAddress: String get() = s("gmail_addr"); set(v) = put("gmail_addr", v.trim())
-    var gmailAppPassword: String get() = s("gmail_pw"); set(v) = put("gmail_pw", v.replace(" ", ""))
+    var gmailAppPassword: String get() = com.example.v6.SecureStore.unseal(s("gmail_pw")); set(v) = put("gmail_pw", com.example.v6.SecureStore.seal(v.replace(" ", "")))
     var newsTopics: String get() = s("news_topics", "India, technology, AI"); set(v) = put("news_topics", v)
 
     var digestEnabled: Boolean get() = sp.getBoolean("digest_on", false); set(v) = sp.edit().putBoolean("digest_on", v).apply()
@@ -21,7 +21,7 @@ class JarvisPrefs(context: Context) {
     var digestMinute: Int get() = sp.getInt("digest_m", 0); set(v) = sp.edit().putInt("digest_m", v).apply()
     var lastDigest: String get() = s("last_digest"); set(v) = put("last_digest", v)
 
-    var telegramToken: String get() = s("tg_token"); set(v) = put("tg_token", v.trim())
+    var telegramToken: String get() = com.example.v6.SecureStore.unseal(s("tg_token")); set(v) = put("tg_token", com.example.v6.SecureStore.seal(v.trim()))
     var telegramChatId: Long get() = sp.getLong("tg_chat", 0L); set(v) = sp.edit().putLong("tg_chat", v).apply()
     var telegramOffset: Long get() = sp.getLong("tg_offset", 0L); set(v) = sp.edit().putLong("tg_offset", v).apply()
     val pairCode: String

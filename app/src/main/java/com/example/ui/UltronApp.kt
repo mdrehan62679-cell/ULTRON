@@ -17,6 +17,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Forum
+import com.example.ui.screens.NeuralHomeScreen
+import com.example.ui.screens.WorkspaceScreen
 import androidx.compose.material.icons.filled.PhoneInTalk
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Widgets
@@ -62,19 +66,27 @@ import com.example.ui.theme.HoloVoid
 import com.example.ui.theme.SteelBlue
 
 private data class NavItemSpec(
-    val tab: UltronTab,
+    val tab: UltronTab?,
     val label: String,
     val icon: ImageVector,
     val tag: String
 )
 
 private val UltronNavItems = listOf(
-    NavItemSpec(UltronTab.ULTRON, "Ultron", Icons.Filled.GraphicEq, "nav_ultron"),
-    NavItemSpec(UltronTab.RECEPTION, "Calls", Icons.Filled.PhoneInTalk, "nav_reception"),
-    NavItemSpec(UltronTab.CONTROL, "Control", Icons.Filled.Tune, "nav_control"),
-    NavItemSpec(UltronTab.TOOLS, "AI Tools", Icons.Filled.AutoAwesome, "nav_tools"),
-    NavItemSpec(UltronTab.SYSTEM, "System", Icons.Filled.Widgets, "nav_system")
+    NavItemSpec(UltronTab.HOME, "Home", Icons.Filled.Home, "nav_home"),
+    NavItemSpec(UltronTab.ULTRON, "Chat", Icons.Filled.Forum, "nav_ultron"),
+    // Voice opens its own full screen.
+    NavItemSpec(null, "Voice", Icons.Filled.GraphicEq, "nav_voice"),
+    NavItemSpec(UltronTab.WORKSPACE, "Workspace", Icons.Filled.Widgets, "nav_workspace"),
+    NavItemSpec(UltronTab.SYSTEM, "Settings", Icons.Filled.Tune, "nav_system")
 )
+
+/** Screens reached from Workspace or Settings keep that item highlighted. */
+private fun parentTab(tab: UltronTab): UltronTab = when (tab) {
+    UltronTab.RECEPTION, UltronTab.TOOLS -> UltronTab.WORKSPACE
+    UltronTab.CONTROL -> UltronTab.SYSTEM
+    else -> tab
+}
 
 @Composable
 fun UltronApp(viewModel: UltronViewModel) {
@@ -173,8 +185,8 @@ fun UltronApp(viewModel: UltronViewModel) {
     }
 
     // Back button returns from secondary tabs to ULTRON home screen
-    BackHandler(enabled = uiState.selectedTab != UltronTab.ULTRON) {
-        viewModel.selectTab(UltronTab.ULTRON)
+    BackHandler(enabled = uiState.selectedTab != UltronTab.HOME) {
+        viewModel.selectTab(UltronTab.HOME)
     }
 
     val triggerMicSafely: (Boolean) -> Unit = { forReceptionist ->
@@ -195,6 +207,21 @@ fun UltronApp(viewModel: UltronViewModel) {
         }
     }
 
+    // The voice screen needs the microphone, so ask for it first.
+    val voicePermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        viewModel.refreshPermissions()
+        if (granted) com.example.v6.VoiceModeActivity.open(appContext)
+    }
+    val openVoice: () -> Unit = {
+        if (viewModel.deviceController.hasPermission(Manifest.permission.RECORD_AUDIO)) {
+            com.example.v6.VoiceModeActivity.open(appContext)
+        } else {
+            voicePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useNavRail = maxWidth >= 600.dp
 
@@ -210,8 +237,8 @@ fun UltronApp(viewModel: UltronViewModel) {
                     ) {
                         UltronNavItems.forEach { item ->
                             NavigationBarItem(
-                                selected = uiState.selectedTab == item.tab,
-                                onClick = { viewModel.selectTab(item.tab) },
+                                selected = parentTab(uiState.selectedTab) == item.tab,
+                                onClick = { item.tab?.let { viewModel.selectTab(it) } ?: openVoice() },
                                 icon = { Icon(item.icon, contentDescription = item.label) },
                                 label = { Text(item.label, style = MaterialTheme.typography.labelSmall) },
                                 colors = NavigationBarItemDefaults.colors(
@@ -240,8 +267,8 @@ fun UltronApp(viewModel: UltronViewModel) {
                     ) {
                         UltronNavItems.forEach { item ->
                             NavigationRailItem(
-                                selected = uiState.selectedTab == item.tab,
-                                onClick = { viewModel.selectTab(item.tab) },
+                                selected = parentTab(uiState.selectedTab) == item.tab,
+                                onClick = { item.tab?.let { viewModel.selectTab(it) } ?: openVoice() },
                                 icon = { Icon(item.icon, contentDescription = item.label) },
                                 label = { Text(item.label, style = MaterialTheme.typography.labelSmall) },
                                 colors = NavigationRailItemDefaults.colors(
@@ -258,12 +285,35 @@ fun UltronApp(viewModel: UltronViewModel) {
                 }
 
                 androidx.compose.foundation.layout.Column(modifier = Modifier.weight(1f)) {
-                com.example.agent.UltronModeBar(
+                if (uiState.selectedTab != UltronTab.HOME) com.example.agent.UltronModeBar(
                     active = isBgServiceActive,
                     onToggle = { enable -> viewModel.toggleBackgroundVoiceService(enable) }
                 )
                 Box(modifier = Modifier.weight(1f)) {
                     when (uiState.selectedTab) {
+                        UltronTab.HOME -> NeuralHomeScreen(
+                            onTalk = openVoice,
+                            onSend = {
+                                viewModel.selectTab(UltronTab.ULTRON)
+                                viewModel.sendUserCommand(it)
+                            },
+                            onDocuments = { com.example.agent.DocViewerActivity.openLibrary(appContext) }
+                        )
+
+                        UltronTab.WORKSPACE -> WorkspaceScreen(
+                            listOf(
+                                "Calls" to { viewModel.selectTab(UltronTab.RECEPTION) },
+                                "AI tools" to { viewModel.selectTab(UltronTab.TOOLS) },
+                                "Documents and files" to { com.example.agent.DocViewerActivity.openLibrary(appContext) },
+                                "Tasks" to { com.example.v6.V6HubActivity.open(appContext, "Tasks") },
+                                "Automations" to { com.example.v6.V6HubActivity.open(appContext, "Routines") },
+                                "Computer" to { com.example.v6.V6HubActivity.open(appContext, "Laptop") },
+                                "Phone controls" to { viewModel.selectTab(UltronTab.CONTROL) },
+                                "Memory" to { com.example.v6.V6HubActivity.open(appContext, "Memory") },
+                                "Models" to { com.example.v6.V6HubActivity.open(appContext, "Models") }
+                            )
+                        )
+
                         UltronTab.ULTRON -> UltronHomeScreen(
                             uiState = uiState,
                             settings = settings,

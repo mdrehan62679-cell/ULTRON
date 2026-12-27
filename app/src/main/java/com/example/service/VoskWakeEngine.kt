@@ -25,8 +25,8 @@ class VoskWakeEngine(private val context: Context, private val onWake: (String) 
         private const val TAG = "VoskWake"
         // Words the small English model knows that sound like "Ultron".
         private const val GRAMMAR =
-            "[\"ultra on\", \"ultra\", \"ultron\", \"alter on\", \"all tron\", \"hey ultra\", \"ok ultra\", \"[unk]\"]"
-        private val HIT = Regex("\\b(ultra|ultron|alter on|all tron)\\b")
+            "[\"ultra on\", \"ultron\", \"alter on\", \"all tron\", \"hey ultra\", \"ok ultra\", \"[unk]\"]"
+        private val HIT = Regex("\\b(ultra on|ultron|alter on|all tron)\\b")
     }
 
     fun load(onReady: (Boolean) -> Unit) {
