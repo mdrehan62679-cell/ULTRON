@@ -1,32 +1,32 @@
 package com.example.v6
 
-import androidx.compose.foundation.background
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Path
 
-/** Layered holographic backdrop for every screen. Drawn once per frame change, never animated. */
-fun Modifier.holoBackground(): Modifier = background(Color(0xFF06080D)).drawBehind {
-    drawCircle(
-        Brush.radialGradient(listOf(Color(0x3322E3FF), Color.Transparent), Offset(size.width * 0.85f, 0f), size.width),
-        size.width, Offset(size.width * 0.85f, 0f)
-    )
-    drawCircle(
-        Brush.radialGradient(listOf(Color(0x267A5CFF), Color.Transparent), Offset(0f, size.height * 0.8f), size.width),
-        size.width, Offset(0f, size.height * 0.8f)
-    )
-    val step = 36.dp.toPx()
-    var x = 0f
-    while (x < size.width) {
-        drawLine(Color(0x0C4DB8FF), Offset(x, 0f), Offset(x, size.height), 1f)
-        x += step
+/** Midnight-purple backdrop with soft violet and ice light. Static, so it costs nothing while idle. */
+fun Modifier.holoBackground(): Modifier = drawWithCache {
+    val w = size.width
+    val h = size.height
+    val violet = Brush.radialGradient(listOf(Color(0x387B5CD6), Color.Transparent), Offset(0f, h * .78f), w)
+    val ice = Brush.radialGradient(listOf(Color(0x2A6FA8FF), Color.Transparent), Offset(w, h * .12f), w * .9f)
+    val wave = Path().apply {
+        moveTo(0f, h * .70f)
+        cubicTo(w * .30f, h * .62f, w * .55f, h * .90f, w, h * .66f)
+        lineTo(w, h)
+        lineTo(0f, h)
+        close()
     }
-    var y = 0f
-    while (y < size.height) {
-        drawLine(Color(0x0C4DB8FF), Offset(0f, y), Offset(size.width, y), 1f)
-        y += step
+    val sheen = Brush.linearGradient(
+        listOf(Color(0x24C9BCFF), Color(0x08A9C8FF), Color.Transparent), Offset(0f, h * .66f), Offset(w * .4f, h)
+    )
+    onDrawBehind {
+        drawRect(Color(0xFF07060D))
+        drawRect(violet)
+        drawRect(ice)
+        drawPath(wave, sheen)
     }
 }

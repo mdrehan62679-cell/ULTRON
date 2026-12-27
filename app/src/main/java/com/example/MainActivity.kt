@@ -56,7 +56,10 @@ class MainActivity : ComponentActivity() {
                     androidx.compose.runtime.mutableStateOf(com.example.license.License.isUnlocked(this))
                 }
                 if (unlocked) {
-                    UltronApp(viewModel = viewModel)
+                    UltronApp(
+                        viewModel = viewModel,
+                        startScreen = if (BuildConfig.TEST_HOOKS) intent?.getStringExtra("ultron_screen") else null
+                    )
                 } else {
                     com.example.license.PaywallScreen(onUnlocked = { unlocked = true })
                 }

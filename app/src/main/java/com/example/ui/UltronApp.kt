@@ -1,5 +1,14 @@
 package com.example.ui
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.Color
+import com.example.ui.glass.*
+import com.example.ui.theme.HoloSurfaceHigh
+import com.example.v6.holoBackground
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -7,34 +16,18 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Forum
-import com.example.ui.screens.NeuralHomeScreen
 import com.example.ui.screens.WorkspaceScreen
-import androidx.compose.material.icons.filled.PhoneInTalk
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -47,9 +40,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.screens.AiToolsScreen
@@ -58,38 +49,11 @@ import com.example.ui.screens.ConnectDialog
 import com.example.ui.screens.DeviceControlScreen
 import com.example.ui.screens.SystemHubScreen
 import com.example.ui.screens.UltronHomeScreen
-import com.example.ui.theme.HoloBase
 import com.example.ui.theme.HoloCyan
-import com.example.ui.theme.HoloCyanContainer
-import com.example.ui.theme.HoloSurface
 import com.example.ui.theme.HoloVoid
-import com.example.ui.theme.SteelBlue
-
-private data class NavItemSpec(
-    val tab: UltronTab?,
-    val label: String,
-    val icon: ImageVector,
-    val tag: String
-)
-
-private val UltronNavItems = listOf(
-    NavItemSpec(UltronTab.HOME, "Home", Icons.Filled.Home, "nav_home"),
-    NavItemSpec(UltronTab.ULTRON, "Chat", Icons.Filled.Forum, "nav_ultron"),
-    // Voice opens its own full screen.
-    NavItemSpec(null, "Voice", Icons.Filled.GraphicEq, "nav_voice"),
-    NavItemSpec(UltronTab.WORKSPACE, "Workspace", Icons.Filled.Widgets, "nav_workspace"),
-    NavItemSpec(UltronTab.SYSTEM, "Settings", Icons.Filled.Tune, "nav_system")
-)
-
-/** Screens reached from Workspace or Settings keep that item highlighted. */
-private fun parentTab(tab: UltronTab): UltronTab = when (tab) {
-    UltronTab.RECEPTION, UltronTab.TOOLS -> UltronTab.WORKSPACE
-    UltronTab.CONTROL -> UltronTab.SYSTEM
-    else -> tab
-}
 
 @Composable
-fun UltronApp(viewModel: UltronViewModel) {
+fun UltronApp(viewModel: UltronViewModel, startScreen: String? = null) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val messages by viewModel.messages.collectAsStateWithLifecycle()
@@ -222,82 +186,70 @@ fun UltronApp(viewModel: UltronViewModel) {
         }
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val useNavRail = maxWidth >= 600.dp
+    var drawerOpen by remember { mutableStateOf(startScreen == "menu") }
+    var quickOpen by remember { mutableStateOf(startScreen == "quick") }
+    var showHistory by rememberSaveable { mutableStateOf(startScreen == "history") }
+    var settingsPage by rememberSaveable { mutableStateOf<String?>(null) }
+    var showLanguage by remember { mutableStateOf(false) }
+    var showAbout by remember { mutableStateOf(false) }
+    var homeText by rememberSaveable { mutableStateOf("") }
+    var homeMode by rememberSaveable { mutableStateOf("") }
+    val online = remember(uiState.selectedTab) { isOnline(appContext) }
 
+    fun go(tab: UltronTab) {
+        showHistory = false
+        settingsPage = null
+        viewModel.selectTab(tab)
+    }
+    fun ask(command: String) {
+        go(UltronTab.ULTRON)
+        viewModel.sendUserCommand(command)
+    }
+    fun hub(page: String) = com.example.v6.V6HubActivity.open(appContext, page)
+    val history = { showHistory = true }
+    LaunchedEffect(Unit) { if (startScreen == "settings") viewModel.selectTab(UltronTab.SYSTEM) }
+
+    BackHandler(enabled = showHistory) { showHistory = false }
+    BackHandler(enabled = !showHistory && settingsPage != null && uiState.selectedTab == UltronTab.SYSTEM) { settingsPage = null }
+
+    Box(modifier = Modifier.fillMaxSize().holoBackground()) {
         Scaffold(
-            containerColor = HoloVoid,
+            containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets.safeDrawing,
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-            bottomBar = {
-                if (!useNavRail) {
-                    NavigationBar(
-                        containerColor = HoloBase,
-                        tonalElevation = 0.dp
-                    ) {
-                        UltronNavItems.forEach { item ->
-                            NavigationBarItem(
-                                selected = parentTab(uiState.selectedTab) == item.tab,
-                                onClick = { item.tab?.let { viewModel.selectTab(it) } ?: openVoice() },
-                                icon = { Icon(item.icon, contentDescription = item.label) },
-                                label = { Text(item.label, style = MaterialTheme.typography.labelSmall) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = HoloCyan,
-                                    selectedTextColor = HoloCyan,
-                                    indicatorColor = HoloCyanContainer,
-                                    unselectedIconColor = SteelBlue,
-                                    unselectedTextColor = SteelBlue
-                                ),
-                                modifier = Modifier.testTag(item.tag)
-                            )
-                        }
-                    }
-                }
-            }
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
         ) { innerPadding ->
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            ) {
-                if (useNavRail) {
-                    NavigationRail(
-                        containerColor = HoloBase,
-                        modifier = Modifier.statusBarsPadding()
-                    ) {
-                        UltronNavItems.forEach { item ->
-                            NavigationRailItem(
-                                selected = parentTab(uiState.selectedTab) == item.tab,
-                                onClick = { item.tab?.let { viewModel.selectTab(it) } ?: openVoice() },
-                                icon = { Icon(item.icon, contentDescription = item.label) },
-                                label = { Text(item.label, style = MaterialTheme.typography.labelSmall) },
-                                colors = NavigationRailItemDefaults.colors(
-                                    selectedIconColor = HoloCyan,
-                                    selectedTextColor = HoloCyan,
-                                    indicatorColor = HoloCyanContainer,
-                                    unselectedIconColor = SteelBlue,
-                                    unselectedTextColor = SteelBlue
-                                ),
-                                modifier = Modifier.testTag(item.tag)
-                            )
-                        }
-                    }
-                }
-
-                androidx.compose.foundation.layout.Column(modifier = Modifier.weight(1f)) {
-                if (uiState.selectedTab != UltronTab.HOME) com.example.agent.UltronModeBar(
+            Column(modifier = Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
+                val ownHeader = showHistory || (uiState.selectedTab == UltronTab.SYSTEM && settingsPage == null)
+                if (!ownHeader) GlassTopBar(online) { drawerOpen = true }
+                if (!showHistory && uiState.selectedTab == UltronTab.ULTRON) com.example.agent.UltronModeBar(
                     active = isBgServiceActive,
                     onToggle = { enable -> viewModel.toggleBackgroundVoiceService(enable) }
                 )
                 Box(modifier = Modifier.weight(1f)) {
-                    when (uiState.selectedTab) {
-                        UltronTab.HOME -> NeuralHomeScreen(
-                            onTalk = openVoice,
+                    if (showHistory) GlassHistory(
+                        messages = messages,
+                        onBack = { showHistory = false },
+                        onContinue = { go(UltronTab.ULTRON) },
+                        onClear = { viewModel.clearConversation() }
+                    ) else when (uiState.selectedTab) {
+                        UltronTab.HOME -> GlassHome(
+                            text = homeText,
+                            mode = homeMode,
+                            online = online,
+                            onText = { homeText = it },
                             onSend = {
-                                viewModel.selectTab(UltronTab.ULTRON)
-                                viewModel.sendUserCommand(it)
+                                if (homeText.isNotBlank()) {
+                                    ask(if (homeMode.isBlank()) homeText.trim() else "$homeMode: ${homeText.trim()}")
+                                    homeText = ""
+                                    homeMode = ""
+                                }
                             },
-                            onDocuments = { com.example.agent.DocViewerActivity.openLibrary(appContext) }
+                            onTalk = openVoice,
+                            onClearMode = { homeMode = "" },
+                            onQuickActions = { quickOpen = true },
+                            onHistory = history,
+                            onModels = { hub("Models") },
+                            onSettings = { go(UltronTab.SYSTEM) }
                         )
 
                         UltronTab.WORKSPACE -> WorkspaceScreen(
@@ -305,12 +257,12 @@ fun UltronApp(viewModel: UltronViewModel) {
                                 "Calls" to { viewModel.selectTab(UltronTab.RECEPTION) },
                                 "AI tools" to { viewModel.selectTab(UltronTab.TOOLS) },
                                 "Documents and files" to { com.example.agent.DocViewerActivity.openLibrary(appContext) },
-                                "Tasks" to { com.example.v6.V6HubActivity.open(appContext, "Tasks") },
-                                "Automations" to { com.example.v6.V6HubActivity.open(appContext, "Routines") },
-                                "Computer" to { com.example.v6.V6HubActivity.open(appContext, "Laptop") },
+                                "Tasks" to { hub("Tasks") },
+                                "Automations" to { hub("Routines") },
+                                "Computer" to { hub("Laptop") },
                                 "Phone controls" to { viewModel.selectTab(UltronTab.CONTROL) },
-                                "Memory" to { com.example.v6.V6HubActivity.open(appContext, "Memory") },
-                                "Models" to { com.example.v6.V6HubActivity.open(appContext, "Models") }
+                                "Memory" to { hub("Memory") },
+                                "Models" to { hub("Models") }
                             )
                         )
 
@@ -406,7 +358,26 @@ fun UltronApp(viewModel: UltronViewModel) {
 
                         UltronTab.TOOLS -> AiToolsScreen(onResult = { viewModel.showBanner(it) })
 
-                        UltronTab.SYSTEM -> SystemHubScreen(
+                        UltronTab.SYSTEM -> if (settingsPage == null) GlassSettings(
+                            rows = listOf(
+                                SettingsRow("Voice Preferences", Icons.Filled.GraphicEq) { settingsPage = "AI_VOICE" },
+                                SettingsRow("Voice Engine", Icons.Outlined.RecordVoiceOver) { hub("Voice") },
+                                SettingsRow("AI Model Selection", Icons.Outlined.AutoAwesome) { hub("Models") },
+                                SettingsRow("Connect API Keys", Icons.Outlined.Key) { showConnect = true },
+                                SettingsRow("Language", Icons.Outlined.Language, settings.speechLanguage.label) { showLanguage = true },
+                                SettingsRow("Battery Optimization", Icons.Outlined.BatterySaver) { viewModel.openSettingsTarget("battery") },
+                                SettingsRow("Background Assistant", Icons.Outlined.Hearing, checked = isBgServiceActive) {
+                                    if (!isBgServiceActive && !viewModel.deviceController.hasPermission(Manifest.permission.RECORD_AUDIO)) {
+                                        genericPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                    } else viewModel.toggleBackgroundVoiceService(!isBgServiceActive)
+                                },
+                                SettingsRow("Permissions and Privacy", Icons.Outlined.Lock) { settingsPage = "PRIVACY" },
+                                SettingsRow("Memory", Icons.Outlined.Memory) { settingsPage = "MEMORY" },
+                                SettingsRow("Phone Controls", Icons.Outlined.PhoneAndroid) { viewModel.selectTab(UltronTab.CONTROL) },
+                                SettingsRow("Advanced", Icons.Outlined.Tune) { hub("Security") }
+                            ),
+                            onBack = { go(UltronTab.HOME) }
+                        ) else                         SystemHubScreen(
                             uiState = uiState,
                             settings = settings,
                             memories = memories,
@@ -439,14 +410,55 @@ fun UltronApp(viewModel: UltronViewModel) {
                             onRequestRuntimePermission = { perm -> genericPermissionLauncher.launch(perm) },
                             onOpenSettings = { viewModel.openSettingsTarget(it) },
                             onRequestCallScreeningRole = requestCallScreeningRole,
-                            onOpenConnect = { showConnect = true }
+                            onOpenConnect = { showConnect = true },
+                            initialPage = settingsPage!!
                         )
                     }
                 }
-                }
             }
         }
+
+        GlassDrawer(
+            visible = drawerOpen,
+            items = listOf(
+                MenuItem("Home", Icons.Outlined.Home, !showHistory && uiState.selectedTab == UltronTab.HOME) { go(UltronTab.HOME) },
+                MenuItem("Chat", Icons.Outlined.Forum, !showHistory && uiState.selectedTab == UltronTab.ULTRON) { go(UltronTab.ULTRON) },
+                MenuItem("History", Icons.Outlined.History, showHistory, history),
+                MenuItem("Quick Actions", Icons.Outlined.Bolt) { quickOpen = true },
+                MenuItem("Workspace", Icons.Outlined.Widgets, !showHistory && uiState.selectedTab == UltronTab.WORKSPACE) { go(UltronTab.WORKSPACE) },
+                MenuItem("Settings", Icons.Outlined.Settings, !showHistory && uiState.selectedTab == UltronTab.SYSTEM) { go(UltronTab.SYSTEM) },
+                MenuItem("About", Icons.Outlined.Info) { showAbout = true },
+                MenuItem("Exit", Icons.Outlined.PowerSettingsNew) { (appContext as? android.app.Activity)?.finish() }
+            ),
+            onDismiss = { drawerOpen = false }
+        )
+
+        QuickActionsPanel(
+            visible = quickOpen,
+            actions = listOf(
+                QuickAction("Open Browser", Icons.Outlined.Language) { com.example.v6.BrowserActivity.open(appContext) },
+                QuickAction("Reminders", Icons.Outlined.Notifications) { hub("Routines") },
+                QuickAction("Play Music", Icons.Outlined.MusicNote) { ask("play music") },
+                QuickAction("Weather", Icons.Outlined.WbSunny) { ask("Aaj ka weather batao") },
+                QuickAction("Research", Icons.Outlined.Search) { go(UltronTab.HOME); homeMode = "Research" },
+                QuickAction("Coding", Icons.Outlined.Code) { go(UltronTab.HOME); homeMode = "Coding" },
+                QuickAction("Documents", Icons.Outlined.Description) { com.example.agent.DocViewerActivity.openLibrary(appContext) },
+                QuickAction("Computer", Icons.Outlined.Computer) { hub("Laptop") },
+                QuickAction("More Apps", Icons.Filled.Apps) { go(UltronTab.WORKSPACE) }
+            ),
+            onDismiss = { quickOpen = false }
+        )
     }
+
+    if (showLanguage) LanguageDialog(settings.speechLanguage, { viewModel.setSpeechLanguage(it) }) { showLanguage = false }
+
+    if (showAbout) AlertDialog(
+        onDismissRequest = { showAbout = false },
+        containerColor = HoloSurfaceHigh,
+        title = { Text("ULTRON") },
+        text = { Text("Version ${com.example.BuildConfig.VERSION_NAME}") },
+        confirmButton = { TextButton(onClick = { showAbout = false }) { Text("Close") } }
+    )
 
     if (showConnect) {
         ConnectDialog(
@@ -483,4 +495,10 @@ fun UltronApp(viewModel: UltronViewModel) {
             }
         )
     }
+}
+
+private fun isOnline(context: android.content.Context): Boolean {
+    val manager = context.getSystemService(android.net.ConnectivityManager::class.java)
+    val caps = manager.getNetworkCapabilities(manager.activeNetwork)
+    return caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
 }

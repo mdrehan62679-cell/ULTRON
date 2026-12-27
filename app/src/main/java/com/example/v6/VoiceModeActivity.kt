@@ -18,7 +18,6 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -33,8 +32,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -373,42 +370,12 @@ class VoiceModeActivity : ComponentActivity() {
             !online() -> CoreState.OFFLINE
             else -> CoreState.IDLE
         }
-        Column(
-            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1020), Color(0xFF05070D))))
-                .statusBarsPadding().navigationBarsPadding().padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                when (state) {
-                    VoiceState.LISTENING -> "Listening…"
-                    VoiceState.THINKING -> "Thinking…"
-                    VoiceState.SPEAKING -> "Speaking… talk or tap to interrupt"
-                    VoiceState.PAUSED -> "Paused"
-                    else -> "Voice mode"
-                },
-                color = Color(0xFF22E3FF), fontSize = 15.sp, fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.weight(0.5f))
-            com.example.v6.mask.VoiceMask(
-                core, micLevel,
-                Modifier.size(300.dp).clickable { if (state == VoiceState.PAUSED) resume() else interrupt() }
-            )
-            Column(
-                Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (heard.isNotBlank()) Text("“$heard”", color = Color(0xFF9FB7D0), fontSize = 15.sp, textAlign = TextAlign.Center)
-                if (understood.isNotBlank()) Text(understood, color = Color(0xFF7CFFB2), fontSize = 12.sp, textAlign = TextAlign.Center)
-                if (reply.isNotBlank()) Text(reply, color = Color.White, fontSize = 17.sp, textAlign = TextAlign.Center)
-                if (note.isNotBlank()) Text(note, color = Color(0xFFFFC46B), fontSize = 13.sp, textAlign = TextAlign.Center)
-            }
-            Spacer(Modifier.weight(0.5f))
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                if (state == VoiceState.PAUSED) Button(onClick = { resume() }) { Text("Resume") }
-                else Button(onClick = { pause("Paused.") }) { Text("Pause") }
-                OutlinedButton(onClick = { end() }) { Text("End") }
-            }
-        }
+        VoiceScreen(
+            state = state, core = core, level = micLevel, online = online(),
+            heard = heard, understood = understood, reply = reply, note = note,
+            onCore = { if (state == VoiceState.PAUSED) resume() else interrupt() },
+            onPauseResume = { if (state == VoiceState.PAUSED) resume() else pause("Paused.") },
+            onEnd = { end() }
+        )
     }
 }

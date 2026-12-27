@@ -109,9 +109,10 @@ fun SystemHubScreen(
     onRequestRuntimePermission: (String) -> Unit,
     onOpenSettings: (String) -> Unit,
     onRequestCallScreeningRole: () -> Unit,
-    onOpenConnect: () -> Unit = {}
+    onOpenConnect: () -> Unit = {},
+    initialPage: String = "MEMORY"
 ) {
-    var activeSubTab by remember { mutableStateOf(SystemSubTab.MEMORY) }
+    var activeSubTab by remember { mutableStateOf(SystemSubTab.valueOf(initialPage)) }
     var showAddMemoryDialog by remember { mutableStateOf(false) }
     var editingMemory by remember { mutableStateOf<MemoryEntity?>(null) }
     var wakeWordDraft by remember(settings.wakeWord) { mutableStateOf(settings.wakeWord) }

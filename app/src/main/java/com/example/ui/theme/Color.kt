@@ -3,25 +3,25 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // Deep Space Obsidian + JARVIS Holographic Electric Blue Palette
-val HoloVoid = Color(0xFF05070D)
-val HoloBase = Color(0xFF080D1A)
-val HoloSurface = Color(0xCC0B1630)
-val HoloSurfaceHigh = Color(0xE6112044)
-val HoloSurfaceHighest = Color(0xFF1F2A41)
-val HoloOutline = Color(0x802F7BFF)
-val HoloOutlineSubtle = Color(0x404D6BB3)
+val HoloVoid = Color(0xFF07060D)
+val HoloBase = Color(0xFF100F1B)
+val HoloSurface = Color(0xCC1B1A2B)
+val HoloSurfaceHigh = Color(0xE6262438)
+val HoloSurfaceHighest = Color(0xFF302E45)
+val HoloOutline = Color(0x40FFFFFF)
+val HoloOutlineSubtle = Color(0x24FFFFFF)
 
 // Primary Holographic Arc Blue
-val HoloCyan = Color(0xFF35E0FF)
-val HoloCyanGlow = Color(0xFF67E8F9)
-val HoloCyanContainer = Color(0xFF072B3F)
-val OnHoloCyan = Color(0xFF001C27)
-val OnHoloCyanContainer = Color(0xFFC2F5FF)
+val HoloCyan = Color(0xFFBDB4FF)
+val HoloCyanGlow = Color(0xFFD6D0FF)
+val HoloCyanContainer = Color(0xFF2A2647)
+val OnHoloCyan = Color(0xFF17122E)
+val OnHoloCyanContainer = Color(0xFFE7E3FF)
 
 // Secondary Deep Cobalt Blue
-val ArcBlue = Color(0xFF2F7BFF)
-val ArcBlueContainer = Color(0xFF102854)
-val OnArcBlue = Color(0xFFFFFFFF)
+val ArcBlue = Color(0xFF9CCBFF)
+val ArcBlueContainer = Color(0xFF1D2A45)
+val OnArcBlue = Color(0xFF08182B)
 val OnArcBlueContainer = Color(0xFFDBEAFE)
 
 // Semantic Priority & Status Colors
@@ -36,5 +36,5 @@ val SignalVioletContainer = Color(0xFF231847)
 
 // Typography Hierarchy
 val IceWhite = Color(0xFFF0F7FF)
-val SteelBlue = Color(0xFF94ADC8)
-val DimSlate = Color(0xFF5D7694)
+val SteelBlue = Color(0xFFA9A6BC)
+val DimSlate = Color(0xFF77748C)
