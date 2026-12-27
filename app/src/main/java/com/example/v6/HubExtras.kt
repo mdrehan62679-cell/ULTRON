@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-private fun Line(text: String, color: Color = Color(0xFFCFE4FF)) = Text(text, color = color, fontSize = 13.sp)
+private fun Line(text: String, color: Color = Color(0xFFE7E3FF)) = Text(text, color = color, fontSize = 13.sp)
 
 /** Every listed model with its abilities and what happened when it was last tried. */
 @Composable
@@ -45,7 +45,7 @@ fun ModelBrowser() {
     var found by remember { mutableStateOf(0 to emptyList<ModelHub.Model>()) }
     LaunchedEffect(text, tag, version) { found = withContext(Dispatchers.IO) { ModelHub.search(c, text, tag) } }
 
-    Line("MODEL LIST: ${found.first} match, ${ModelHub.testedOk(c)} have answered a real request", Color(0xFF22E3FF))
+    Line("MODEL LIST: ${found.first} match, ${ModelHub.testedOk(c)} have answered a real request", Color(0xFFBDB4FF))
     OutlinedTextField(text, { text = it }, label = { Text("Search models") }, singleLine = true, modifier = Modifier.fillMaxWidth())
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf("all", "chat", "coding", "reasoning", "math", "vision", "tools", "translation", "speech-to-text", "text-to-speech", "embeddings", "ocr")
@@ -90,7 +90,7 @@ fun OfflineAiSection() {
             busy = false
         }
     }
-    Line("OFFLINE AI (on the phone, no internet)", Color(0xFF22E3FF))
+    Line("OFFLINE AI (on the phone, no internet)", Color(0xFFBDB4FF))
     Line("Download a .litertlm model (about 0.5–3 GB; search \"litert-community\" on huggingface.co), then choose it here. Small models answer simply and need free RAM.")
     Line(message)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -117,7 +117,7 @@ fun VaultSection() {
     var text by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
 
-    Line("KNOWLEDGE VAULT AND BOOKMARKS", Color(0xFF22E3FF))
+    Line("KNOWLEDGE VAULT AND BOOKMARKS", Color(0xFFBDB4FF))
     OutlinedTextField(title, { title = it }, label = { Text("New note title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
     OutlinedTextField(text, { text = it }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth())
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -151,7 +151,7 @@ fun TasksTab() {
         TextButton(onClick = { TaskJournal.discard(c); interrupted = null }) { Text("Forget it") }
     } ?: Line("No interrupted task.")
     PromptBuilder.last?.let { (said, built) -> Line("LAST PROMPT\nYou said: $said\nULTRON made: $built") }
-    Line("RECENT TASKS", Color(0xFF22E3FF))
+    Line("RECENT TASKS", Color(0xFFBDB4FF))
     if (recent.isEmpty()) Line("Nothing yet.")
     recent.forEach { Line(it) }
 }
@@ -162,7 +162,7 @@ fun AlertsTab() {
     var app by remember { mutableStateOf("") }
     var muted by remember { mutableStateOf(MutedApps.all(c)) }
     Line(NotificationDigest.summary(c))
-    Line("MUTED APPS", Color(0xFF22E3FF))
+    Line("MUTED APPS", Color(0xFFBDB4FF))
     OutlinedTextField(app, { app = it }, label = { Text("App to mute, e.g. instagram") }, singleLine = true, modifier = Modifier.fillMaxWidth())
     TextButton(onClick = { MutedApps.set(c, app, true); app = ""; muted = MutedApps.all(c) }) { Text("Mute") }
     muted.forEach { name ->
@@ -178,7 +178,7 @@ fun BatteryTest() {
     var start by remember { mutableStateOf(prefs.getLong("at", 0L)) }
     var message by remember { mutableStateOf(prefs.getString("last", "").orEmpty()) }
 
-    Line("BATTERY TEST", Color(0xFF22E3FF))
+    Line("BATTERY TEST", Color(0xFFBDB4FF))
     Line("Unplug, press Start, use the phone as you want to test (for example wake word on, screen off), come back after an hour and press Stop.")
     if (start == 0L) Button(onClick = {
         val now = BatteryBrain.snapshot(c)

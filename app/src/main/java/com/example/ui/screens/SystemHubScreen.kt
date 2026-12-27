@@ -124,7 +124,7 @@ fun SystemHubScreen(
     ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(
-                text = "ULTRON SYSTEM CORE",
+                text = "Details",
                 style = MaterialTheme.typography.headlineSmall,
                 color = HoloCyan
             )

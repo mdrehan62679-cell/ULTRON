@@ -193,6 +193,7 @@ fun UltronApp(viewModel: UltronViewModel, startScreen: String? = null) {
     var settingsPage by rememberSaveable { mutableStateOf<String?>(null) }
     var showLanguage by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
+    var reduceMotion by remember { mutableStateOf(com.example.v6.UiPrefs.reducedMotion(appContext)) }
     var homeText by rememberSaveable { mutableStateOf("") }
     var homeMode by rememberSaveable { mutableStateOf("") }
     val online = remember(uiState.selectedTab) { isOnline(appContext) }
@@ -226,6 +227,7 @@ fun UltronApp(viewModel: UltronViewModel, startScreen: String? = null) {
                     active = isBgServiceActive,
                     onToggle = { enable -> viewModel.toggleBackgroundVoiceService(enable) }
                 )
+                if (uiState.isThinking && !showHistory && uiState.selectedTab == UltronTab.ULTRON) WorkingCard()
                 Box(modifier = Modifier.weight(1f)) {
                     if (showHistory) GlassHistory(
                         messages = messages,
@@ -255,6 +257,9 @@ fun UltronApp(viewModel: UltronViewModel, startScreen: String? = null) {
 
                         UltronTab.WORKSPACE -> WorkspaceScreen(
                             listOf(
+                                "Chat" to { go(UltronTab.ULTRON) },
+                                "Research" to { go(UltronTab.HOME); homeMode = "Research" },
+                                "Coding" to { go(UltronTab.HOME); homeMode = "Coding" },
                                 "Calls" to { viewModel.selectTab(UltronTab.RECEPTION) },
                                 "AI tools" to { viewModel.selectTab(UltronTab.TOOLS) },
                                 "Documents and files" to { com.example.agent.DocViewerActivity.openLibrary(appContext) },
@@ -360,13 +365,19 @@ fun UltronApp(viewModel: UltronViewModel, startScreen: String? = null) {
                         UltronTab.TOOLS -> AiToolsScreen(onResult = { viewModel.showBanner(it) })
 
                         UltronTab.SYSTEM -> if (settingsPage == null) GlassSettings(
-                            rows = listOf(
+                            main = listOf(
                                 SettingsRow("Voice Preferences", Icons.Filled.GraphicEq) { settingsPage = "AI_VOICE" },
+                                SettingsRow("Reduce Motion", Icons.Outlined.LightMode, checked = reduceMotion) {
+                                    reduceMotion = !reduceMotion
+                                    com.example.v6.UiPrefs.setReducedMotion(appContext, reduceMotion)
+                                },
+                                SettingsRow("Language", Icons.Outlined.Language, settings.speechLanguage.label) { showLanguage = true },
+                                SettingsRow("Battery Optimization", Icons.Outlined.Eco) { viewModel.openSettingsTarget("battery") }
+                            ),
+                            more = listOf(
                                 SettingsRow("Voice Engine", Icons.Outlined.RecordVoiceOver) { hub("Voice") },
                                 SettingsRow("AI Model Selection", Icons.Outlined.AutoAwesome) { hub("Models") },
                                 SettingsRow("Connect API Keys", Icons.Outlined.Key) { showConnect = true },
-                                SettingsRow("Language", Icons.Outlined.Language, settings.speechLanguage.label) { showLanguage = true },
-                                SettingsRow("Battery Optimization", Icons.Outlined.BatterySaver) { viewModel.openSettingsTarget("battery") },
                                 SettingsRow("Background Assistant", Icons.Outlined.Hearing, checked = isBgServiceActive) {
                                     if (!isBgServiceActive && !viewModel.deviceController.hasPermission(Manifest.permission.RECORD_AUDIO)) {
                                         genericPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
@@ -423,10 +434,8 @@ fun UltronApp(viewModel: UltronViewModel, startScreen: String? = null) {
             visible = drawerOpen,
             items = listOf(
                 MenuItem("Home", Icons.Outlined.Home, !showHistory && uiState.selectedTab == UltronTab.HOME) { go(UltronTab.HOME) },
-                MenuItem("Chat", Icons.Outlined.Forum, !showHistory && uiState.selectedTab == UltronTab.ULTRON) { go(UltronTab.ULTRON) },
                 MenuItem("History", Icons.Outlined.History, showHistory, history),
                 MenuItem("Quick Actions", Icons.Outlined.Bolt) { quickOpen = true },
-                MenuItem("Workspace", Icons.Outlined.Widgets, !showHistory && uiState.selectedTab == UltronTab.WORKSPACE) { go(UltronTab.WORKSPACE) },
                 MenuItem("Settings", Icons.Outlined.Settings, !showHistory && uiState.selectedTab == UltronTab.SYSTEM) { go(UltronTab.SYSTEM) },
                 MenuItem("About", Icons.Outlined.Info) { showAbout = true },
                 MenuItem("Exit", Icons.Outlined.PowerSettingsNew) { (appContext as? android.app.Activity)?.finish() }
@@ -438,13 +447,10 @@ fun UltronApp(viewModel: UltronViewModel, startScreen: String? = null) {
             visible = quickOpen,
             actions = listOf(
                 QuickAction("Open Browser", Icons.Outlined.Language) { com.example.v6.BrowserActivity.open(appContext) },
-                QuickAction("Reminders", Icons.Outlined.Notifications) { hub("Routines") },
-                QuickAction("Play Music", Icons.Outlined.MusicNote) { ask("play music") },
-                QuickAction("Weather", Icons.Outlined.WbSunny) { ask("Aaj ka weather batao") },
-                QuickAction("Research", Icons.Outlined.Search) { go(UltronTab.HOME); homeMode = "Research" },
-                QuickAction("Coding", Icons.Outlined.Code) { go(UltronTab.HOME); homeMode = "Coding" },
                 QuickAction("Documents", Icons.Outlined.Description) { com.example.agent.DocViewerActivity.openLibrary(appContext) },
-                QuickAction("Computer", Icons.Outlined.Computer) { hub("Laptop") },
+                QuickAction("Set Reminder", Icons.Outlined.Notifications) { hub("Routines") },
+                QuickAction("Play Music", Icons.Outlined.MusicNote) { ask("play music") },
+                QuickAction("Check Weather", Icons.Outlined.WbSunny) { ask("Aaj ka weather batao") },
                 QuickAction("More Apps", Icons.Filled.Apps) { go(UltronTab.WORKSPACE) }
             ),
             onDismiss = { quickOpen = false }

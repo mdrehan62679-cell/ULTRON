@@ -131,7 +131,7 @@ private fun Field(label: String, value: String, secret: Boolean = false, onChang
         Text(label, color = Holo.Ice, fontSize = 12.sp)
         Box(
             Modifier.fillMaxWidth().border(1.dp, Holo.Cyan.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
-                .background(Color(0xFF061A33), RoundedCornerShape(12.dp)).padding(12.dp)
+                .background(Color(0xFF1B1A2B), RoundedCornerShape(12.dp)).padding(12.dp)
         ) {
             BasicTextField(
                 value, onChange, singleLine = true,

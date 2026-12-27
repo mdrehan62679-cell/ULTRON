@@ -46,12 +46,12 @@ fun HoloCore(state: CoreState, level: Float, modifier: Modifier) {
     val loud by animateFloatAsState(level.coerceIn(0f, 1f), tween(90), label = "level")
 
     val main = when (state) {
-        CoreState.IDLE -> Color(0xFF22E3FF)
-        CoreState.LISTENING -> Color(0xFF35F2C0)
+        CoreState.IDLE -> Color(0xFFBDB4FF)
+        CoreState.LISTENING -> Color(0xFFBDB4FF)
         CoreState.THINKING -> Color(0xFF9B7CFF)
-        CoreState.SPEAKING -> Color(0xFF4FC3FF)
+        CoreState.SPEAKING -> Color(0xFF9CCBFF)
         CoreState.ERROR -> Color(0xFFFF5470)
-        CoreState.OFFLINE -> Color(0xFF7D8AA0)
+        CoreState.OFFLINE -> Color(0xFFA9A6BC)
     }
     val accent = if (state == CoreState.ERROR) Color(0xFFFFB020) else Color(0xFF7A5CFF)
 
@@ -117,7 +117,7 @@ fun HoloCore(state: CoreState, level: Float, modifier: Modifier) {
         val core = r * 0.40f * scale
         drawCircle(
             Brush.radialGradient(
-                listOf(Color.White.copy(alpha = 0.95f), main.copy(alpha = 0.80f), accent.copy(alpha = 0.45f), Color(0x22040A18)),
+                listOf(Color.White.copy(alpha = 0.95f), main.copy(alpha = 0.80f), accent.copy(alpha = 0.45f), Color(0x220D0C16)),
                 Offset(c.x - core * 0.3f, c.y - core * 0.35f), core * 1.5f
             ), core, c
         )
@@ -136,7 +136,7 @@ fun HoloCore(state: CoreState, level: Float, modifier: Modifier) {
                 lineTo(c.x + core * 0.38f, c.y + core * 0.12f)
                 lineTo(c.x + core * 0.38f, c.y - core * 0.42f)
             }
-            drawPath(u, Color(0xFF06101F), style = Stroke(core * 0.13f, cap = StrokeCap.Round))
+            drawPath(u, Color(0xFF0D0C16), style = Stroke(core * 0.13f, cap = StrokeCap.Round))
         }
     }
 }

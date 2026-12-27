@@ -11,7 +11,7 @@ val SpaceGroteskFontFamily = FontFamily.SansSerif
 
 val PlusJakartaSansFontFamily = FontFamily.SansSerif
 
-val JetBrainsMonoFontFamily = FontFamily.Monospace
+val JetBrainsMonoFontFamily = FontFamily.SansSerif
 
 val UltronTypography = Typography(
     displaySmall = TextStyle(

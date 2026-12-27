@@ -73,16 +73,16 @@ fun GlassIcon(
 
 /** The "Ask anything..." bar. The round button sends when there is text, otherwise starts voice. */
 @Composable
-fun AskBar(text: String, placeholder: String, onText: (String) -> Unit, onSend: () -> Unit, onMic: () -> Unit) {
+fun AskBar(text: String, placeholder: String, onText: (String) -> Unit, onSend: () -> Unit, onMic: () -> Unit, onSparkle: () -> Unit = {}) {
     Row(
-        Modifier.fillMaxWidth().glass(RoundedCornerShape(32.dp)).padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        Modifier.fillMaxWidth().glass(RoundedCornerShape(32.dp)).padding(start = 8.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = Lavender, modifier = Modifier.size(20.dp))
+        GlassIcon(Icons.Filled.AutoAwesome, "Shortcuts", size = 40.dp, tint = Lavender, onClick = onSparkle)
         BasicTextField(
             value = text,
             onValueChange = onText,
-            modifier = Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 10.dp).testTag("home_input"),
+            modifier = Modifier.weight(1f).padding(horizontal = 6.dp, vertical = 10.dp).testTag("home_input"),
             maxLines = 4,
             textStyle = TextStyle(color = Ink, fontSize = 16.sp),
             cursorBrush = SolidColor(Lavender),

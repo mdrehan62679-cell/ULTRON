@@ -37,5 +37,5 @@ fun VoiceMask(state: CoreState, micLevel: Float, modifier: Modifier) {
         }
         shown = target
     }
-    com.example.v6.neural.NeuralCore(shown, if (speaking) playback else micLevel, modifier)
+    com.example.ui.glass.GlobeCore(shown, if (speaking) playback else micLevel, modifier)
 }

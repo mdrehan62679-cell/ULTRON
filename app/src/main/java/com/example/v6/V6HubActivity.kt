@@ -90,7 +90,7 @@ class V6HubActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Note(text: String) = Text(text, color = Color(0xFFCFE4FF), fontSize = 13.sp)
+    private fun Note(text: String) = Text(text, color = Color(0xFFE7E3FF), fontSize = 13.sp)
 
     @Composable
     private fun Field(value: String, label: String, secret: Boolean = false, onChange: (String) -> Unit) = OutlinedTextField(

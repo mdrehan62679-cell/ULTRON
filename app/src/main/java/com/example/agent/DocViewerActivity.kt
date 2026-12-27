@@ -1,5 +1,6 @@
 package com.example.agent
 
+import com.example.v6.holoBackground
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -94,12 +95,12 @@ import java.io.File
 import java.text.DateFormat
 import java.util.Date
 
-private val Void = Color(0xFF040812)
-private val Surf = Color(0xFF0D172B)
-private val SurfHigh = Color(0xFF13223D)
-private val Outline = Color(0xFF233B66)
-private val Cyan = Color(0xFF00D4FF)
-private val Steel = Color(0xFF94ADC8)
+private val Void = Color(0xFF07060D)
+private val Surf = Color(0xFF1B1A2B)
+private val SurfHigh = Color(0xFF262438)
+private val Outline = Color(0xFF302E45)
+private val Cyan = Color(0xFFBDB4FF)
+private val Steel = Color(0xFFA9A6BC)
 private val Danger = Color(0xFFFF4D6D)
 
 /**
@@ -232,7 +233,7 @@ class DocViewerActivity : ComponentActivity() {
             openedFromLibrary = false
         }
         Column(
-            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF061126), Void, Void)))
+            Modifier.fillMaxSize().holoBackground()
                 .statusBarsPadding().navigationBarsPadding()
         ) {
             when {
@@ -430,7 +431,7 @@ class DocViewerActivity : ComponentActivity() {
             // zoom + page count
             Row(
                 Modifier.align(Alignment.BottomEnd).padding(12.dp)
-                    .background(Color(0xCC0D172B), RoundedCornerShape(24.dp)).padding(horizontal = 6.dp),
+                    .background(Color(0xCC1B1A2B), RoundedCornerShape(24.dp)).padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("${renderer.pageCount} pages", color = Steel, fontSize = 12.sp, modifier = Modifier.padding(start = 8.dp))
@@ -464,10 +465,10 @@ class DocViewerActivity : ComponentActivity() {
                     ) {
                         list.forEach { p ->
                             when (p.style) {
-                                ParaStyle.TITLE -> Text(p.text, color = Color(0xFF0B3D6B), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                                ParaStyle.TITLE -> Text(p.text, color = Color(0xFF2A2647), fontSize = 26.sp, fontWeight = FontWeight.Bold)
                                 ParaStyle.SUBTITLE -> Text(p.text, color = Color(0xFF5A6B7B), fontSize = 16.sp, fontStyle = FontStyle.Italic)
                                 ParaStyle.HEADING -> Text(
-                                    p.text, color = Color(0xFF1565C0), fontSize = 19.sp, fontWeight = FontWeight.Bold,
+                                    p.text, color = Color(0xFF9CCBFF), fontSize = 19.sp, fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(top = 8.dp)
                                 )
                                 ParaStyle.BULLET -> Text(
@@ -521,7 +522,7 @@ class DocViewerActivity : ComponentActivity() {
             Column(
                 Modifier.fillMaxWidth().heightIn(min = 220.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Brush.verticalGradient(listOf(Color(0xFF06223F), Color(0xFF020B18))))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF1B1A2B), Color(0xFF07060D))))
                     .border(1.dp, Outline, RoundedCornerShape(16.dp))
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -537,7 +538,7 @@ class DocViewerActivity : ComponentActivity() {
                     Box(Modifier.size(width = 48.dp, height = 3.dp).background(Cyan))
                 }
                 slide.bullets.forEach { b ->
-                    Text("▸  $b", color = Color(0xFFCFE8FF), fontSize = 16.sp, lineHeight = 22.sp)
+                    Text("▸  $b", color = Color(0xFFE7E3FF), fontSize = 16.sp, lineHeight = 22.sp)
                 }
             }
         }
@@ -567,7 +568,7 @@ class DocViewerActivity : ComponentActivity() {
 
     private fun kindColor(kind: DocKind) = when (kind) {
         DocKind.PDF -> Color(0xFFFF5370)
-        DocKind.WORD -> Color(0xFF3B82F6)
+        DocKind.WORD -> Color(0xFF9CCBFF)
         DocKind.SLIDES -> Color(0xFFF59E0B)
         else -> Cyan
     }

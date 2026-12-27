@@ -128,6 +128,17 @@ class MainActivity : ComponentActivity() {
         intent?.getStringExtra("ultron_open_hub")?.let { tab ->
             window.decorView.postDelayed({ com.example.v6.V6HubActivity.open(this, tab) }, 2500)
         }
+        intent?.getStringExtra("ultron_demo_voice")?.let { demo ->
+            window.decorView.postDelayed({
+                startActivity(Intent(this, com.example.v6.VoiceModeActivity::class.java).putExtra("ultron_demo_voice", demo))
+            }, 2500)
+        }
+        if (intent?.getStringExtra("ultron_screen") == "history") {
+            lifecycleScope.launch {
+                val repo = com.example.data.local.UltronRepository(com.example.data.local.UltronDatabase.getInstance(applicationContext))
+                repo.addMessage(role = "user", content = "Find best laptops under 50k")
+            }
+        }
         if (intent?.getBooleanExtra("ultron_open_voice", false) == true) {
             window.decorView.postDelayed({ com.example.v6.VoiceModeActivity.open(this) }, 2500)
         }

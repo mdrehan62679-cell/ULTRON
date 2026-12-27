@@ -1,5 +1,6 @@
 package com.example.license
 
+import com.example.v6.holoBackground
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -71,7 +72,7 @@ private fun HoloField(value: String, hint: String, onChange: (String) -> Unit) {
     Box(
         Modifier.fillMaxWidth()
             .border(1.dp, Holo.Cyan.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
-            .background(Color(0xFF061A33), RoundedCornerShape(14.dp))
+            .background(Color(0xFF1B1A2B), RoundedCornerShape(14.dp))
             .padding(16.dp)
     ) {
         if (value.isEmpty()) Text(hint, color = Holo.Ice.copy(alpha = 0.4f), fontFamily = FontFamily.Monospace)
@@ -92,7 +93,7 @@ fun PaywallScreen(onUnlocked: () -> Unit) {
     var message by remember { mutableStateOf("") }
 
     Column(
-        Modifier.fillMaxSize().background(Holo.Void).statusBarsPadding().navigationBarsPadding().imePadding()
+        Modifier.fillMaxSize().holoBackground().statusBarsPadding().navigationBarsPadding().imePadding()
             .verticalScroll(rememberScrollState()).padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -147,7 +148,7 @@ fun OwnerPanel(onClose: () -> Unit) {
         if (clean.length == 8) License.unlockCodeFor(clean) else ""
     }
     Column(
-        Modifier.fillMaxSize().background(Holo.Void).statusBarsPadding().imePadding().padding(20.dp),
+        Modifier.fillMaxSize().holoBackground().statusBarsPadding().imePadding().padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text("OWNER PANEL", color = Holo.Cyan, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)

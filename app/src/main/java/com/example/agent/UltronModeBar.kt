@@ -132,10 +132,10 @@ fun UltronModeBar(active: Boolean, onToggle: (Boolean) -> Unit) {
             .padding(horizontal = 12.dp, vertical = 6.dp)
             .border(
                 1.dp,
-                Brush.horizontalGradient(listOf(Color(0xFF00E5FF), Color(0xFF8E5CFF), Color(0xFFFF4D9D))),
+                Brush.horizontalGradient(listOf(Color(0xFFBDB4FF), Color(0xFF8E5CFF), Color(0xFFFF4D9D))),
                 RoundedCornerShape(16.dp)
             )
-            .background(Color(0xCC050D1C), RoundedCornerShape(16.dp))
+            .background(Color(0xCC0D0C16), RoundedCornerShape(16.dp))
             .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -143,12 +143,12 @@ fun UltronModeBar(active: Boolean, onToggle: (Boolean) -> Unit) {
         androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
             Text(
                 if (active) "ULTRON MODE • ON" else "ULTRON MODE • OFF",
-                color = if (active) Color(0xFF00E5FF) else Color(0xFF7FA6C9),
+                color = if (active) Color(0xFFBDB4FF) else Color(0xFFA9A6BC),
                 fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace
             )
             Text(
                 hint.ifBlank { if (active) "Kabhi bhi boliye \"Ultron\"…" else "ON karein — phir kahin se bhi \"Ultron\" boliye" },
-                color = Color(0xFF9FB7D0), fontSize = 11.sp
+                color = Color(0xFFA9A6BC), fontSize = 11.sp
             )
         }
         Switch(
@@ -164,7 +164,7 @@ fun UltronModeBar(active: Boolean, onToggle: (Boolean) -> Unit) {
                 val missing = perms.filter { !granted(context, it) }
                 if (missing.isEmpty()) finishEnable() else launcher.launch(missing.toTypedArray())
             },
-            colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF00B8D4), checkedThumbColor = Color.White)
+            colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFFBDB4FF), checkedThumbColor = Color.White)
         )
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -183,7 +183,7 @@ fun UltronModeBar(active: Boolean, onToggle: (Boolean) -> Unit) {
             modifier = Modifier.clickable { voiceOpen = true }.padding(6.dp)
         )
         Text(
-            "Apps", color = Color(0xFF00E5FF), fontSize = 12.sp,
+            "Apps", color = Color(0xFFBDB4FF), fontSize = 12.sp,
             modifier = Modifier.clickable {
                 context.startActivity(Intent(context, MiniAppActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }.padding(6.dp)

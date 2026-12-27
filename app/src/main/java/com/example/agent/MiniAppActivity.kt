@@ -1,5 +1,6 @@
 package com.example.agent
 
+import com.example.v6.holoBackground
 import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Bundle
@@ -75,10 +76,10 @@ class MiniAppActivity : ComponentActivity() {
                 )
             } else {
                 Column(
-                    Modifier.fillMaxSize().background(Color(0xFF020B18)).statusBarsPadding().padding(16.dp)
+                    Modifier.fillMaxSize().holoBackground().statusBarsPadding().padding(16.dp)
                 ) {
-                    Text("MY APPS", color = Color(0xFF00E5FF), fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Text("Apps ULTRON ne aapke liye banaye", color = Color(0xFF9FB7D0), fontSize = 13.sp)
+                    Text("MY APPS", color = Color(0xFFBDB4FF), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("Apps ULTRON ne aapke liye banaye", color = Color(0xFFA9A6BC), fontSize = 13.sp)
                     if (apps.isEmpty()) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text("Abhi koi app nahi. Boliye: \"Ultron, mere liye calculator app banao\"", color = Color.White)
@@ -88,8 +89,8 @@ class MiniAppActivity : ComponentActivity() {
                         items(apps) { name ->
                             Row(
                                 Modifier.fillMaxWidth()
-                                    .border(1.dp, Color(0x5500E5FF), RoundedCornerShape(14.dp))
-                                    .background(Color(0xFF0A2A4A), RoundedCornerShape(14.dp))
+                                    .border(1.dp, Color(0x55BDB4FF), RoundedCornerShape(14.dp))
+                                    .background(Color(0xFF262438), RoundedCornerShape(14.dp))
                                     .clickable { current = name }
                                     .padding(16.dp),
                                 verticalAlignment = Alignment.CenterVertically

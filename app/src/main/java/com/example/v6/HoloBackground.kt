@@ -23,10 +23,19 @@ fun Modifier.holoBackground(): Modifier = drawWithCache {
     val sheen = Brush.linearGradient(
         listOf(Color(0x24C9BCFF), Color(0x08A9C8FF), Color.Transparent), Offset(0f, h * .66f), Offset(w * .4f, h)
     )
+    val crest = Path().apply {
+        moveTo(0f, h * .86f)
+        cubicTo(w * .35f, h * .96f, w * .66f, h * .74f, w, h * .84f)
+        lineTo(w, h)
+        lineTo(0f, h)
+        close()
+    }
+    val glow = Brush.linearGradient(listOf(Color(0x30E7B7A8), Color(0x147B5CD6), Color(0x2C9CB4FF)), Offset(0f, h), Offset(w, h * .8f))
     onDrawBehind {
         drawRect(Color(0xFF07060D))
         drawRect(violet)
         drawRect(ice)
         drawPath(wave, sheen)
+        drawPath(crest, glow)
     }
 }

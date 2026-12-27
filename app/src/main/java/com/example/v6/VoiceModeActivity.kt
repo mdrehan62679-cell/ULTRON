@@ -116,6 +116,12 @@ class VoiceModeActivity : ComponentActivity() {
         VoiceSession.active.value = true
         com.example.data.voice.offline.OfflineVoiceEngine.warmUp(this)
         if (state == VoiceState.ENDED) return
+        val demo = if (com.example.BuildConfig.TEST_HOOKS) intent.getStringExtra("ultron_demo_voice") else null
+        if (demo != null) {
+            state = VoiceState.valueOf(demo)
+            if (state == VoiceState.SPEAKING) reply = "Here's what I found..."
+            return
+        }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             micPermission.launch(Manifest.permission.RECORD_AUDIO)
         } else if (state == VoiceState.IDLE) start()

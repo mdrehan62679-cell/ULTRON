@@ -117,7 +117,7 @@ private fun HoloOverlay(state: AssistantState, onDismiss: () -> Unit, onMic: () 
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.radialGradient(listOf(Color(0xF2021428), Color(0xFA01060F))))
+            .background(Brush.radialGradient(listOf(Color(0xF213111F), Color(0xFA07060D))))
             .clickable(remember { MutableInteractionSource() }, null, onClick = onDismiss)
     ) {
         Column(
@@ -171,7 +171,7 @@ private fun HoloInput(onMic: () -> Unit, onTyped: (String) -> Unit) {
             .clickable(remember { MutableInteractionSource() }, null) {}
             .clip(RoundedCornerShape(28.dp))
             .border(1.dp, Brush.horizontalGradient(listOf(Holo.Cyan, Holo.Violet, Holo.Pink)), RoundedCornerShape(28.dp))
-            .background(Color(0xB3061A33))
+            .background(Color(0xB31B1A2B))
             .padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)

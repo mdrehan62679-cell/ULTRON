@@ -6,12 +6,12 @@ import androidx.compose.ui.graphics.Color
 import com.example.v6.CoreState
 
 object Holo {
-    val Cyan = Color(0xFF00F0FF)
-    val Ice = Color(0xFF9FF6FF)
-    val Blue = Color(0xFF2B7BFF)
-    val Violet = Color(0xFF8A5CFF)
+    val Cyan = Color(0xFFBDB4FF)
+    val Ice = Color(0xFFBDB4FF)
+    val Blue = Color(0xFF9CCBFF)
+    val Violet = Color(0xFF7B6BD6)
     val Pink = Color(0xFFFF4FA3)
-    val Void = Color(0xFF01060F)
+    val Void = Color(0xFF07060D)
 }
 
 /** The floating assistant's core; [energy] 0..1 is the live audio level. */

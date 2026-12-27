@@ -81,28 +81,27 @@ fun GlassHome(
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         // The globe shrinks on short screens and when the keyboard is open.
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            val globe = minOf(maxWidth, maxHeight, 300.dp)
-            Box(
-                Modifier.size(globe).testTag("neural_core").clickable(
-                    interactionSource = remember { MutableInteractionSource() }, indication = null,
-                    onClickLabel = "Talk to ULTRON", onClick = onTalk
-                )
-            ) { com.example.v6.mask.VoiceMask(CoreState.IDLE, 0f, Modifier.fillMaxSize()) }
+            val globe = minOf(maxWidth, maxHeight - 60.dp, 360.dp).coerceAtLeast(80.dp)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    Modifier.size(globe).testTag("neural_core").clickable(
+                        interactionSource = remember { MutableInteractionSource() }, indication = null,
+                        onClickLabel = "Talk to ULTRON", onClick = onTalk
+                    )
+                ) { com.example.v6.mask.VoiceMask(CoreState.IDLE, 0f, Modifier.fillMaxSize()) }
+                Text("How can I help you today?", color = Ink, fontSize = 20.sp, textAlign = TextAlign.Center)
+                if (!online) Text("Offline", color = InkSoft, fontSize = 12.sp)
+            }
         }
-        Text("How can I help you today?", color = Ink, fontSize = 20.sp, textAlign = TextAlign.Center)
-        Text(if (online) "Ready" else "Offline", color = InkSoft, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
         if (mode.isNotBlank()) {
             Text(
                 "$mode mode  ✕", color = Lavender, fontSize = 13.sp,
-                modifier = Modifier.padding(top = 8.dp).glass(RoundedCornerShape(14.dp)).clickable(onClick = onClearMode)
+                modifier = Modifier.padding(bottom = 8.dp).glass(RoundedCornerShape(14.dp)).clickable(onClick = onClearMode)
                     .padding(horizontal = 14.dp, vertical = 8.dp)
             )
         }
-        GlassIcon(
-            if (dock) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
-            if (dock) "Hide shortcuts" else "Show shortcuts", tint = InkSoft
-        ) { dock = !dock }
-        AskBar(text, "Ask anything...", onText, onSend, onTalk)
+        if (dock) GlassIcon(Icons.Filled.KeyboardArrowDown, "Hide shortcuts", tint = InkSoft) { dock = false }
+        AskBar(text, "Ask anything...", onText, onSend, onTalk, onSparkle = { dock = !dock })
         AnimatedVisibility(dock, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Row(
                 Modifier.padding(top = 10.dp).fillMaxWidth().glass(RoundedCornerShape(30.dp)).padding(6.dp),
@@ -229,7 +228,6 @@ fun GlassHistory(messages: List<ConversationMessageEntity>, onBack: () -> Unit, 
     var openId by rememberSaveable { mutableStateOf(-1L) }
     var confirm by rememberSaveable { mutableStateOf(false) }
     val open = groups.firstOrNull { it.first().id == openId }
-    val time = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
     BackHandler(enabled = open != null) { openId = -1L }
 
     Column(Modifier.fillMaxSize()) {
@@ -253,18 +251,28 @@ fun GlassHistory(messages: List<ConversationMessageEntity>, onBack: () -> Unit, 
             } else if (groups.isEmpty()) {
                 item { Text("No conversations yet.", color = InkSoft) }
             } else {
-                items(groups, key = { it.first().id }) { group ->
-                    val title = (group.firstOrNull { it.role == "user" } ?: group.first()).content
-                    Row(
-                        Modifier.fillMaxWidth().glass(RoundedCornerShape(20.dp)).clickable { openId = group.first().id }.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, tint = Ink)
-                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                            Text(title, color = Ink, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(time.format(Date(group.last().timestamp)), color = InkSoft, fontSize = 12.sp)
+                item {
+                    Column(Modifier.fillMaxWidth().glass()) {
+                        groups.forEachIndexed { i, group ->
+                            val title = (group.firstOrNull { it.role == "user" } ?: group.first()).content
+                            val at = Date(group.last().timestamp)
+                            val today = android.text.format.DateUtils.isToday(at.time)
+                            Row(
+                                Modifier.fillMaxWidth().clickable { openId = group.first().id }.padding(horizontal = 12.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(Modifier.size(40.dp).glass(CircleShape), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, tint = Ink, modifier = Modifier.size(20.dp))
+                                }
+                                Text(title, color = Ink, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
+                                Text(
+                                    (if (today) DateFormat.getTimeInstance(DateFormat.SHORT) else DateFormat.getDateInstance(DateFormat.SHORT)).format(at),
+                                    color = InkSoft, fontSize = 12.sp
+                                )
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = InkSoft)
+                            }
+                            if (i < groups.lastIndex) Box(Modifier.padding(start = 64.dp).fillMaxWidth().height(1.dp).background(Color(0x1AFFFFFF)))
                         }
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = InkSoft)
                     }
                 }
             }
@@ -291,9 +299,13 @@ data class SettingsRow(
 )
 
 @Composable
-fun GlassSettings(rows: List<SettingsRow>, onBack: () -> Unit) {
+fun GlassSettings(main: List<SettingsRow>, more: List<SettingsRow>, onBack: () -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val rows = main + SettingsRow("More Settings", Icons.Outlined.MoreHoriz) { expanded = !expanded } + if (expanded) more else emptyList()
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader("Settings", onBack)
+        ScreenHeader("Settings", onBack) {
+            Icon(Icons.Outlined.LightMode, contentDescription = null, tint = Ink, modifier = Modifier.padding(end = 14.dp))
+        }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp).fillMaxWidth().glass().padding(vertical = 6.dp)) {
             rows.forEachIndexed { i, row ->
                 Row(
@@ -333,4 +345,19 @@ fun LanguageDialog(current: SpeechLanguageMode, onPick: (SpeechLanguageMode) -> 
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
     )
+}
+
+@Composable
+fun WorkingCard() {
+    Row(
+        Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().glass().padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        com.example.v6.mask.VoiceMask(CoreState.THINKING, 0f, Modifier.size(52.dp))
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text("Working...", color = Ink, fontSize = 15.sp)
+            Text("Please wait a moment", color = InkSoft, fontSize = 12.sp)
+        }
+        androidx.compose.material3.CircularProgressIndicator(Modifier.size(24.dp), color = Ice, strokeWidth = 2.dp)
+    }
 }
