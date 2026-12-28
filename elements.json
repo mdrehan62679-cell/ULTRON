@@ -1,0 +1,322 @@
+[
+ {
+  "id": 1,
+  "name": "Text Editor",
+  "value": "ULTRON typed this: नमस्कार 123",
+  "y": 348,
+  "type": "Document",
+  "x": 462
+ },
+ {
+  "id": 2,
+  "name": "Horizontal Scroll Bar",
+  "value": "",
+  "y": 558,
+  "type": "ScrollBar",
+  "x": 454
+ },
+ {
+  "id": 3,
+  "name": "Back by small amount",
+  "value": "",
+  "y": 558,
+  "type": "Button",
+  "x": 94
+ },
+ {
+  "id": 4,
+  "name": "Forward by small amount",
+  "value": "",
+  "y": 558,
+  "type": "Button",
+  "x": 812
+ },
+ {
+  "id": 5,
+  "name": "Vertical Scroll Bar",
+  "value": "",
+  "y": 339,
+  "type": "ScrollBar",
+  "x": 830
+ },
+ {
+  "id": 6,
+  "name": "Back by small amount",
+  "value": "",
+  "y": 138,
+  "type": "Button",
+  "x": 830
+ },
+ {
+  "id": 7,
+  "name": "Forward by small amount",
+  "value": "",
+  "y": 540,
+  "type": "Button",
+  "x": 830
+ },
+ {
+  "id": 8,
+  "name": "Status Bar",
+  "value": "",
+  "y": 578,
+  "type": "StatusBar",
+  "x": 462
+ },
+ {
+  "id": 9,
+  "name": "",
+  "value": "",
+  "y": 578,
+  "type": "Edit",
+  "x": 247
+ },
+ {
+  "id": 10,
+  "name": "  Ln 1, Col 31",
+  "value": "  Ln 1, Col 31",
+  "y": 578,
+  "type": "Edit",
+  "x": 479
+ },
+ {
+  "id": 11,
+  "name": " 100%",
+  "value": " 100%",
+  "y": 578,
+  "type": "Edit",
+  "x": 574
+ },
+ {
+  "id": 12,
+  "name": " Windows (CRLF)",
+  "value": " Windows (CRLF)",
+  "y": 578,
+  "type": "Edit",
+  "x": 659
+ },
+ {
+  "id": 13,
+  "name": " UTF-8",
+  "value": " UTF-8",
+  "y": 578,
+  "type": "Edit",
+  "x": 771
+ },
+ {
+  "id": 14,
+  "name": "*Untitled - Notepad",
+  "value": "",
+  "y": 98,
+  "type": "TitleBar",
+  "x": 462
+ },
+ {
+  "id": 15,
+  "name": "System Menu Bar",
+  "value": "",
+  "y": 97,
+  "type": "MenuBar",
+  "x": 97
+ },
+ {
+  "id": 16,
+  "name": "System",
+  "value": "",
+  "y": 97,
+  "type": "MenuItem",
+  "x": 97
+ },
+ {
+  "id": 17,
+  "name": "Minimize",
+  "value": "",
+  "y": 94,
+  "type": "Button",
+  "x": 722
+ },
+ {
+  "id": 18,
+  "name": "Maximize",
+  "value": "",
+  "y": 94,
+  "type": "Button",
+  "x": 769
+ },
+ {
+  "id": 19,
+  "name": "Close",
+  "value": "",
+  "y": 94,
+  "type": "Button",
+  "x": 816
+ },
+ {
+  "id": 20,
+  "name": "Application",
+  "value": "",
+  "y": 118,
+  "type": "MenuBar",
+  "x": 462
+ },
+ {
+  "id": 21,
+  "name": "File",
+  "value": "",
+  "y": 118,
+  "type": "MenuItem",
+  "x": 102
+ },
+ {
+  "id": 22,
+  "name": "Edit",
+  "value": "",
+  "y": 118,
+  "type": "MenuItem",
+  "x": 135
+ },
+ {
+  "id": 23,
+  "name": "Format",
+  "value": "",
+  "y": 118,
+  "type": "MenuItem",
+  "x": 178
+ },
+ {
+  "id": 24,
+  "name": "View",
+  "value": "",
+  "y": 118,
+  "type": "MenuItem",
+  "x": 224
+ },
+ {
+  "id": 25,
+  "name": "Help",
+  "value": "",
+  "y": 118,
+  "type": "MenuItem",
+  "x": 262
+ },
+ {
+  "id": 26,
+  "name": "Start",
+  "value": "",
+  "y": 744,
+  "type": "Button",
+  "x": 266
+ },
+ {
+  "id": 27,
+  "name": "Search",
+  "value": "",
+  "y": 744,
+  "type": "Button",
+  "x": 400
+ },
+ {
+  "id": 28,
+  "name": "Search",
+  "value": "",
+  "y": 744,
+  "type": "Text",
+  "x": 348
+ },
+ {
+  "id": 29,
+  "name": "Task View",
+  "value": "",
+  "y": 744,
+  "type": "Button",
+  "x": 534
+ },
+ {
+  "id": 30,
+  "name": "File Explorer pinned",
+  "value": "",
+  "y": 744,
+  "type": "Button",
+  "x": 578
+ },
+ {
+  "id": 31,
+  "name": "Microsoft Edge pinned",
+  "value": "",
+  "y": 744,
+  "type": "Button",
+  "x": 622
+ },
+ {
+  "id": 32,
+  "name": "Terminal - 1 running window",
+  "value": "",
+  "y": 744,
+  "type": "Button",
+  "x": 666
+ },
+ {
+  "id": 33,
+  "name": "Notepad - 1 running window",
+  "value": "",
+  "y": 744,
+  "type": "Button",
+  "x": 710
+ },
+ {
+  "id": 34,
+  "name": "Show Hidden Icons",
+  "value": "",
+  "y": 744,
+  "type": "Button",
+  "x": 806
+ },
+ {
+  "id": 35,
+  "name": "Azure Arc",
+  "value": "",
+  "y": 744,
+  "type": "Button",
+  "x": 838
+ },
+ {
+  "id": 36,
+  "name": "Network Network\nInternet access\n\nEthernet 4\nNo internet access",
+  "value": "",
+  "y": 744,
+  "type": "Button",
+  "x": 868
+ },
+ {
+  "id": 37,
+  "name": "Volume No audio device is installed",
+  "value": "",
+  "y": 744,
+  "type": "Button",
+  "x": 896
+ },
+ {
+  "id": 38,
+  "name": "Clock 11:45 AM\n‎12/‎28/‎2026",
+  "value": "",
+  "y": 744,
+  "type": "Button",
+  "x": 947
+ },
+ {
+  "id": 39,
+  "name": "Notifications No new notifications (Do not disturb on)",
+  "value": "",
+  "y": 744,
+  "type": "Button",
+  "x": 998
+ },
+ {
+  "id": 40,
+  "name": "Show Desktop",
+  "value": "",
+  "y": 744,
+  "type": "Button",
+  "x": 1018
+ }
+]
