@@ -23,6 +23,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -48,9 +51,26 @@ fun Modifier.glass(shape: Shape = PanelShape, strong: Boolean = false): Modifier
     .clip(shape)
     .background(
         if (strong) Brush.linearGradient(listOf(Color(0xF2262438), Color(0xF2141322), Color(0xF21B1A30)))
-        else Brush.linearGradient(listOf(Color(0x24FFFFFF), Color(0x0DFFFFFF), Color(0x14B9B0FF)))
+        else Brush.linearGradient(listOf(Color(0x26FFFFFF), Color(0x0DFFFFFF), Color(0x1F9C8CFF)))
     )
-    .border(1.dp, Brush.linearGradient(listOf(Color(0x59FFFFFF), Color(0x14FFFFFF), Color(0x40AFC4FF))), shape)
+    .border(1.dp, Brush.linearGradient(listOf(Color(0x80FFFFFF), Color(0x1AFFFFFF), Color(0x738FB0FF))), shape)
+
+/** A dark round button with a glowing blue rim, like the microphone in the design. */
+fun Modifier.neonRing(): Modifier = this
+    .drawBehind {
+        val r = size.minDimension / 2
+        drawCircle(
+            Brush.radialGradient(
+                0f to Color.Transparent, .58f to Color.Transparent, .68f to Color(0xB35F8CFF), 1f to Color.Transparent,
+                center = center, radius = r * 1.45f
+            ), r * 1.45f
+        )
+        drawCircle(Color(0xE6070A1C), r)
+        drawCircle(
+            Brush.linearGradient(listOf(Color(0xFF8A78FF), Color(0xFF6F9BFF), Color(0xFFBFE2FF)), Offset(0f, 0f), Offset(size.width, size.height)),
+            r - 1.dp.toPx(), style = Stroke(1.8.dp.toPx())
+        )
+    }
 
 @Composable
 fun GlassIcon(
@@ -96,7 +116,7 @@ fun AskBar(text: String, placeholder: String, onText: (String) -> Unit, onSend: 
         GlassIcon(
             if (!canSend) Icons.Outlined.Mic else Icons.AutoMirrored.Filled.Send,
             if (!canSend) "Talk to ULTRON" else "Send",
-            Modifier.testTag("home_talk_button"), size = 52.dp, ringed = true,
+            Modifier.testTag("home_talk_button").neonRing(), size = 52.dp,
             onClick = { if (!canSend) onMic() else onSend() }
         )
     }
