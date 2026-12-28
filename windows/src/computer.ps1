@@ -184,7 +184,7 @@ function Invoke-Op($q) {
       return @{}
     }
     'run_powershell' {
-      $code = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes([string]$q.command))
+      $code = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes("`$ProgressPreference = 'SilentlyContinue'`n" + [string]$q.command))
       $out = [System.IO.Path]::GetTempFileName()
       $err = [System.IO.Path]::GetTempFileName()
       $p = Start-Process powershell.exe -ArgumentList '-NoProfile', '-NonInteractive', '-EncodedCommand', $code -WindowStyle Hidden -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
