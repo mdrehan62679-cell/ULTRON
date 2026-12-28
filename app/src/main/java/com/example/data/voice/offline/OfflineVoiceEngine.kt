@@ -149,11 +149,16 @@ object OfflineVoiceEngine {
                 val keepGoing = object : Function1<FloatArray, Int> {
                     override fun invoke(p1: FloatArray): Int = if (job.isActive) 1 else 0
                 }
-                val audio = engine.generateWithConfigAndCallback(
-                    spoken,
-                    GenerationConfig(sid = sid, speed = speed, numSteps = STEPS, extra = mapOf("lang" to lang)),
-                    keepGoing
-                )
+                VoiceBus.synthesizing = true
+                val audio = try {
+                    engine.generateWithConfigAndCallback(
+                        spoken,
+                        GenerationConfig(sid = sid, speed = speed, numSteps = STEPS, extra = mapOf("lang" to lang)),
+                        keepGoing
+                    )
+                } finally {
+                    VoiceBus.synthesizing = false
+                }
                 ensureActive()
                 synthMs += SystemClock.elapsedRealtime() - t0
                 val rate = (audio.sampleRate * pitch).toInt()

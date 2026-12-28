@@ -8,6 +8,9 @@ object VoiceBus {
     val level = MutableStateFlow(0f)
     val alert = MutableStateFlow(false)
 
+    /** True while the voice model is working, so decorative drawing can leave it the processor. */
+    @Volatile var synthesizing = false
+
     @Volatile private var askedAt = 0L
 
     /** Called when the Boss has finished speaking. */

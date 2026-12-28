@@ -154,7 +154,7 @@ jobs:
             adb shell am force-stop com.aistudio.ultron.kxvqzm
             adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity ; sleep 10 ; adb shell input keyevent 4 ; sleep 3 ; adb exec-out screencap -p > shots/8_dashboard.png
             for s in chat home menu quick history settings; do adb shell am force-stop com.aistudio.ultron.kxvqzm ; adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --es ultron_screen $s ; sleep 9 ; adb exec-out screencap -p > shots/12_glass_$s.png ; done
-            for v in THINKING SPEAKING; do adb shell am force-stop com.aistudio.ultron.kxvqzm ; adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --es ultron_demo_voice $v ; sleep 9 ; adb exec-out screencap -p > shots/13_voice_$v.png ; done
+            for v in THINKING SPEAKING; do adb shell am force-stop com.aistudio.ultron.kxvqzm ; adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --es ultron_demo_voice $v --es ultron_screen home ; sleep 9 ; adb exec-out screencap -p > shots/13_voice_$v.png ; done
             for tab in Models Health Voice Memory Tasks Alerts; do adb shell am force-stop com.aistudio.ultron.kxvqzm ; adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --es ultron_open_hub $tab ; sleep 9 ; adb exec-out screencap -p > shots/9_hub_$tab.png ; done
             adb shell am force-stop com.aistudio.ultron.kxvqzm
             adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --ez ultron_open_voice true ; sleep 10 ; adb exec-out screencap -p > shots/10_voice_mode.png

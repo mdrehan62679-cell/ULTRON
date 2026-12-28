@@ -17,12 +17,14 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.example.data.voice.offline.VoiceBus
 import com.example.power.rememberEcoVisuals
 import com.example.v6.UiPrefs
 import com.example.v6.mask.MaskState
@@ -60,9 +62,15 @@ fun GlobeCore(state: MaskState, level: Float, modifier: Modifier) {
     LaunchedEffect(still) {
         if (!still) owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                delay(40)
-                turn = (turn + speed * .04f) % TAU
-                time = (time + .04f) % 3600f
+                // Fewer frames at rest, and fewer still while the voice is being made.
+                val pause = when {
+                    VoiceBus.synthesizing -> 125L
+                    speed < .3f -> 66L
+                    else -> 40L
+                }
+                delay(pause)
+                turn = (turn + speed * pause / 1000f) % TAU
+                time = (time + pause / 1000f) % 3600f
             }
         }
     }
@@ -84,7 +92,8 @@ fun GlobeCore(state: MaskState, level: Float, modifier: Modifier) {
     // Kept across state and level changes: it is rebuilt only if the globe's size changes.
     val holder = remember { PlanetHolder() }
 
-    Canvas(modifier) {
+    // Its own layer, so a new frame of the globe does not redraw the backdrop behind it.
+    Canvas(modifier.graphicsLayer()) {
         val breathe = .5f + .5f * sin(time * 1.7f)
         val r = size.minDimension * .30f * (1f + loud * .06f + breathe * .008f)
         val c = center
