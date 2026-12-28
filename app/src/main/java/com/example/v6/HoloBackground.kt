@@ -1,5 +1,8 @@
 package com.example.v6
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -7,12 +10,32 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 
+/** Backdrop colours. "Auto" is violet in the evening and at night, ocean by day. */
+object GlassTheme {
+    val names = listOf("Auto", "Midnight", "Violet", "Ocean")
+    var name by mutableStateOf("Auto")
+        private set
+
+    private fun prefs(c: android.content.Context) = c.getSharedPreferences("ultron_v6_ui", android.content.Context.MODE_PRIVATE)
+    fun load(c: android.content.Context) { name = prefs(c).getString("theme", "Auto") ?: "Auto" }
+    fun choose(c: android.content.Context, v: String) { prefs(c).edit().putString("theme", v).apply(); name = v }
+
+    fun lights(): Pair<Color, Color> {
+        val day = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) in 7..17
+        return when (if (name == "Auto") (if (day) "Ocean" else "Violet") else name) {
+            "Ocean" -> Color(0x383E78C8) to Color(0x2A5FD0E8)
+            "Midnight" -> Color(0x1C5B5C8A) to Color(0x145C7AA8)
+            else -> Color(0x387B5CD6) to Color(0x2A6FA8FF)
+        }
+    }
+}
+
 /** Midnight-purple backdrop with soft violet and ice light. Static, so it costs nothing while idle. */
 fun Modifier.holoBackground(): Modifier = drawWithCache {
     val w = size.width
     val h = size.height
-    val violet = Brush.radialGradient(listOf(Color(0x387B5CD6), Color.Transparent), Offset(0f, h * .78f), w)
-    val ice = Brush.radialGradient(listOf(Color(0x2A6FA8FF), Color.Transparent), Offset(w, h * .12f), w * .9f)
+    val violet = Brush.radialGradient(listOf(GlassTheme.lights().first, Color.Transparent), Offset(0f, h * .78f), w)
+    val ice = Brush.radialGradient(listOf(GlassTheme.lights().second, Color.Transparent), Offset(w, h * .12f), w * .9f)
     val wave = Path().apply {
         moveTo(0f, h * .70f)
         cubicTo(w * .30f, h * .62f, w * .55f, h * .90f, w, h * .66f)

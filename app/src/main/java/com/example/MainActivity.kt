@@ -25,6 +25,18 @@ class MainActivity : ComponentActivity() {
 
 
     private val viewModel: UltronViewModel by viewModels()
+    private val voice by lazy { com.example.v6.VoiceController(this) }
+
+    override fun onStop() {
+        super.onStop()
+        if (voice.active) voice.background()
+    }
+
+    override fun onDestroy() {
+        voice.release()
+        if (isFinishing) com.example.agent.ChatSession.newChat(applicationContext)
+        super.onDestroy()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,6 +52,7 @@ class MainActivity : ComponentActivity() {
         handleLaunchIntent(intent)
 
         com.example.agent.AiProviders.appContext = applicationContext
+        com.example.v6.GlassTheme.load(applicationContext)
         runCatching { com.example.v6.ModelRefreshJob.schedule(this) }
         requireDeviceUnlock()
         lifecycleScope.launch {
@@ -58,6 +71,7 @@ class MainActivity : ComponentActivity() {
                 if (unlocked) {
                     UltronApp(
                         viewModel = viewModel,
+                        voice = voice,
                         startScreen = if (BuildConfig.TEST_HOOKS) intent?.getStringExtra("ultron_screen") else null
                     )
                 } else {
@@ -108,6 +122,15 @@ class MainActivity : ComponentActivity() {
         intent?.getStringExtra("ultron_demo_mask")?.let { name ->
             window.decorView.postDelayed({ com.example.v6.mask.MaskPreviewActivity.open(this, name) }, 2500)
         }
+        if (intent?.getStringExtra("ultron_screen") == "chat") {
+            lifecycleScope.launch {
+                kotlinx.coroutines.delay(3000)
+                val repo = com.example.data.local.UltronRepository(com.example.data.local.UltronDatabase.getInstance(applicationContext))
+                repo.addMessage(role = "user", content = "Find best laptops under 50k")
+                repo.addMessage(role = "ultron", content = "Boss, 50 hazaar ke andar teen achhe options hain. Pehle batayiye: aapko coding ke liye chahiye ya gaming ke liye?")
+                voice.demo("LISTENING")
+            }
+        }
         if (intent?.getBooleanExtra("ultron_voice_test", false) == true) {
             com.example.data.voice.offline.VoiceSelfTest.run(applicationContext)
         }
@@ -128,11 +151,7 @@ class MainActivity : ComponentActivity() {
         intent?.getStringExtra("ultron_open_hub")?.let { tab ->
             window.decorView.postDelayed({ com.example.v6.V6HubActivity.open(this, tab) }, 2500)
         }
-        intent?.getStringExtra("ultron_demo_voice")?.let { demo ->
-            window.decorView.postDelayed({
-                startActivity(Intent(this, com.example.v6.VoiceModeActivity::class.java).putExtra("ultron_demo_voice", demo))
-            }, 2500)
-        }
+        intent?.getStringExtra("ultron_demo_voice")?.let { demo -> window.decorView.postDelayed({ voice.demo(demo) }, 2500) }
         if (intent?.getStringExtra("ultron_screen") == "history") {
             lifecycleScope.launch {
                 val repo = com.example.data.local.UltronRepository(com.example.data.local.UltronDatabase.getInstance(applicationContext))
@@ -140,7 +159,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (intent?.getBooleanExtra("ultron_open_voice", false) == true) {
-            window.decorView.postDelayed({ com.example.v6.VoiceModeActivity.open(this) }, 2500)
+            window.decorView.postDelayed({ com.example.v6.VoiceMode.requested.value = true }, 2500)
         }
     }
 

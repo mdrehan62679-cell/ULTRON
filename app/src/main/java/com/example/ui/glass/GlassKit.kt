@@ -73,12 +73,12 @@ fun GlassIcon(
 
 /** The "Ask anything..." bar. The round button sends when there is text, otherwise starts voice. */
 @Composable
-fun AskBar(text: String, placeholder: String, onText: (String) -> Unit, onSend: () -> Unit, onMic: () -> Unit, onSparkle: () -> Unit = {}) {
+fun AskBar(text: String, placeholder: String, onText: (String) -> Unit, onSend: () -> Unit, onMic: () -> Unit, canSend: Boolean = text.isNotBlank(), onSparkle: () -> Unit = {}) {
     Row(
         Modifier.fillMaxWidth().glass(RoundedCornerShape(32.dp)).padding(start = 8.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        GlassIcon(Icons.Filled.AutoAwesome, "Shortcuts", size = 40.dp, tint = Lavender, onClick = onSparkle)
+        GlassIcon(Icons.Filled.AutoAwesome, "Attach", size = 40.dp, tint = Lavender, onClick = onSparkle)
         BasicTextField(
             value = text,
             onValueChange = onText,
@@ -94,10 +94,10 @@ fun AskBar(text: String, placeholder: String, onText: (String) -> Unit, onSend: 
             }
         )
         GlassIcon(
-            if (text.isBlank()) Icons.Outlined.Mic else Icons.AutoMirrored.Filled.Send,
-            if (text.isBlank()) "Talk to ULTRON" else "Send",
+            if (!canSend) Icons.Outlined.Mic else Icons.AutoMirrored.Filled.Send,
+            if (!canSend) "Talk to ULTRON" else "Send",
             Modifier.testTag("home_talk_button"), size = 52.dp, ringed = true,
-            onClick = { if (text.isBlank()) onMic() else onSend() }
+            onClick = { if (!canSend) onMic() else onSend() }
         )
     }
 }

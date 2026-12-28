@@ -91,7 +91,7 @@ object V6Tools {
         "test_models" -> ModelHub.benchmark(c)
         "browser_download" -> Downloads.start(c, a.optString("url"))
         "open_voice_mode" -> {
-            VoiceModeActivity.open(c)
+            VoiceMode.open(c)
             "Voice mode opened."
         }
         "open_v6_hub" -> {

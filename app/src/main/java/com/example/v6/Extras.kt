@@ -48,7 +48,7 @@ fun V6Dashboard() {
         Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        AssistChip(onClick = { VoiceModeActivity.open(context) }, label = { Text("🎙 Voice mode") })
+        AssistChip(onClick = { VoiceMode.open(context) }, label = { Text("🎙 Voice mode") })
         chip(if (eco) "Battery: Ultra Eco" else "Battery: normal", "Voice")
         chip(if (online) "Online" else "Offline", "Health")
         chip("Models: $modelCount", "Models")

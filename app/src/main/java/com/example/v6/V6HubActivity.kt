@@ -1,5 +1,12 @@
 package com.example.v6
 
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Icon
+import com.example.ui.glass.glass
+import com.example.ui.glass.GlassSwitch
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -19,7 +26,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -62,17 +68,28 @@ class V6HubActivity : ComponentActivity() {
     @Composable
     private fun Hub(first: String) {
         var tab by remember { mutableStateOf(first) }
+        var list by remember { mutableStateOf(false) }
         Column(
             Modifier.fillMaxSize().holoBackground().statusBarsPadding().navigationBarsPadding()
                 .imePadding().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("V6 HUB", color = HoloCyan, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Voice", "Models", "Health", "Routines", "Laptop", "Memory", "Tasks", "Alerts", "Security").forEach {
-                    FilterChip(selected = tab == it, onClick = { tab = it }, label = { Text(it) })
-                }
+            androidx.activity.compose.BackHandler(enabled = !list) { list = true }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                com.example.ui.glass.GlassIcon(Icons.AutoMirrored.Filled.ArrowBack, "Back") { if (list) finish() else list = true }
+                Text(if (list) "Tools" else tab, color = com.example.ui.glass.Ink, fontSize = 19.sp, modifier = Modifier.padding(start = 8.dp))
             }
+            if (list) Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).glass().padding(vertical = 6.dp)) {
+                listOf("Voice", "Models", "Health", "Routines", "Laptop", "Memory", "Tasks", "Alerts", "Security").forEach {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { tab = it; list = false }.padding(horizontal = 16.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(it, color = com.example.ui.glass.Ink, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = com.example.ui.glass.InkSoft)
+                    }
+                }
+            } else
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 when (tab) {
                     "Voice" -> Voice()
@@ -119,6 +136,7 @@ class V6HubActivity : ComponentActivity() {
             Button(enabled = !busy, onClick = { work { ModelHub.benchmark(this@V6HubActivity) } }) { Text("Speed test") }
         }
         ModelHub.Provider.entries.filter { it.needsKey }.forEach { p ->
+            com.example.ui.glass.GlassFold(p.label) {
             var key by remember { mutableStateOf("") }
             var free by remember { mutableStateOf(ModelHub.freePlan(this, p)) }
             var saved by remember { mutableStateOf(ModelHub.configured(this, p)) }
@@ -129,10 +147,11 @@ class V6HubActivity : ComponentActivity() {
                     status = ModelHub.status(this@V6HubActivity)
                 }) { Text(if (key.isBlank() && saved) "Remove key" else "Save key") }
                 if (!p.priceKnown) {
-                    Switch(checked = free, onCheckedChange = { free = it; ModelHub.setFreePlan(this@V6HubActivity, p, it) })
+                    GlassSwitch(checked = free, onCheckedChange = { free = it; ModelHub.setFreePlan(this@V6HubActivity, p, it) })
                     Note("This key is on a free plan")
                 }
             }
+        }
         }
         var account by remember { mutableStateOf(ModelHub.cloudflareAccount(this)) }
         Field(account, "Cloudflare account ID (only for Workers AI)") { account = it; ModelHub.setCloudflareAccount(this@V6HubActivity, it) }
@@ -147,7 +166,7 @@ class V6HubActivity : ComponentActivity() {
     private fun Toggle(label: String, initial: Boolean, onChange: (Boolean) -> Unit) {
         var on by remember { mutableStateOf(initial) }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Switch(checked = on, onCheckedChange = { on = it; onChange(it) })
+            GlassSwitch(checked = on, onCheckedChange = { on = it; onChange(it) })
             Note(label)
         }
     }
@@ -166,7 +185,7 @@ class V6HubActivity : ComponentActivity() {
     @Composable
     private fun Voice() {
         val c = this
-        Button(onClick = { VoiceModeActivity.open(c) }) { Text("Start voice mode") }
+        Button(onClick = { VoiceMode.open(c) }) { Text("Start voice mode") }
         Choice("Voice speed", listOf("Slow" to 0.85f, "Normal" to 1f, "Fast" to 1.2f), UiPrefs.speechRate(c)) { UiPrefs.setSpeechRate(c, it) }
         Choice("Voice volume", listOf("Low" to 0.4f, "Medium" to 0.7f, "Full" to 1f), UiPrefs.volume(c)) { UiPrefs.setVolume(c, it) }
         Toggle("Interrupt by talking (needs echo cancellation on the phone)", UiPrefs.bargeIn(c)) { UiPrefs.setBargeIn(c, it) }
@@ -230,7 +249,7 @@ class V6HubActivity : ComponentActivity() {
         var private by remember { mutableStateOf(PrivateMode.isOn(this)) }
         var saved by remember { mutableStateOf(Capsules.list(this)) }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Switch(checked = private, onCheckedChange = {
+            GlassSwitch(checked = private, onCheckedChange = {
                 private = it
                 scope.launch { V6Tools.privateMode(this@V6HubActivity, it) }
             })

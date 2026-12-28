@@ -1,52 +1,23 @@
 package com.example.v6
 
-import android.Manifest
 import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
-import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.collectAsState
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
+import com.example.agent.ChatSession
 import com.example.agent.Conversation
 import com.example.agent.UltronAgent
 import com.example.data.local.ApiKeys
@@ -58,7 +29,6 @@ import com.example.data.local.UltronSettings
 import com.example.data.voice.ElevenLabsVoiceEngine
 import com.example.power.BatteryBrain
 import com.example.power.PowerProfile
-import com.example.ui.theme.UltronTheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -66,23 +36,31 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Hands-free conversation: listen, think, speak, listen again. Talking over ULTRON or
- * tapping the core stops it at once. Nothing listens after you leave this screen.
+ * Hands-free conversation inside the main window: listen, think, speak, listen again.
+ * Talking over ULTRON or tapping the globe stops it at once.
  */
-class VoiceModeActivity : ComponentActivity() {
-    companion object {
-        fun open(c: Context) = c.startActivity(Intent(c, VoiceModeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }
+class VoiceController(private val host: ComponentActivity) {
+    private val context = host.applicationContext
+    private val scope = host.lifecycleScope
 
-    private var state by mutableStateOf(VoiceState.IDLE)
-    private var heard by mutableStateOf("")
-    private var reply by mutableStateOf("")
-    private var note by mutableStateOf("")
-    private var understood by mutableStateOf("")
-    private var micLevel by mutableFloatStateOf(0f)
+    var state by mutableStateOf(VoiceState.IDLE)
+        private set
+    var heard by mutableStateOf("")
+        private set
+    var reply by mutableStateOf("")
+        private set
+    var note by mutableStateOf("")
+        private set
+    var understood by mutableStateOf("")
+        private set
+    var micLevel by mutableFloatStateOf(0f)
+        private set
+    var active by mutableStateOf(false)
+        private set
+    private var settingsJob: Job? = null
 
     private var recognizer: SpeechRecognizer? = null
-    private lateinit var voice: ElevenLabsVoiceEngine
+    private var voice: ElevenLabsVoiceEngine? = null
     private var settings = UltronSettings()
     private var turn = 0
     private var speaker: Job? = null
@@ -90,59 +68,54 @@ class VoiceModeActivity : ComponentActivity() {
     private var lastSpeech = 0L
     private var focus: AudioFocusRequest? = null
 
-    private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) start() else note = "Microphone permission is needed for voice mode."
-    }
-
     private fun move(event: VoiceEvent) {
         state = VoiceMachine.next(state, event)
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        voice = ElevenLabsVoiceEngine(applicationContext)
-        lifecycleScope.launch {
-            UltronPreferencesRepository(applicationContext).settingsFlow.collect {
+    /** Start (or restart) a hands-free conversation in the current window. */
+    fun begin() {
+        if (active) return
+        ChatSession.onVoiceStart(context)
+        voice = voice ?: ElevenLabsVoiceEngine(context)
+        if (settingsJob == null) settingsJob = scope.launch {
+            UltronPreferencesRepository(context).settingsFlow.collect {
                 settings = it
                 ApiKeys.apply(it)
             }
         }
-        setContent { UltronTheme { Screen() } }
-    }
-
-    override fun onStart() {
-        super.onStart()
+        state = VoiceState.IDLE
+        heard = ""; reply = ""; note = ""; understood = ""
+        active = true
         VoiceSession.active.value = true
-        com.example.data.voice.offline.OfflineVoiceEngine.warmUp(this)
-        if (state == VoiceState.ENDED) return
-        val demo = if (com.example.BuildConfig.TEST_HOOKS) intent.getStringExtra("ultron_demo_voice") else null
-        if (demo != null) {
-            state = VoiceState.valueOf(demo)
-            if (state == VoiceState.SPEAKING) reply = "Here's what I found..."
-            return
-        }
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            micPermission.launch(Manifest.permission.RECORD_AUDIO)
-        } else if (state == VoiceState.IDLE) start()
+        host.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        com.example.data.voice.offline.OfflineVoiceEngine.warmUp(context)
+        start()
     }
 
-    override fun onStop() {
-        super.onStop()
-        pause("Paused. Tap Resume to carry on.")
-        VoiceSession.active.value = false
+    /** Emulator screenshots only. */
+    fun demo(name: String) {
+        active = true
+        state = VoiceState.valueOf(name)
+        if (state == VoiceState.SPEAKING) reply = "Here's what I found..."
     }
 
-    override fun onDestroy() {
+    fun toggleCore() { if (state == VoiceState.PAUSED) resume() else interrupt() }
+    fun togglePause() { if (state == VoiceState.PAUSED) resume() else pause("Paused.") }
+    fun background() = pause("Paused. Tap Resume to carry on.")
+
+    fun release() {
+        stopOutput()
         recognizer?.destroy()
-        voice.release()
-        super.onDestroy()
+        recognizer = null
+        voice?.release()
+        voice = null
+        VoiceSession.active.value = false
     }
 
     private fun start() {
         move(VoiceEvent.START)
         holdAudio(true)
-        lifecycleScope.launch {
+        scope.launch {
             delay(600) // lets the wake-word service release the microphone and settings load
             if (state == VoiceState.LISTENING) listen(resetSilence = true)
         }
@@ -150,7 +123,7 @@ class VoiceModeActivity : ComponentActivity() {
 
     private fun holdAudio(hold: Boolean) {
         if (Build.VERSION.SDK_INT < 26) return
-        val audio = getSystemService(AudioManager::class.java)
+        val audio = context.getSystemService(AudioManager::class.java)
         if (hold) {
             val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
                 .setAudioAttributes(
@@ -167,17 +140,18 @@ class VoiceModeActivity : ComponentActivity() {
 
     private fun listen(resetSilence: Boolean) {
         if (state != VoiceState.LISTENING) return
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+        if (!SpeechRecognizer.isRecognitionAvailable(context)) {
             note = "This phone has no speech recognizer installed."
             return
         }
         if (resetSilence) lastSpeech = System.currentTimeMillis()
+        heard = ""
         monitor?.cancel()
         recognizer?.destroy()
-        val onDevice = UiPrefs.offlineSpeech(this) && Build.VERSION.SDK_INT >= 31 &&
-            SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
-        val r = if (onDevice && Build.VERSION.SDK_INT >= 31) SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
-        else SpeechRecognizer.createSpeechRecognizer(this)
+        val onDevice = UiPrefs.offlineSpeech(context) && Build.VERSION.SDK_INT >= 31 &&
+            SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+        val r = if (onDevice && Build.VERSION.SDK_INT >= 31) SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+        else SpeechRecognizer.createSpeechRecognizer(context)
         recognizer = r
         r.setRecognitionListener(listener)
         val silence = 600L
@@ -195,11 +169,11 @@ class VoiceModeActivity : ComponentActivity() {
     private fun silenceOrRetry() {
         if (state != VoiceState.LISTENING) return
         micLevel = 0f
-        if (System.currentTimeMillis() - lastSpeech > UiPrefs.silenceSeconds(this) * 1000L) {
+        if (System.currentTimeMillis() - lastSpeech > UiPrefs.silenceSeconds(context) * 1000L) {
             move(VoiceEvent.SILENCE_LIMIT)
             note = "Paused after silence, to save battery. Tap Resume."
             holdAudio(false)
-        } else lifecycleScope.launch {
+        } else scope.launch {
             delay(350)
             listen(resetSilence = false)
         }
@@ -241,7 +215,7 @@ class VoiceModeActivity : ComponentActivity() {
         val mine = ++turn
         val sentences = Channel<String>(Channel.UNLIMITED)
         speaker?.cancel()
-        speaker = lifecycleScope.launch {
+        speaker = scope.launch {
             var spoke = false
             for (sentence in sentences) {
                 if (mine != turn) break
@@ -254,15 +228,15 @@ class VoiceModeActivity : ComponentActivity() {
             }
             if (mine == turn) finishTurn()
         }
-        lifecycleScope.launch {
-            val history = UltronRepository(UltronDatabase.getInstance(applicationContext))
+        scope.launch {
+            val history = UltronRepository(UltronDatabase.getInstance(context))
             history.addMessage(role = "user", content = text, providerUsed = "Voice")
             var streamed = false
             val result = runCatching {
-                UltronAgent.get(applicationContext).run(text, alternatives, onStatus = { status ->
-                    runOnUiThread { if (mine == turn && status.startsWith("Samjha: ")) understood = status }
+                UltronAgent.get(context).run(text, alternatives, onStatus = { status ->
+                    host.runOnUiThread { if (mine == turn && status.startsWith("Samjha: ")) understood = status }
                 }, onSpeak = { sentence ->
-                    runOnUiThread {
+                    host.runOnUiThread {
                         if (mine == turn) {
                             streamed = true
                             reply = (reply + " " + sentence).trim()
@@ -273,7 +247,7 @@ class VoiceModeActivity : ComponentActivity() {
             }.getOrElse { com.example.agent.AgentResult("Sorry Boss, problem aa gayi: ${it.message?.take(120)}", emptyList()) }
             history.addMessage(role = "ultron", content = result.reply, providerUsed = result.brain.ifBlank { "ULTRON" })
             // Posted after any sentence callbacks that are still queued on the main thread.
-            window.decorView.post {
+            host.window.decorView.post {
                 if (mine == turn) {
                     reply = result.reply
                     if (!result.spoken && !streamed) sentences.trySend(result.reply)
@@ -284,22 +258,22 @@ class VoiceModeActivity : ComponentActivity() {
     }
 
     private suspend fun say(text: String) {
-        voice.speak(
+        voice?.speak(
             text = text,
             voiceId = settings.selectedVoiceId,
             preferHindiLocale = settings.speechLanguage == SpeechLanguageMode.HINDI
         )
-        withTimeoutOrNull(400) { while (!voice.outputState.value.isSpeaking && !voice.outputState.value.isSynthesizing) delay(20) }
+        withTimeoutOrNull(400) { while (voice?.outputState?.value?.let { !it.isSpeaking && !it.isSynthesizing } == true) delay(20) }
         withTimeoutOrNull(90_000) {
-            while (voice.outputState.value.isSpeaking || voice.outputState.value.isSynthesizing) delay(100)
+            while (voice?.outputState?.value?.let { it.isSpeaking || it.isSynthesizing } == true) delay(100)
         }
     }
 
     private fun watchForInterrupt(mine: Int) {
         monitor?.cancel()
-        if (!UiPrefs.bargeIn(this) || BatteryBrain.refresh(this) == PowerProfile.ULTRA_ECO) return
-        monitor = lifecycleScope.launch {
-            if (BargeInMonitor.awaitInterrupt(UiPrefs.sensitivity(this@VoiceModeActivity)) && mine == turn) interrupt()
+        if (!UiPrefs.bargeIn(context) || BatteryBrain.refresh(context) == PowerProfile.ULTRA_ECO) return
+        monitor = scope.launch {
+            if (BargeInMonitor.awaitInterrupt(UiPrefs.sensitivity(context)) && mine == turn) interrupt()
         }
     }
 
@@ -318,7 +292,7 @@ class VoiceModeActivity : ComponentActivity() {
     }
 
     private fun otherAudioQuiet(): Boolean {
-        val audio = getSystemService(AudioManager::class.java)
+        val audio = context.getSystemService(AudioManager::class.java)
         return !audio.isMusicActive && audio.mode == AudioManager.MODE_NORMAL
     }
 
@@ -326,7 +300,7 @@ class VoiceModeActivity : ComponentActivity() {
         turn++
         speaker?.cancel()
         monitor?.cancel()
-        voice.interrupt()
+        voice?.interrupt()
     }
 
     private fun interrupt() {
@@ -353,35 +327,21 @@ class VoiceModeActivity : ComponentActivity() {
         listen(resetSilence = true)
     }
 
-    private fun end() {
+    /** "Voice off": the next time voice is opened it starts a new chat. */
+    fun end() {
         stopOutput()
         recognizer?.cancel()
         move(VoiceEvent.END)
         holdAudio(false)
-        finish()
+        micLevel = 0f
+        active = false
+        VoiceSession.active.value = false
+        host.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        ChatSession.onVoiceEnd()
     }
 
     private fun online(): Boolean {
-        val cm = getSystemService(ConnectivityManager::class.java)
+        val cm = context.getSystemService(ConnectivityManager::class.java)
         return cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
-    }
-
-    @androidx.compose.runtime.Composable
-    private fun Screen() {
-        val core = when {
-            note.contains("permission") || note.contains("recognizer") -> CoreState.ERROR
-            state == VoiceState.THINKING -> CoreState.THINKING
-            state == VoiceState.SPEAKING -> CoreState.SPEAKING
-            state == VoiceState.LISTENING -> CoreState.LISTENING
-            !online() -> CoreState.OFFLINE
-            else -> CoreState.IDLE
-        }
-        VoiceScreen(
-            state = state, core = core, level = micLevel, online = online(),
-            heard = heard, understood = understood, reply = reply, note = note,
-            onCore = { if (state == VoiceState.PAUSED) resume() else interrupt() },
-            onPauseResume = { if (state == VoiceState.PAUSED) resume() else pause("Paused.") },
-            onEnd = { end() }
-        )
     }
 }

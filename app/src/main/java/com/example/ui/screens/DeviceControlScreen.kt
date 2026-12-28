@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.glass.GlassFold
 import com.example.v6.holoBackground
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -150,9 +151,10 @@ fun DeviceControlScreen(
                 ) {
                     // Volume Control Card
                     item {
+ GlassFold("Volume") {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = HoloSurface),
-                            border = BorderStroke(1.dp, HoloOutline),
+                            colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                            border = null,
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
@@ -177,12 +179,14 @@ fun DeviceControlScreen(
                             }
                         }
                     }
+}
 
                     // Quick System Settings Panel (Wi-Fi, Bluetooth, Brightness, Battery, Sound, Main)
                     item {
+ GlassFold("System settings") {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = HoloSurface),
-                            border = BorderStroke(1.dp, HoloOutline),
+                            colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                            border = null,
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
@@ -202,12 +206,14 @@ fun DeviceControlScreen(
                             }
                         }
                     }
+}
 
                     // Set Alarm Card
                     item {
+ GlassFold("Alarms and reminders") {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = HoloSurface),
-                            border = BorderStroke(1.dp, HoloOutline),
+                            colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                            border = null,
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
@@ -259,12 +265,14 @@ fun DeviceControlScreen(
                             }
                         }
                     }
+}
 
                     // Open Installed Applications
                     item {
+ GlassFold("Installed apps") {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = HoloSurface),
-                            border = BorderStroke(1.dp, HoloOutline),
+                            colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                            border = null,
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
@@ -294,12 +302,14 @@ fun DeviceControlScreen(
                             }
                         }
                     }
+}
 
                     // Contacts Quick Call & Confirmed SMS
                     item {
+ GlassFold("Contacts") {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = HoloSurface),
-                            border = BorderStroke(1.dp, HoloOutline),
+                            colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                            border = null,
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
@@ -346,12 +356,14 @@ fun DeviceControlScreen(
                             }
                         }
                     }
+}
 
                     // User-Selected Documents via SAF (Zero Gallery Access)
                     item {
+ GlassFold("Documents and files") {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = HoloSurface),
-                            border = BorderStroke(1.dp, HoloOutline),
+                            colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                            border = null,
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
@@ -390,6 +402,7 @@ fun DeviceControlScreen(
                             }
                         }
                     }
+}
                 }
             }
 
@@ -400,9 +413,10 @@ fun DeviceControlScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     item {
+ GlassFold("Notifications") {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = HoloSurface),
-                            border = BorderStroke(1.dp, HoloOutline),
+                            colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                            border = null,
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
@@ -445,6 +459,7 @@ fun DeviceControlScreen(
                             }
                         }
                     }
+}
 
                     if (notifications.isEmpty()) {
                         item {

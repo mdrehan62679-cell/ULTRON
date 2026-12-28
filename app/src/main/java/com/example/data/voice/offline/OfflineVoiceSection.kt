@@ -1,5 +1,6 @@
 package com.example.data.voice.offline
 
+import com.example.ui.glass.GlassSwitch
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,7 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -52,7 +52,7 @@ fun OfflineVoiceSection() {
         Text("Offline Neural Voice (primary)", color = Holo.Cyan, fontWeight = FontWeight.Bold)
         Text("Supertonic 3 • phone ke andar • koi credit limit nahi", color = Holo.Ice, fontSize = 12.sp)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Switch(enabled, { enabled = it; OfflineVoicePrefs.setEnabled(context, it) })
+            GlassSwitch(enabled, { enabled = it; OfflineVoicePrefs.setEnabled(context, it) })
             Text(if (enabled) "Offline voice ON" else "Online voices (Voxa / ElevenLabs / Gemini)", color = Color.White, fontSize = 13.sp)
         }
         if (!ready) {

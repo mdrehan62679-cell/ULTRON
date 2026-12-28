@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.glass.GlassSwitch
 import com.example.v6.holoBackground
 import android.content.Intent
 import android.net.Uri
@@ -108,7 +109,7 @@ fun ConnectDialog(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "CONNECT ULTRON",
+                    "Connect",
                     style = MaterialTheme.typography.headlineSmall,
                     color = HoloCyan,
                     modifier = Modifier.weight(1f)
@@ -130,7 +131,7 @@ fun ConnectDialog(
                 color = SteelBlue
             )
 
-            SectionCard("GOOGLE GEMINI (required)") {
+            SectionCard("Google Gemini (required)") {
                 KeyField("Gemini API key", gemini, showKeys, secret = true) { gemini = it }
                 KeyField("Model (optional)", model, true, secret = false, hint = "Leave empty for default") { model = it }
                 StatusLine(status.geminiOk, status.geminiMessage)
@@ -139,7 +140,7 @@ fun ConnectDialog(
                 }
             }
 
-            SectionCard("ELEVENLABS VOICE") {
+            SectionCard("ElevenLabs voice") {
                 KeyField("ElevenLabs API key", eleven, showKeys, secret = true) { eleven = it }
                 KeyField("Voice ID", voiceId, true, secret = false) { voiceId = it }
                 StatusLine(status.elevenLabsOk, status.elevenLabsMessage)
@@ -148,18 +149,18 @@ fun ConnectDialog(
                 }
             }
 
-            SectionCard("DEEPSEEK (optional, for deep research)") {
+            SectionCard("DeepSeek (optional)") {
                 KeyField("DeepSeek API key", deepSeek, showKeys, secret = true) { deepSeek = it }
             }
 
-            SectionCard("OFFLINE MODE") {
+            SectionCard("Offline mode") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "Sirf phone ke kaam, bina internet (call, apps, alarm, torch, music)",
                         style = MaterialTheme.typography.bodySmall, color = SteelBlue,
                         modifier = Modifier.weight(1f)
                     )
-                    androidx.compose.material3.Switch(checked = offline, onCheckedChange = { offline = it })
+                    GlassSwitch(checked = offline, onCheckedChange = { offline = it })
                 }
             }
 
@@ -182,7 +183,7 @@ fun ConnectDialog(
                     Spacer(modifier = Modifier.width(10.dp))
                     Text("Testing...")
                 } else {
-                    Text("SAVE & TEST")
+                    Text("Save and test")
                 }
             }
 
@@ -191,7 +192,7 @@ fun ConnectDialog(
                     onClick = onDismiss,
                     colors = ButtonDefaults.buttonColors(containerColor = SignalEmerald, contentColor = HoloVoid),
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("DONE - START USING ULTRON") }
+                ) { Text("Done") }
             }
             Spacer(modifier = Modifier.height(24.dp))
         }
@@ -200,16 +201,7 @@ fun ConnectDialog(
 
 @Composable
 private fun SectionCard(title: String, content: @Composable () -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = HoloSurface),
-        border = BorderStroke(1.dp, HoloOutline),
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.labelLarge, color = HoloCyan)
-            content()
-        }
-    }
+    com.example.ui.glass.GlassFold(title, open = title.startsWith("Google")) { content() }
 }
 
 @Composable

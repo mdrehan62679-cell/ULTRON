@@ -27,7 +27,6 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -60,61 +59,6 @@ fun GlassTopBar(online: Boolean, onMenu: () -> Unit) {
             Modifier.align(Alignment.CenterEnd).padding(end = 18.dp).size(10.dp).clip(CircleShape)
                 .background(if (online) Online else Color(0xFFF5A524))
         )
-    }
-}
-
-@Composable
-fun GlassHome(
-    text: String,
-    mode: String,
-    online: Boolean,
-    onText: (String) -> Unit,
-    onSend: () -> Unit,
-    onTalk: () -> Unit,
-    onClearMode: () -> Unit,
-    onQuickActions: () -> Unit,
-    onHistory: () -> Unit,
-    onModels: () -> Unit,
-    onSettings: () -> Unit
-) {
-    var dock by rememberSaveable { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        // The globe shrinks on short screens and when the keyboard is open.
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            val globe = minOf(maxWidth, maxHeight - 60.dp, 360.dp).coerceAtLeast(80.dp)
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(
-                    Modifier.size(globe).testTag("neural_core").clickable(
-                        interactionSource = remember { MutableInteractionSource() }, indication = null,
-                        onClickLabel = "Talk to ULTRON", onClick = onTalk
-                    )
-                ) { com.example.v6.mask.VoiceMask(CoreState.IDLE, 0f, Modifier.fillMaxSize()) }
-                Text("How can I help you today?", color = Ink, fontSize = 20.sp, textAlign = TextAlign.Center)
-                if (!online) Text("Offline", color = InkSoft, fontSize = 12.sp)
-            }
-        }
-        if (mode.isNotBlank()) {
-            Text(
-                "$mode mode  ✕", color = Lavender, fontSize = 13.sp,
-                modifier = Modifier.padding(bottom = 8.dp).glass(RoundedCornerShape(14.dp)).clickable(onClick = onClearMode)
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
-            )
-        }
-        if (dock) GlassIcon(Icons.Filled.KeyboardArrowDown, "Hide shortcuts", tint = InkSoft) { dock = false }
-        AskBar(text, "Ask anything...", onText, onSend, onTalk, onSparkle = { dock = !dock })
-        AnimatedVisibility(dock, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-            Row(
-                Modifier.padding(top = 10.dp).fillMaxWidth().glass(RoundedCornerShape(30.dp)).padding(6.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically
-            ) {
-                GlassIcon(Icons.Filled.Apps, "Quick Actions", onClick = onQuickActions)
-                GlassIcon(Icons.Outlined.History, "History", onClick = onHistory)
-                GlassIcon(Icons.Outlined.Mic, "Talk", size = 60.dp, ringed = true, onClick = onTalk)
-                GlassIcon(Icons.Outlined.WorkspacePremium, "AI models", onClick = onModels)
-                GlassIcon(Icons.Outlined.Settings, "Settings", onClick = onSettings)
-            }
-        }
-        Spacer(Modifier.height(12.dp))
     }
 }
 
@@ -204,11 +148,11 @@ fun QuickActionsPanel(visible: Boolean, actions: List<QuickAction>, onDismiss: (
 }
 
 /** Messages less than 30 minutes apart belong to one conversation. Newest conversation first. */
-private fun conversations(messages: List<ConversationMessageEntity>): List<List<ConversationMessageEntity>> {
+private fun conversations(messages: List<ConversationMessageEntity>, starts: List<Long>): List<List<ConversationMessageEntity>> {
     val out = mutableListOf<MutableList<ConversationMessageEntity>>()
     for (m in messages) {
         val last = out.lastOrNull()?.last()
-        if (last == null || m.timestamp - last.timestamp > 30 * 60_000L) out.add(mutableListOf(m)) else out.last().add(m)
+        if (last == null || m.timestamp - last.timestamp > 30 * 60_000L || starts.any { it > last.timestamp && it <= m.timestamp }) out.add(mutableListOf(m)) else out.last().add(m)
     }
     return out.reversed()
 }
@@ -224,7 +168,8 @@ private fun ScreenHeader(title: String, onBack: () -> Unit, trailing: @Composabl
 
 @Composable
 fun GlassHistory(messages: List<ConversationMessageEntity>, onBack: () -> Unit, onContinue: () -> Unit, onClear: () -> Unit) {
-    val groups = remember(messages) { conversations(messages) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val groups = remember(messages) { conversations(messages, com.example.agent.ChatSession.starts(context)) }
     var openId by rememberSaveable { mutableStateOf(-1L) }
     var confirm by rememberSaveable { mutableStateOf(false) }
     val open = groups.firstOrNull { it.first().id == openId }
@@ -315,7 +260,7 @@ fun GlassSettings(main: List<SettingsRow>, more: List<SettingsRow>, onBack: () -
                 ) {
                     Icon(row.icon, contentDescription = null, tint = Ink, modifier = Modifier.size(22.dp))
                     Text(row.label, color = Ink, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(horizontal = 14.dp))
-                    if (row.checked != null) Switch(checked = row.checked, onCheckedChange = { row.onClick() })
+                    if (row.checked != null) GlassSwitch(checked = row.checked, onCheckedChange = { row.onClick() })
                     else {
                         Text(row.value, color = InkSoft, fontSize = 13.sp, maxLines = 1)
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = InkSoft)

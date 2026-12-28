@@ -147,12 +147,6 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <activity
-            android:name=".v6.VoiceModeActivity"
-            android:exported="false"
-            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout"
-            android:launchMode="singleTop"
-            android:theme="@style/Theme.MyApplication" />
 
         <activity
             android:name=".v6.BrowserActivity"
@@ -194,6 +188,18 @@
             <intent-filter>
                 <action android:name="android.telecom.CallScreeningService" />
             </intent-filter>
+        </service>
+
+        <!-- Take Screenshot button: global action only, no window content -->
+        <service
+            android:name=".service.ScreenshotService"
+            android:exported="true"
+            android:label="@string/screenshot_service_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/screenshot_service" />
         </service>
 
         <!-- User-authorized notification reader service -->

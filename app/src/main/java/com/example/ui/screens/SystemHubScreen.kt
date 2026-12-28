@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.glass.GlassFold
+import com.example.ui.glass.GlassSwitch
 import com.example.v6.holoBackground
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -42,7 +44,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -152,9 +153,10 @@ fun SystemHubScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     item {
+ GlassFold("Saved memories") {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = HoloSurface),
-                            border = BorderStroke(1.dp, HoloOutline),
+                            colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                            border = null,
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
@@ -202,6 +204,7 @@ fun SystemHubScreen(
                             }
                         }
                     }
+}
 
                     val displayed = if (uiState.memorySearchQuery.isNotBlank()) {
                         uiState.memorySearchResults.map { it.memory to (it.similarity * 100).toInt() }
@@ -269,9 +272,10 @@ fun SystemHubScreen(
                 ) {
                     // Connect: user's own API keys
                     item {
+ GlassFold("AI keys") {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = HoloSurface),
-                            border = BorderStroke(1.dp, if (settings.hasGemini) SignalEmerald else SignalAmber),
+                            colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                            border = null,
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Row(
@@ -294,12 +298,14 @@ fun SystemHubScreen(
                             }
                         }
                     }
+}
 
                     // Multi-AI Provider Routing Card
                     item {
+ GlassFold("AI providers") {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = HoloSurface),
-                            border = BorderStroke(1.dp, HoloOutline),
+                            colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                            border = null,
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -322,12 +328,14 @@ fun SystemHubScreen(
                             }
                         }
                     }
+}
 
                     // ElevenLabs & Voice Settings Card
                     item {
+ GlassFold("Voice") {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = HoloSurface),
-                            border = BorderStroke(1.dp, HoloOutline),
+                            colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                            border = null,
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -390,12 +398,14 @@ fun SystemHubScreen(
                             }
                         }
                     }
+}
 
                     // Android Background Operation & Battery Guidance
                     item {
+ GlassFold("Background assistant") {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = HoloSurface),
-                            border = BorderStroke(1.dp, HoloOutline),
+                            colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                            border = null,
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -417,6 +427,7 @@ fun SystemHubScreen(
                             }
                         }
                     }
+}
                 }
             }
 
@@ -428,9 +439,10 @@ fun SystemHubScreen(
                 ) {
                     // Explicit Strict Zero-Gallery Privacy Shield
                     item {
+ GlassFold("Gallery privacy") {
                         Card(
                             colors = CardDefaults.cardColors(containerColor = SignalEmeraldContainer),
-                            border = BorderStroke(1.dp, SignalEmerald),
+                            border = null,
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
@@ -448,12 +460,14 @@ fun SystemHubScreen(
                             }
                         }
                     }
+}
 
                     // Permission Matrix
                     item {
+ GlassFold("Permissions") {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = HoloSurface),
-                            border = BorderStroke(1.dp, HoloOutline),
+                            colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                            border = null,
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -501,6 +515,7 @@ fun SystemHubScreen(
                             }
                         }
                     }
+}
                 }
             }
         }
@@ -552,7 +567,7 @@ private fun SettingToggleRow(label: String, checked: Boolean, onCheckedChange: (
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        GlassSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 

@@ -7,4 +7,6 @@
     <string name="nav_system">System</string>
     <string name="voice_placeholder">Speak or type in Hindi, Hinglish, or English…</string>
     <string name="gallery_privacy_badge">Gallery Access: Strictly Disabled</string>
+    <string name="screenshot_service_name">ULTRON screenshot</string>
+    <string name="screenshot_service_description">Lets the Take Screenshot button press the system screenshot action. It does not read your screen.</string>
 </resources>

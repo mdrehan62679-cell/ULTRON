@@ -1,5 +1,6 @@
 package com.example.jarvis
 
+import com.example.ui.glass.GlassSwitch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,7 +18,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -84,7 +84,7 @@ fun JarvisHubScreen(onClose: () -> Unit, onVoice: () -> Unit) {
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Roz subah ki spoken briefing", color = Color.White, modifier = Modifier.weight(1f))
-            Switch(checked = digestOn, onCheckedChange = { digestOn = it })
+            GlassSwitch(checked = digestOn, onCheckedChange = { digestOn = it })
         }
         Field("Briefing time (HH:MM, 24h)", time) { time = it }
 

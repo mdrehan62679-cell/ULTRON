@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.ultron.kxvqzm"
     minSdk = 24
     targetSdk = 36
-    versionCode = 27
-    versionName = "8.1"
+    versionCode = 28
+    versionName = "8.2"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

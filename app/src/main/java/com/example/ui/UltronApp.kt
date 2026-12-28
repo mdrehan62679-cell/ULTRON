@@ -1,5 +1,10 @@
 package com.example.ui
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.unit.dp
+import com.example.power.BatteryBrain
+import com.example.power.PowerMode
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.material.icons.filled.Apps
@@ -49,12 +54,11 @@ import com.example.ui.screens.CallReceptionistScreen
 import com.example.ui.screens.ConnectDialog
 import com.example.ui.screens.DeviceControlScreen
 import com.example.ui.screens.SystemHubScreen
-import com.example.ui.screens.UltronHomeScreen
 import com.example.ui.theme.HoloCyan
 import com.example.ui.theme.HoloVoid
 
 @Composable
-fun UltronApp(viewModel: UltronViewModel, startScreen: String? = null) {
+fun UltronApp(viewModel: UltronViewModel, voice: com.example.v6.VoiceController, startScreen: String? = null) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val messages by viewModel.messages.collectAsStateWithLifecycle()
@@ -172,19 +176,21 @@ fun UltronApp(viewModel: UltronViewModel, startScreen: String? = null) {
         }
     }
 
-    // The voice screen needs the microphone, so ask for it first.
+    // Voice runs in this same window; it only needs the microphone first.
+    val startVoice: () -> Unit = {
+        viewModel.interruptSpeech()
+        voice.begin()
+    }
     val voicePermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         viewModel.refreshPermissions()
-        if (granted) com.example.v6.VoiceModeActivity.open(appContext)
+        if (granted) startVoice()
     }
     val openVoice: () -> Unit = {
-        if (viewModel.deviceController.hasPermission(Manifest.permission.RECORD_AUDIO)) {
-            com.example.v6.VoiceModeActivity.open(appContext)
-        } else {
-            voicePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-        }
+        viewModel.selectTab(UltronTab.HOME)
+        if (viewModel.deviceController.hasPermission(Manifest.permission.RECORD_AUDIO)) startVoice()
+        else voicePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
     }
 
     var drawerOpen by remember { mutableStateOf(startScreen == "menu") }
@@ -204,13 +210,26 @@ fun UltronApp(viewModel: UltronViewModel, startScreen: String? = null) {
         viewModel.selectTab(tab)
     }
     fun ask(command: String) {
-        go(UltronTab.ULTRON)
+        go(UltronTab.HOME)
         viewModel.sendUserCommand(command)
     }
+    val sessionStart by com.example.agent.ChatSession.start.collectAsStateWithLifecycle()
+    val chat = remember(messages, sessionStart) { messages.filter { it.timestamp >= sessionStart } }
+    val voiceRequested by com.example.v6.VoiceMode.requested.collectAsStateWithLifecycle()
+    LaunchedEffect(voiceRequested) {
+        if (voiceRequested) {
+            com.example.v6.VoiceMode.requested.value = false
+            showHistory = false
+            openVoice()
+        }
+    }
+    var showTheme by remember { mutableStateOf(false) }
+    var eco by remember { mutableStateOf(BatteryBrain.mode(appContext) == PowerMode.ULTRA_ECO) }
     fun hub(page: String) = com.example.v6.V6HubActivity.open(appContext, page)
     val history = { showHistory = true }
     LaunchedEffect(Unit) { if (startScreen == "settings") viewModel.selectTab(UltronTab.SYSTEM) }
 
+    BackHandler(enabled = voice.active && uiState.selectedTab == UltronTab.HOME && !showHistory) { voice.end() }
     BackHandler(enabled = showHistory) { showHistory = false }
     BackHandler(enabled = !showHistory && settingsPage != null && uiState.selectedTab == UltronTab.SYSTEM) { settingsPage = null }
 
@@ -223,11 +242,6 @@ fun UltronApp(viewModel: UltronViewModel, startScreen: String? = null) {
             Column(modifier = Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
                 val ownHeader = showHistory || (uiState.selectedTab == UltronTab.SYSTEM && settingsPage == null)
                 if (!ownHeader) GlassTopBar(online) { drawerOpen = true }
-                if (!showHistory && uiState.selectedTab == UltronTab.ULTRON) com.example.agent.UltronModeBar(
-                    active = isBgServiceActive,
-                    onToggle = { enable -> viewModel.toggleBackgroundVoiceService(enable) }
-                )
-                if (uiState.isThinking && !showHistory && uiState.selectedTab == UltronTab.ULTRON) WorkingCard()
                 Box(modifier = Modifier.weight(1f)) {
                     if (showHistory) GlassHistory(
                         messages = messages,
@@ -235,29 +249,57 @@ fun UltronApp(viewModel: UltronViewModel, startScreen: String? = null) {
                         onContinue = { go(UltronTab.ULTRON) },
                         onClear = { viewModel.clearConversation() }
                     ) else when (uiState.selectedTab) {
-                        UltronTab.HOME -> GlassHome(
+                        UltronTab.HOME, UltronTab.ULTRON -> ChatScreen(
+                            messages = chat,
+                            voice = voice,
+                            thinking = uiState.isThinking,
+                            streaming = uiState.streamingReply,
+                            online = online,
                             text = homeText,
                             mode = homeMode,
-                            online = online,
+                            attachments = pendingAttachments,
+                            actions = ChatActions(
+                                onSpeak = { viewModel.speakMessage(it) },
+                                onOpenUrl = { viewModel.openExternalUrl(it) },
+                                onAction = { type, payload -> viewModel.executeMessageAction(type, payload) },
+                                onOpenAttachment = { viewModel.openAttachmentOrDocument(it.name, it.mime, it.path) },
+                                onRemoveAttachment = { viewModel.removeAttachment(it) },
+                                onPhotosToPdf = { viewModel.photosToPdf() },
+                                onPickPhoto = {
+                                    photoPickerLauncher.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                    )
+                                },
+                                onTakePhoto = { cameraLauncher.launch(viewModel.createCameraUri()) },
+                                onPickFile = {
+                                    attachFileLauncher.launch(
+                                        arrayOf(
+                                            "application/pdf",
+                                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                                            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                                            "text/plain",
+                                            "image/*"
+                                        )
+                                    )
+                                },
+                                onDocuments = { com.example.agent.DocViewerActivity.openLibrary(appContext) }
+                            ),
                             onText = { homeText = it },
                             onSend = {
-                                if (homeText.isNotBlank()) {
-                                    ask(if (homeMode.isBlank()) homeText.trim() else "$homeMode: ${homeText.trim()}")
+                                if (homeText.isNotBlank() || pendingAttachments.isNotEmpty()) {
+                                    if (voice.active && voice.state != com.example.v6.VoiceState.PAUSED) voice.togglePause()
+                                    val typed = homeText.trim()
+                                    ask(if (homeMode.isBlank()) typed else "$homeMode: $typed")
                                     homeText = ""
                                     homeMode = ""
                                 }
                             },
                             onTalk = openVoice,
-                            onClearMode = { homeMode = "" },
-                            onQuickActions = { quickOpen = true },
-                            onHistory = history,
-                            onModels = { hub("Models") },
-                            onSettings = { go(UltronTab.SYSTEM) }
+                            onClearMode = { homeMode = "" }
                         )
 
                         UltronTab.WORKSPACE -> WorkspaceScreen(
                             listOf(
-                                "Chat" to { go(UltronTab.ULTRON) },
                                 "Research" to { go(UltronTab.HOME); homeMode = "Research" },
                                 "Coding" to { go(UltronTab.HOME); homeMode = "Coding" },
                                 "Calls" to { viewModel.selectTab(UltronTab.RECEPTION) },
@@ -270,45 +312,6 @@ fun UltronApp(viewModel: UltronViewModel, startScreen: String? = null) {
                                 "Memory" to { hub("Memory") },
                                 "Models" to { hub("Models") }
                             )
-                        )
-
-                        UltronTab.ULTRON -> UltronHomeScreen(
-                            uiState = uiState,
-                            settings = settings,
-                            messages = messages,
-                            voiceInput = voiceInput,
-                            voiceOutput = voiceOutput,
-                            isBgServiceActive = isBgServiceActive,
-                            onOrbTap = { triggerMicSafely(false) },
-                            onInterruptVoice = { viewModel.interruptSpeech() },
-                            onSendCommand = { viewModel.sendUserCommand(it) },
-                            onToggleContinuous = { viewModel.setContinuousListening(it) },
-                            onClearChat = { viewModel.clearConversation() },
-                            onSpeakText = { viewModel.speakMessage(it) },
-                            onOpenUrl = { viewModel.openExternalUrl(it) },
-                            onExecuteAction = { type, payload -> viewModel.executeMessageAction(type, payload) },
-                            pendingAttachments = pendingAttachments,
-                            onPickPhoto = {
-                                photoPickerLauncher.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                )
-                            },
-                            onTakePhoto = { cameraLauncher.launch(viewModel.createCameraUri()) },
-                            onPickFile = {
-                                attachFileLauncher.launch(
-                                    arrayOf(
-                                        "application/pdf",
-                                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                                        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-                                        "text/plain",
-                                        "image/*"
-                                    )
-                                )
-                            },
-                            onRemoveAttachment = { viewModel.removeAttachment(it) },
-                            onOpenAttachment = { viewModel.openAttachmentOrDocument(it.name, it.mime, it.path) },
-                            onOpenDocuments = { com.example.agent.DocViewerActivity.openLibrary(appContext) },
-                            onPhotosToPdf = { viewModel.photosToPdf() }
                         )
 
                         UltronTab.RECEPTION -> CallReceptionistScreen(
@@ -366,15 +369,24 @@ fun UltronApp(viewModel: UltronViewModel, startScreen: String? = null) {
 
                         UltronTab.SYSTEM -> if (settingsPage == null) GlassSettings(
                             main = listOf(
-                                SettingsRow("Voice Preferences", Icons.Filled.GraphicEq) { settingsPage = "AI_VOICE" },
-                                SettingsRow("Reduce Motion", Icons.Outlined.LightMode, checked = reduceMotion) {
+                                SettingsRow(
+                                    "Voice Preferences", Icons.Filled.GraphicEq,
+                                    com.example.data.voice.ElevenLabsVoiceEngine.AVAILABLE_VOICES
+                                        .firstOrNull { it.id == settings.selectedVoiceId }?.displayName?.substringBefore(" (").orEmpty()
+                                ) { settingsPage = "AI_VOICE" },
+                                SettingsRow("Theme", Icons.Outlined.LightMode, com.example.v6.GlassTheme.name) { showTheme = true },
+                                SettingsRow("Language", Icons.Outlined.Language, settings.speechLanguage.label) { showLanguage = true },
+                                SettingsRow("Battery Optimization", Icons.Outlined.Eco, checked = eco) {
+                                    eco = !eco
+                                    BatteryBrain.setMode(appContext, if (eco) PowerMode.ULTRA_ECO else PowerMode.AUTO)
+                                }
+                            ),
+                            more = listOf(
+                                SettingsRow("Reduce Motion", Icons.Outlined.Animation, checked = reduceMotion) {
                                     reduceMotion = !reduceMotion
                                     com.example.v6.UiPrefs.setReducedMotion(appContext, reduceMotion)
                                 },
-                                SettingsRow("Language", Icons.Outlined.Language, settings.speechLanguage.label) { showLanguage = true },
-                                SettingsRow("Battery Optimization", Icons.Outlined.Eco) { viewModel.openSettingsTarget("battery") }
-                            ),
-                            more = listOf(
+                                SettingsRow("Android Battery Settings", Icons.Outlined.BatterySaver) { viewModel.openSettingsTarget("battery") },
                                 SettingsRow("Voice Engine", Icons.Outlined.RecordVoiceOver) { hub("Voice") },
                                 SettingsRow("AI Model Selection", Icons.Outlined.AutoAwesome) { hub("Models") },
                                 SettingsRow("Connect API Keys", Icons.Outlined.Key) { showConnect = true },
@@ -434,6 +446,7 @@ fun UltronApp(viewModel: UltronViewModel, startScreen: String? = null) {
             visible = drawerOpen,
             items = listOf(
                 MenuItem("Home", Icons.Outlined.Home, !showHistory && uiState.selectedTab == UltronTab.HOME) { go(UltronTab.HOME) },
+                MenuItem("New Chat", Icons.Outlined.AddComment) { voice.end(); com.example.agent.ChatSession.newChat(appContext); go(UltronTab.HOME) },
                 MenuItem("History", Icons.Outlined.History, showHistory, history),
                 MenuItem("Quick Actions", Icons.Outlined.Bolt) { quickOpen = true },
                 MenuItem("Settings", Icons.Outlined.Settings, !showHistory && uiState.selectedTab == UltronTab.SYSTEM) { go(UltronTab.SYSTEM) },
@@ -447,7 +460,7 @@ fun UltronApp(viewModel: UltronViewModel, startScreen: String? = null) {
             visible = quickOpen,
             actions = listOf(
                 QuickAction("Open Browser", Icons.Outlined.Language) { com.example.v6.BrowserActivity.open(appContext) },
-                QuickAction("Documents", Icons.Outlined.Description) { com.example.agent.DocViewerActivity.openLibrary(appContext) },
+                QuickAction("Take Screenshot", Icons.Outlined.PhotoCamera) { com.example.service.ScreenshotService.take(appContext) },
                 QuickAction("Set Reminder", Icons.Outlined.Notifications) { hub("Routines") },
                 QuickAction("Play Music", Icons.Outlined.MusicNote) { ask("play music") },
                 QuickAction("Check Weather", Icons.Outlined.WbSunny) { ask("Aaj ka weather batao") },
@@ -458,6 +471,24 @@ fun UltronApp(viewModel: UltronViewModel, startScreen: String? = null) {
     }
 
     if (showLanguage) LanguageDialog(settings.speechLanguage, { viewModel.setSpeechLanguage(it) }) { showLanguage = false }
+
+    if (showTheme) AlertDialog(
+        onDismissRequest = { showTheme = false },
+        containerColor = HoloSurfaceHigh,
+        title = { Text("Theme") },
+        text = {
+            Column {
+                com.example.v6.GlassTheme.names.forEach { name ->
+                    Text(
+                        (if (name == com.example.v6.GlassTheme.name) "●  " else "○  ") + name,
+                        Modifier.fillMaxWidth().clickable { com.example.v6.GlassTheme.choose(appContext, name); showTheme = false }
+                            .padding(vertical = 12.dp)
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { showTheme = false }) { Text("Close") } }
+    )
 
     if (showAbout) AlertDialog(
         onDismissRequest = { showAbout = false },

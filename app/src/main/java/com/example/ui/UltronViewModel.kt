@@ -485,6 +485,7 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
 
             try {
                 val recentHistory = repository.getRecentMessages(10)
+                    .filter { it.timestamp >= com.example.agent.ChatSession.start.value }
                 val recalled = repository.recallMemories(trimmed, topK = 5)
                 val currentSettings = settings.value
 

@@ -12,7 +12,7 @@ import com.example.v6.ResponseStyle
 import com.example.v6.TaskJournal
 import com.example.v6.UiPrefs
 import com.example.v6.V6Tools
-import com.example.v6.VoiceModeActivity
+import com.example.v6.VoiceMode
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -695,7 +695,7 @@ class UltronAgent private constructor(private val context: Context) {
         QuickIntent.Date -> "Boss, aaj " + SimpleDateFormat("EEEE, d MMMM yyyy", Locale.ENGLISH).format(Calendar.getInstance().time) + " hai."
         is QuickIntent.ReadNotifications -> notificationsSpoken(q.app)
         is QuickIntent.Simulation -> SimLabActivity.open(context, q.sim)
-        QuickIntent.VoiceMode -> { VoiceModeActivity.open(context); "Voice mode chalu, Boss." }
+        QuickIntent.VoiceMode -> { VoiceMode.open(context); "Voice mode chalu, Boss." }
     }
 
     private fun notificationsText(app: String): String {

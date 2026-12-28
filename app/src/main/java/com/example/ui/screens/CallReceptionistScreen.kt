@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.glass.GlassFold
 import com.example.v6.holoBackground
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -192,9 +193,10 @@ fun CallReceptionistScreen(
 
         // Preferred Mode Selector (Defaults to ALWAYS)
         item {
+ GlassFold("Receptionist mode") {
             Card(
-                colors = CardDefaults.cardColors(containerColor = HoloSurface),
-                border = BorderStroke(1.dp, HoloOutline),
+                colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                border = null,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -275,9 +277,11 @@ fun CallReceptionistScreen(
                 }
             }
         }
+}
 
         // Live Interactive Call Receptionist Console
         item {
+ GlassFold("Test a call") {
             Card(
                 colors = CardDefaults.cardColors(containerColor = HoloSurfaceHigh),
                 border = BorderStroke(
@@ -358,7 +362,7 @@ fun CallReceptionistScreen(
                                 Surface(
                                     color = if (isUltron) HoloCyanContainer else HoloBase,
                                     shape = RoundedCornerShape(10.dp),
-                                    border = BorderStroke(1.dp, if (isUltron) HoloCyan.copy(alpha = 0.5f) else HoloOutline),
+                                    border = null,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column(modifier = Modifier.padding(10.dp)) {
@@ -470,6 +474,7 @@ fun CallReceptionistScreen(
                 }
             }
         }
+}
 
         // Call Summaries & History Header + Filters
         item {
