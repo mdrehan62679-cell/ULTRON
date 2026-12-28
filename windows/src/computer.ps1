@@ -33,13 +33,6 @@ public static class Hands {
 }
 '@
 [void][Hands]::SetProcessDPIAware()
-# Without these, ordinary Windows programs (Notepad, dialogs, older apps) show up as empty.
-try {
-  $providers = [System.Reflection.Assembly]::Load('UIAutomationClientsideProviders, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35')
-  [System.Windows.Automation.ClientSettings]::RegisterClientSideProviderAssembly($providers.GetName())
-  $providerState = 'ok'
-} catch { $providerState = "failed: $($_.Exception.Message)" }
-
 $AE = [System.Windows.Automation.AutomationElement]
 $keys = @{ enter=13; return=13; tab=9; esc=27; escape=27; space=32; backspace=8; delete=46; del=46; insert=45; home=36; end=35; pageup=33; pagedown=34
   left=37; up=38; right=39; down=40; ctrl=17; control=17; alt=18; shift=16; win=91; windows=91; printscreen=44
@@ -47,6 +40,19 @@ $keys = @{ enter=13; return=13; tab=9; esc=27; escape=27; space=32; backspace=8;
   ';'=186; '='=187; ','=188; '-'=189; '.'=190; '/'=191 }
 1..12 | ForEach-Object { $keys["f$_"] = 111 + $_ }
 $extended = @(33,34,35,36,37,38,39,40,45,46,91)
+
+# Without these, ordinary Windows programs (Notepad, dialogs, older apps) read as empty. Windows
+# only accepts the registration once UI Automation has already been used, so it happens on first look.
+$script:providerState = 'not tried'
+function Register-Providers($root) {
+  if ($script:providerState -eq 'ok') { return }
+  try {
+    [void]$root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+    $providers = [System.Reflection.Assembly]::Load('UIAutomationClientsideProviders, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35')
+    [System.Windows.Automation.ClientSettings]::RegisterClientSideProviderAssembly($providers.GetName())
+    $script:providerState = 'ok'
+  } catch { $script:providerState = "failed: $($_.Exception.Message)" }
+}
 
 function Get-Front {
   $h = [Hands]::GetForegroundWindow()
@@ -108,11 +114,12 @@ function Invoke-Op($q) {
       $list = New-Object System.Collections.ArrayList
       $problem = ''
       try {
+        Register-Providers $AE::FromHandle([IntPtr]$front.hwnd)
         $root = $AE::FromHandle([IntPtr]$front.hwnd)
         Get-Elements $root $list 140
         if (-not $list.Count) {
           $n = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition).Count
-          $problem = "nothing readable in $($root.Current.ClassName): $n elements, providers $providerState"
+          $problem = "nothing readable in $($root.Current.ClassName): $n elements, providers $script:providerState"
         }
       } catch { $problem = "$($_.Exception.Message) $($_.InvocationInfo.PositionMessage)" }
       try {
