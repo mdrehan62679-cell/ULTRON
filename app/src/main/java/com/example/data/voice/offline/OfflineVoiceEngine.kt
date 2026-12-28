@@ -195,7 +195,8 @@ object OfflineVoiceEngine {
                 AudioFormat.Builder().setSampleRate(piece.rate).setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                     .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()
             )
-            .setBufferSizeInBytes(maxOf(min, piece.rate / 2))
+            // Must be a whole number of 16-bit frames: half of 39690 Hz is odd and is rejected.
+            .setBufferSizeInBytes((maxOf(min, piece.rate / 2) + 1) / 2 * 2)
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
         try {
