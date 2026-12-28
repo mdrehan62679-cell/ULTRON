@@ -33,6 +33,11 @@ public static class Hands {
 }
 '@
 [void][Hands]::SetProcessDPIAware()
+# Without these, ordinary Windows programs (Notepad, dialogs, older apps) show up as empty.
+try {
+  $providers = [System.Reflection.Assembly]::Load('UIAutomationClientsideProviders, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35')
+  [System.Windows.Automation.ClientSettings]::RegisterClientSideProviderAssembly($providers.GetName())
+} catch { [Console]::Error.WriteLine("Screen reader providers: $($_.Exception.Message)") }
 
 $AE = [System.Windows.Automation.AutomationElement]
 $keys = @{ enter=13; return=13; tab=9; esc=27; escape=27; space=32; backspace=8; delete=46; del=46; insert=45; home=36; end=35; pageup=33; pagedown=34

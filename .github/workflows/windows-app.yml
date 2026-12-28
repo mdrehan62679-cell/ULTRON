@@ -36,9 +36,6 @@ jobs:
       - run: npm install --no-audit --no-fund
       - name: Unit tests
         run: npm test
-      - name: Probe screen reader
-        shell: powershell
-        run: ./test/diag.ps1
       - name: Screen reader and laptop control test
         run: node test/computer.smoke.js
       - name: Build installer
