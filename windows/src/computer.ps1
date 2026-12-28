@@ -37,7 +37,8 @@ public static class Hands {
 try {
   $providers = [System.Reflection.Assembly]::Load('UIAutomationClientsideProviders, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35')
   [System.Windows.Automation.ClientSettings]::RegisterClientSideProviderAssembly($providers.GetName())
-} catch { [Console]::Error.WriteLine("Screen reader providers: $($_.Exception.Message)") }
+  $providerState = 'ok'
+} catch { $providerState = "failed: $($_.Exception.Message)" }
 
 $AE = [System.Windows.Automation.AutomationElement]
 $keys = @{ enter=13; return=13; tab=9; esc=27; escape=27; space=32; backspace=8; delete=46; del=46; insert=45; home=36; end=35; pageup=33; pagedown=34
@@ -106,7 +107,14 @@ function Invoke-Op($q) {
       $front = Get-Front
       $list = New-Object System.Collections.ArrayList
       $problem = ''
-      try { Get-Elements $AE::FromHandle([IntPtr]$front.hwnd) $list 140 } catch { $problem = "$($_.Exception.Message) $($_.InvocationInfo.PositionMessage)" }
+      try {
+        $root = $AE::FromHandle([IntPtr]$front.hwnd)
+        Get-Elements $root $list 140
+        if (-not $list.Count) {
+          $n = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition).Count
+          $problem = "nothing readable in $($root.Current.ClassName): $n elements, providers $providerState"
+        }
+      } catch { $problem = "$($_.Exception.Message) $($_.InvocationInfo.PositionMessage)" }
       try {
         $bar = New-Object System.Windows.Automation.PropertyCondition($AE::ClassNameProperty, 'Shell_TrayWnd')
         Get-Elements $AE::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children, $bar) $list 170
