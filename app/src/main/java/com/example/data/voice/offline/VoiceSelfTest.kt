@@ -20,6 +20,7 @@ object VoiceSelfTest {
                 }
                 delay(1000)
             }
+            delay(15_000) // let the launch greeting finish, so it does not replace this line
             OfflineVoiceEngine.speak(context, "Assalamualaikum, Boss. ULTRON online hai, bataiye.", object : OfflineVoiceEngine.Listener {
                 override fun onStart() { Log.i("UltronTest", "VOICETEST START ${OfflineVoiceEngine.metrics}") }
                 override fun onDone() { Log.i("UltronTest", "VOICETEST DONE ${OfflineVoiceEngine.metrics}") }
