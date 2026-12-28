@@ -59,23 +59,24 @@ function Get-Front {
 
 function Get-Elements($root, $list, $limit) {
   if (-not $root) { return }
-  $cache = New-Object System.Windows.Automation.CacheRequest
-  foreach ($prop in $AE::NameProperty, $AE::ControlTypeProperty, $AE::BoundingRectangleProperty, $AE::IsPasswordProperty, $AE::IsOffscreenProperty) { $cache.Add($prop) }
-  $cache.Add([System.Windows.Automation.ValuePattern]::Pattern)
-  $cache.Add([System.Windows.Automation.ValuePattern]::ValueProperty)
-  $visible = New-Object System.Windows.Automation.PropertyCondition($AE::IsOffscreenProperty, $false)
-  $scope = $cache.Activate()
-  try { $found = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $visible) } finally { $scope.Dispose() }
+  $found = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
   foreach ($e in $found) {
     if ($list.Count -ge $limit) { break }
-    $c = $e.Cached
+    # A window can change while it is being read; skip whatever has just vanished.
+    try { $c = $e.Current } catch { continue }
+    if ($c.IsOffscreen) { continue }
     $r = $c.BoundingRectangle
     if ($r.IsEmpty -or $r.Width -lt 2 -or $r.Height -lt 2) { continue }
     $type = $c.ControlType.ProgrammaticName -replace '^ControlType\.', ''
     $name = "$($c.Name)"
     $value = ''
     $pattern = $null
-    if (-not $c.IsPassword -and $e.TryGetCachedPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$pattern)) { $value = "$($pattern.Cached.Value)" }
+    if (-not $c.IsPassword) {
+      try {
+        if ($e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$pattern)) { $value = "$($pattern.Current.Value)" }
+        elseif ($type -in 'Edit', 'Document' -and $e.TryGetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern, [ref]$pattern)) { $value = "$($pattern.DocumentRange.GetText(200))" }
+      } catch { }
+    }
     if (-not $name -and -not $value -and $type -notin 'Edit', 'Document', 'ComboBox') { continue }
     if ($type -in 'Pane', 'Group', 'Custom' -and -not $value) { continue }
     if ($c.IsPassword) { $name = "$name (password field)" }
