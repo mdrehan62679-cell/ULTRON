@@ -238,7 +238,7 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
                 geminiOk = geminiError == null,
                 geminiMessage = geminiError ?: "Connected"
             )
-            if (geminiError == null || elevenError == null) {
+            if (geminiError == null) {
                 speakMessage(com.example.agent.Conversation.GREETING)
             }
         }

@@ -61,7 +61,7 @@ class UltronVoiceEngine(private val context: Context) {
         started.invokeOnCompletion { collector.cancel(); _speechLevel.value = 0f }
     }
 
-    private fun sanitize(input: String): String {
+    private fun sanitize(raw: String): String {
         return raw
             .replace(Regex("https?://\\S+"), "")
             .replace(Regex("[*#_`~\\[\\]]"), "")
