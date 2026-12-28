@@ -99,14 +99,15 @@ function Invoke-Op($q) {
       $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
       $front = Get-Front
       $list = New-Object System.Collections.ArrayList
-      try { Get-Elements $AE::FromHandle([IntPtr]$front.hwnd) $list 140 } catch { }
+      $problem = ''
+      try { Get-Elements $AE::FromHandle([IntPtr]$front.hwnd) $list 140 } catch { $problem = "$($_.Exception.Message) $($_.InvocationInfo.PositionMessage)" }
       try {
         $bar = New-Object System.Windows.Automation.PropertyCondition($AE::ClassNameProperty, 'Shell_TrayWnd')
         Get-Elements $AE::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children, $bar) $list 170
       } catch { }
       $image = ''
       try { $image = Get-Screenshot $bounds } catch { }
-      return @{ window = $front.window; process = $front.process; hwnd = $front.hwnd; width = $bounds.Width; height = $bounds.Height; elements = @($list); image = $image }
+      return @{ window = $front.window; process = $front.process; hwnd = $front.hwnd; width = $bounds.Width; height = $bounds.Height; elements = @($list); image = $image; problem = $problem }
     }
     'at' {
       try { $e = $AE::FromPoint((New-Object System.Windows.Point($q.x, $q.y))); return @{ name = "$($e.Current.Name)" } } catch { return @{ name = '' } }
