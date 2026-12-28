@@ -73,13 +73,11 @@ import com.example.ui.theme.SteelBlue
 fun ConnectDialog(
     settings: UltronSettings,
     status: ConnectionStatus,
-    onSaveAndTest: (gemini: String, model: String, eleven: String, voiceId: String, deepSeek: String) -> Unit,
+    onSaveAndTest: (String, String, String) -> Unit,
     onDismiss: () -> Unit
 ) {
     var gemini by remember { mutableStateOf(settings.geminiApiKey) }
     var model by remember { mutableStateOf(settings.geminiModel) }
-    var eleven by remember { mutableStateOf(settings.elevenLabsApiKey) }
-    var voiceId by remember { mutableStateOf(settings.selectedVoiceId) }
     var deepSeek by remember { mutableStateOf(settings.deepSeekApiKey) }
     var claude by remember { mutableStateOf(settings.claudeApiKey) }
     var offline by remember { mutableStateOf(settings.offlineMode) }
@@ -126,7 +124,7 @@ fun ConnectDialog(
                 }
             }
             Text(
-                "Paste your keys once. They are saved only on this phone and sent only to Google and ElevenLabs.",
+                "Paste your keys once. They are saved only on this phone and sent only to the AI services you connect.",
                 style = MaterialTheme.typography.bodySmall,
                 color = SteelBlue
             )
@@ -137,15 +135,6 @@ fun ConnectDialog(
                 StatusLine(status.geminiOk, status.geminiMessage)
                 TextButton(onClick = { open("https://aistudio.google.com/app/apikey") }) {
                     Text("Get a free Gemini key", color = HoloCyan)
-                }
-            }
-
-            SectionCard("ElevenLabs voice") {
-                KeyField("ElevenLabs API key", eleven, showKeys, secret = true) { eleven = it }
-                KeyField("Voice ID", voiceId, true, secret = false) { voiceId = it }
-                StatusLine(status.elevenLabsOk, status.elevenLabsMessage)
-                TextButton(onClick = { open("https://elevenlabs.io/app/voice-library") }) {
-                    Text("Find voice IDs on ElevenLabs", color = HoloCyan)
                 }
             }
 
@@ -170,7 +159,7 @@ fun ConnectDialog(
                     com.example.data.local.ApiKeys.userClaude = claude.trim()
                     com.example.data.local.ApiKeys.offline = offline
                     prefScope.launch { repo.setClaudeKey(claude); repo.setOfflineMode(offline) }
-                    onSaveAndTest(gemini.trim(), model.trim(), eleven.trim(), voiceId.trim(), deepSeek.trim())
+                    onSaveAndTest(gemini.trim(), model.trim(), deepSeek.trim())
                 },
                 enabled = !status.testing,
                 colors = ButtonDefaults.buttonColors(containerColor = HoloCyan, contentColor = HoloVoid),

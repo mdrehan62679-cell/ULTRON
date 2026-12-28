@@ -1,6 +1,8 @@
 package com.example.v6
 
 import android.content.Context
+import android.content.Intent
+import android.os.Bundle
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -26,7 +28,7 @@ import com.example.data.local.UltronDatabase
 import com.example.data.local.UltronPreferencesRepository
 import com.example.data.local.UltronRepository
 import com.example.data.local.UltronSettings
-import com.example.data.voice.ElevenLabsVoiceEngine
+import com.example.data.voice.UltronVoiceEngine
 import com.example.power.BatteryBrain
 import com.example.power.PowerProfile
 import kotlinx.coroutines.Job
@@ -60,7 +62,7 @@ class VoiceController(private val host: ComponentActivity) {
     private var settingsJob: Job? = null
 
     private var recognizer: SpeechRecognizer? = null
-    private var voice: ElevenLabsVoiceEngine? = null
+    private var voice: UltronVoiceEngine? = null
     private var settings = UltronSettings()
     private var turn = 0
     private var speaker: Job? = null
@@ -76,7 +78,7 @@ class VoiceController(private val host: ComponentActivity) {
     fun begin() {
         if (active) return
         ChatSession.onVoiceStart(context)
-        voice = voice ?: ElevenLabsVoiceEngine(context)
+        voice = voice ?: UltronVoiceEngine(context)
         if (settingsJob == null) settingsJob = scope.launch {
             UltronPreferencesRepository(context).settingsFlow.collect {
                 settings = it
@@ -258,11 +260,7 @@ class VoiceController(private val host: ComponentActivity) {
     }
 
     private suspend fun say(text: String) {
-        voice?.speak(
-            text = text,
-            voiceId = settings.selectedVoiceId,
-            preferHindiLocale = settings.speechLanguage == SpeechLanguageMode.HINDI
-        )
+        voice?.speak(text)
         withTimeoutOrNull(400) { while (voice?.outputState?.value?.let { !it.isSpeaking && !it.isSynthesizing } == true) delay(20) }
         withTimeoutOrNull(90_000) {
             while (voice?.outputState?.value?.let { it.isSpeaking || it.isSynthesizing } == true) delay(100)

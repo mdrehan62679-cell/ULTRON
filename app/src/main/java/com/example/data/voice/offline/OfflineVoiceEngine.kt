@@ -48,7 +48,7 @@ object OfflineVoiceEngine {
     private var current: Job? = null
     private var watching = false
 
-    /** Real measurements from the last use, shown in Voice Studio. */
+    /** Real measurements from the last use, for diagnostics. */
     @Volatile var metrics = "Abhi tak koi measurement nahi"
         private set
 
@@ -94,10 +94,9 @@ object OfflineVoiceEngine {
     /** Loads the model ahead of the first answer, so that answer does not wait for it. */
     fun warmUp(context: Context) {
         val app = context.applicationContext
-        if (!OfflineVoicePrefs.enabled(app) || !OfflineVoiceModel.isReady(app)) return
-        watchMemory(app)
+                watchMemory(app)
         scope.launch(model) {
-            runCatching { load(app) }.onFailure { Log.e(TAG, "Voice warm-up failed", it) }
+            runCatching { OfflineVoiceModel.install(app); load(app) }.onFailure { Log.e(TAG, "Voice warm-up failed", it) }
             scheduleRelease()
         }
     }
@@ -131,15 +130,16 @@ object OfflineVoiceEngine {
 
     private suspend fun play(c: Context, text: String, mode: DeliveryMode, usage: Int, listener: Listener) = coroutineScope {
         val asked = SystemClock.elapsedRealtime()
-        val pitch = (mode.pitch * OfflineVoicePrefs.depth(c)).coerceIn(0.75f, 1.1f)
+        val pitch = UltronVoiceStyle.PITCH
         // Playing slower lowers the pitch, so the model speaks faster by the same amount first.
-        val speed = (mode.speed * OfflineVoicePrefs.speed(c) * com.example.v6.UiPrefs.speechRate(c) / pitch).coerceIn(0.7f, 1.8f)
+        val speed = UltronVoiceStyle.SPEED / pitch
         val pieces = Channel<Piece>(2)
         var synthMs = 0L
         var audioMs = 0L
         launch(model) {
+            OfflineVoiceModel.install(c)
             val engine = load(c)
-            val sid = OfflineVoicePrefs.speaker(c).coerceIn(0, maxOf(0, engine.numSpeakers() - 1))
+            val sid = UltronVoiceStyle.SPEAKER.coerceIn(0, maxOf(0, engine.numSpeakers() - 1))
             for (chunk in SpeechText.quickStart(SpeechText.chunks(text))) {
                 ensureActive()
                 val (spoken, lang) = SpeechText.prepare(chunk)
@@ -158,7 +158,7 @@ object OfflineVoiceEngine {
                 synthMs += SystemClock.elapsedRealtime() - t0
                 val rate = (audio.sampleRate * pitch).toInt()
                 val pcm = VoiceDsp.process(
-                    audio.samples, audio.sampleRate, OfflineVoicePrefs.bass(c), OfflineVoicePrefs.metal(c),
+                    audio.samples, audio.sampleRate, UltronVoiceStyle.BASS, UltronVoiceStyle.METAL,
                     if (mode == DeliveryMode.ALERT) 4f else 2f
                 )
                 audioMs += pcm.size * 1000L / rate

@@ -55,14 +55,25 @@ jobs:
           mkdir -p app/libs
           curl -fsSL --retry 3 -o app/libs/sherpa-onnx.aar https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-1.13.8.aar
 
+      - name: Bundle ULTRON's permanent voice inside the APK
+        run: |
+          set -e
+          NAME=sherpa-onnx-supertonic-3-tts-int8-2026-05-11
+          curl -fsSL --retry 3 -o voice.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$NAME.tar.bz2
+          mkdir -p app/src/main/assets/voice
+          tar -xjf voice.tar.bz2
+          for f in duration_predictor.int8.onnx text_encoder.int8.onnx vector_estimator.int8.onnx vocoder.int8.onnx tts.json unicode_indexer.bin voice.bin; do
+            cp "$NAME/$f" app/src/main/assets/voice/
+          done
+          rm -rf voice.tar.bz2 "$NAME"
+          du -sh app/src/main/assets/voice
+
       - name: Write API keys and Firebase config from secrets
         env:
-          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           {
-            echo "ELEVENLABS_API_KEY=${ELEVENLABS_API_KEY:-YOUR_ELEVENLABS_API_KEY}"
             echo "DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-YOUR_DEEPSEEK_API_KEY}"
           } > .env
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then

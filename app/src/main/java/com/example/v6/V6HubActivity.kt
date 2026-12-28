@@ -138,8 +138,8 @@ class V6HubActivity : ComponentActivity() {
         ModelHub.Provider.entries.filter { it.needsKey }.forEach { p ->
             com.example.ui.glass.GlassFold(p.label) {
             var key by remember { mutableStateOf("") }
-            var free by remember { mutableStateOf(ModelHub.freePlan(this, p)) }
-            var saved by remember { mutableStateOf(ModelHub.configured(this, p)) }
+            var free by remember { mutableStateOf(ModelHub.freePlan(this@V6HubActivity, p)) }
+            var saved by remember { mutableStateOf(ModelHub.configured(this@V6HubActivity, p)) }
             Field(key, "${p.label} API key${if (saved) " (saved)" else ""}", secret = true) { key = it }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = {
@@ -186,7 +186,6 @@ class V6HubActivity : ComponentActivity() {
     private fun Voice() {
         val c = this
         Button(onClick = { VoiceMode.open(c) }) { Text("Start voice mode") }
-        Choice("Voice speed", listOf("Slow" to 0.85f, "Normal" to 1f, "Fast" to 1.2f), UiPrefs.speechRate(c)) { UiPrefs.setSpeechRate(c, it) }
         Choice("Voice volume", listOf("Low" to 0.4f, "Medium" to 0.7f, "Full" to 1f), UiPrefs.volume(c)) { UiPrefs.setVolume(c, it) }
         Toggle("Interrupt by talking (needs echo cancellation on the phone)", UiPrefs.bargeIn(c)) { UiPrefs.setBargeIn(c, it) }
         Choice("Interrupt sensitivity", listOf("Low" to 0, "Medium" to 1, "High" to 2), UiPrefs.sensitivity(c)) { UiPrefs.setSensitivity(c, it) }

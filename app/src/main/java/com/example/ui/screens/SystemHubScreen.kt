@@ -63,7 +63,6 @@ import androidx.compose.ui.unit.dp
 import com.example.data.local.MemoryEntity
 import com.example.data.local.SpeechLanguageMode
 import com.example.data.local.UltronSettings
-import com.example.data.voice.ElevenLabsVoiceEngine
 import com.example.ui.PermissionSnapshot
 import com.example.ui.UltronUiState
 import com.example.ui.theme.HoloBase
@@ -89,7 +88,6 @@ fun SystemHubScreen(
     uiState: UltronUiState,
     settings: UltronSettings,
     memories: List<MemoryEntity>,
-    isElevenLabsConfigured: Boolean,
     isDeepSeekConfigured: Boolean,
     isBgServiceActive: Boolean,
     onSearchMemory: (String) -> Unit,
@@ -97,7 +95,6 @@ fun SystemHubScreen(
     onEditMemory: (MemoryEntity, String, String, String, String) -> Unit,
     onDeleteMemory: (Long) -> Unit,
     onRequestClearMemories: () -> Unit,
-    onSetVoiceId: (String) -> Unit,
     onTestVoice: () -> Unit,
     onSetAutoSpeak: (Boolean) -> Unit,
     onSetContinuousListening: (Boolean) -> Unit,
@@ -330,7 +327,7 @@ fun SystemHubScreen(
                     }
 }
 
-                    // ElevenLabs & Voice Settings Card
+                    // Voice card
                     item {
  GlassFold("Voice") {
                         Card(
@@ -344,29 +341,14 @@ fun SystemHubScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("VOICE & ELEVENLABS SYNTHESIS", style = MaterialTheme.typography.labelLarge, color = HoloCyan)
+                                    Text("ULTRON VOICE", style = MaterialTheme.typography.labelLarge, color = HoloCyan)
                                     FilledTonalButton(onClick = onTestVoice) {
                                         Icon(Icons.Filled.VolumeUp, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text("Test", style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
-                                ProviderStatusRow(
-                                    "ElevenLabs Multilingual v2",
-                                    if (isElevenLabsConfigured) "ACTIVE" else "PHONE VOICE FALLBACK (add ElevenLabs key in Connect)",
-                                    if (isElevenLabsConfigured) SignalEmerald else SignalAmber
-                                )
-
-                                Text("Voice Profile", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    items(ElevenLabsVoiceEngine.AVAILABLE_VOICES) { voice ->
-                                        FilterChip(
-                                            selected = settings.selectedVoiceId == voice.id,
-                                            onClick = { onSetVoiceId(voice.id) },
-                                            label = { Text(voice.displayName, style = MaterialTheme.typography.labelSmall) }
-                                        )
-                                    }
-                                }
+                                ProviderStatusRow("${com.example.data.voice.UltronVoiceEngine.VOICE_NAME} (permanent)", "ACTIVE • on this phone, no internet", SignalEmerald)
 
                                 Text("Speech Recognition Language", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

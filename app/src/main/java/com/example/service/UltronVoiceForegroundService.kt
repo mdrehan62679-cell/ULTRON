@@ -32,7 +32,7 @@ import com.example.data.local.ApiKeys
 import com.example.data.local.SpeechLanguageMode
 import com.example.data.local.UltronPreferencesRepository
 import com.example.data.local.UltronSettings
-import com.example.data.voice.ElevenLabsVoiceEngine
+import com.example.data.voice.UltronVoiceEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -42,7 +42,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.channels.Channel
-import android.speech.tts.TextToSpeech
 import java.util.Locale
 import com.example.agent.AiProviders
 import com.example.agent.IntentParser
@@ -89,7 +88,7 @@ class UltronVoiceForegroundService : Service() {
     private var recognizer: SpeechRecognizer? = null
     private var mode = Mode.OFF
     private lateinit var agent: UltronAgent
-    private lateinit var voice: ElevenLabsVoiceEngine
+    private lateinit var voice: UltronVoiceEngine
     private var settings = UltronSettings()
     private var agentJob: Job? = null
     private var lastAlternatives: List<String> = emptyList()
@@ -109,23 +108,13 @@ class UltronVoiceForegroundService : Service() {
         }
     }
     // Pre-warmed device voice used only for the instant "Ji Boss" acknowledgement (no network, ~0.1 s).
-    private var ackTts: TextToSpeech? = null
-    @Volatile private var ackReady = false
     private val acks = listOf("Ji Boss.", "Ek second, Boss.", "Dekh raha hoon, Boss.", "Abhi karta hoon, Boss.", "Haan Boss.")
     private val tone by lazy { runCatching { android.media.ToneGenerator(AudioManager.STREAM_MUSIC, 55) }.getOrNull() }
 
     override fun onCreate() {
         super.onCreate()
         agent = UltronAgent.get(applicationContext)
-        voice = ElevenLabsVoiceEngine(applicationContext)
-        ackTts = TextToSpeech(applicationContext) { st ->
-            if (st == TextToSpeech.SUCCESS) {
-                ackTts?.language = Locale("en", "IN")
-                ackTts?.setPitch(0.8f)
-                ackTts?.setSpeechRate(1.05f)
-                ackReady = true
-            }
-        }
+        voice = UltronVoiceEngine(applicationContext)
         ContextCompat.registerReceiver(this, powerReceiver, BatteryBrain.events(), ContextCompat.RECEIVER_NOT_EXPORTED)
         vosk = VoskWakeEngine(applicationContext) { heard ->
             main.post { if (mode == Mode.WAKE) onWake("") }
@@ -217,7 +206,6 @@ class UltronVoiceForegroundService : Service() {
         voice.release()
         vosk?.release()
         tone?.release()
-        runCatching { ackTts?.shutdown() }
         scope.cancel()
         UltronServiceBus.setForegroundVoiceActive(false)
         AssistantBus.setWakeActive(false)
@@ -395,17 +383,12 @@ class UltronVoiceForegroundService : Service() {
         val instant = IntentParser.parse(text) != null || alts.any { IntentParser.parse(it) != null }
         val aiAvailable = !ApiKeys.offline && (AiProviders.hasGemini() || AiProviders.hasClaude() || AiProviders.hasDeepSeek())
         // 1) Instant acknowledgement: speak within ~0.1 s while the AI works in the background.
-        val offlineAck = !instant && aiAvailable && com.example.data.voice.offline.OfflineVoicePrefs.enabled(this) &&
-            com.example.data.voice.offline.OfflineVoiceModel.isReady(this)
-        if (!instant && aiAvailable && ackReady && !com.example.data.voice.offline.OfflineVoicePrefs.enabled(this)) {
-            runCatching { ackTts?.speak(acks.random(), TextToSpeech.QUEUE_FLUSH, null, "ack") }
-        }
+        val quickAck = !instant && aiAvailable
         agentJob = scope.launch {
             // 2) Streaming: speak each sentence as soon as the AI finishes writing it.
             val queue = Channel<String>(Channel.UNLIMITED)
             val speaker = launch {
-                waitForAck()
-                if (offlineAck) speakAndWait(acks.random())
+                if (quickAck) speakAndWait(acks.random())
                 for (first in queue) {
                     val chunk = StringBuilder(first)
                     while (true) { val more = queue.tryReceive().getOrNull() ?: break; chunk.append(' ').append(more) }
@@ -432,7 +415,6 @@ class UltronVoiceForegroundService : Service() {
             }
             speaker.join()
             if (!result.spoken) {
-                waitForAck()
                 speakAndWait(result.reply)
             }
             if (fromVoice && settings.continuousListening) {
@@ -445,20 +427,12 @@ class UltronVoiceForegroundService : Service() {
         }
     }
 
-    private suspend fun waitForAck() {
-        withTimeoutOrNull(2_500) { while (ackTts?.isSpeaking == true) delay(40) }
-    }
-
     private var lastToast = ""
 
     private suspend fun speakAndWait(text: String) {
         if (text.isBlank()) return
-        voice.speak(
-            text = text,
-            voiceId = settings.selectedVoiceId,
-            preferHindiLocale = settings.speechLanguage == SpeechLanguageMode.HINDI
-        )
-        val err = ElevenLabsVoiceEngine.lastError
+        voice.speak(text)
+        val err = UltronVoiceEngine.lastError
         if (err.isNotBlank() && err != lastToast) {
             lastToast = err
             main.post { android.widget.Toast.makeText(applicationContext, "Awaaz: $err", android.widget.Toast.LENGTH_LONG).show() }

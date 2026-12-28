@@ -35,7 +35,7 @@ import com.example.data.local.UltronDatabase
 import com.example.data.local.UltronPreferencesRepository
 import com.example.data.local.UltronRepository
 import com.example.data.local.UltronSettings
-import com.example.data.voice.ElevenLabsVoiceEngine
+import com.example.data.voice.UltronVoiceEngine
 import com.example.data.voice.VoiceInputState
 import com.example.data.voice.VoiceOutputState
 import com.example.data.voice.VoiceRecognizerController
@@ -119,9 +119,7 @@ data class PermissionSnapshot(
 data class ConnectionStatus(
     val testing: Boolean = false,
     val geminiOk: Boolean? = null,
-    val geminiMessage: String = "",
-    val elevenLabsOk: Boolean? = null,
-    val elevenLabsMessage: String = ""
+    val geminiMessage: String = ""
 )
 
 data class UltronUiState(
@@ -160,7 +158,7 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
     private val preferences = UltronPreferencesRepository(appContext)
 
     val deviceController = AndroidDeviceController(appContext)
-    val voiceEngine = ElevenLabsVoiceEngine(appContext)
+    val voiceEngine = UltronVoiceEngine(appContext)
     private val agent = com.example.agent.UltronAgent.get(appContext)
     val recognizer = VoiceRecognizerController(appContext)
 
@@ -224,28 +222,21 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
     fun saveAndTestConnections(
         geminiApiKey: String,
         geminiModel: String,
-        elevenLabsApiKey: String,
-        voiceId: String,
         deepSeekApiKey: String
     ) {
         viewModelScope.launch {
             _connectionStatus.value = ConnectionStatus(testing = true)
-            preferences.saveConnections(geminiApiKey, geminiModel, elevenLabsApiKey, voiceId, deepSeekApiKey)
+            preferences.saveConnections(geminiApiKey, geminiModel, deepSeekApiKey)
             ApiKeys.userGemini = geminiApiKey
             ApiKeys.userGeminiModel = geminiModel
-            ApiKeys.userElevenLabs = elevenLabsApiKey
             ApiKeys.userDeepSeek = deepSeekApiKey
 
             val geminiError = if (geminiApiKey.isBlank()) "Not set" else geminiClient.testConnection(geminiApiKey, geminiModel)
-            val elevenError = if (elevenLabsApiKey.isBlank()) "Not set (phone voice will be used)"
-                else voiceEngine.testConnection(elevenLabsApiKey, voiceId.ifBlank { settings.value.selectedVoiceId })
 
             _connectionStatus.value = ConnectionStatus(
                 testing = false,
                 geminiOk = geminiError == null,
-                geminiMessage = geminiError ?: "Connected",
-                elevenLabsOk = elevenError == null,
-                elevenLabsMessage = elevenError ?: "Connected"
+                geminiMessage = geminiError ?: "Connected"
             )
             if (geminiError == null || elevenError == null) {
                 speakMessage(com.example.agent.Conversation.GREETING)
@@ -387,11 +378,7 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
 
     fun speakMessage(text: String) {
         viewModelScope.launch {
-            voiceEngine.speak(
-                text = text,
-                voiceId = settings.value.selectedVoiceId,
-                preferHindiLocale = settings.value.speechLanguage == SpeechLanguageMode.HINDI
-            )
+            voiceEngine.speak(text)
         }
     }
 
@@ -567,11 +554,7 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
                 }
 
                 if (currentSettings.autoSpeakReplies) {
-                    voiceEngine.speak(
-                        text = finalReply,
-                        voiceId = currentSettings.selectedVoiceId,
-                        preferHindiLocale = currentSettings.speechLanguage == SpeechLanguageMode.HINDI
-                    )
+                    voiceEngine.speak(finalReply)
                 }
                 if (fromVoice) scheduleFollowUp()
             } catch (e: CancellationException) {
@@ -800,11 +783,7 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
 
         // Speak exact greeting immediately
         viewModelScope.launch {
-            voiceEngine.speak(
-                text = initialGreeting,
-                voiceId = settings.value.selectedVoiceId,
-                preferHindiLocale = true
-            )
+            voiceEngine.speak(initialGreeting)
         }
     }
 
@@ -850,11 +829,7 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
                 }
 
                 // Speak Hindi response to caller
-                voiceEngine.speak(
-                    text = reply.spokenHindiReply,
-                    voiceId = settings.value.selectedVoiceId,
-                    preferHindiLocale = true
-                )
+                voiceEngine.speak(reply.spokenHindiReply)
 
                 if (reply.shouldEndCall || reply.priority == "CRITICAL") {
                     persistAndNotifyReceptionistCall(
@@ -1128,7 +1103,6 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
 
     // --- SETTINGS & BACKGROUND SERVICE ---
 
-    fun setVoiceId(id: String) = viewModelScope.launch { preferences.setVoiceId(id) }
     fun setAutoSpeak(enabled: Boolean) = viewModelScope.launch { preferences.setAutoSpeak(enabled) }
     fun setContinuousListening(enabled: Boolean) = viewModelScope.launch { preferences.setContinuousListening(enabled) }
     fun setWakeWord(word: String) = viewModelScope.launch { preferences.setWakeWord(word) }

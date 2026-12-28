@@ -11,7 +11,7 @@ import kotlinx.coroutines.launch
 object VoiceSelfTest {
     fun run(context: Context) {
         CoroutineScope(Dispatchers.Default).launch {
-            OfflineVoiceModel.download(context)
+            OfflineVoiceModel.install(context)
             while (!OfflineVoiceModel.isReady(context)) {
                 val status = OfflineVoiceModel.status.value
                 if (!status.downloading) {

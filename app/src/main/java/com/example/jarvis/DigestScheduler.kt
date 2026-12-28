@@ -8,10 +8,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.speech.tts.TextToSpeech
 import androidx.core.app.NotificationCompat
 import java.util.Calendar
-import java.util.Locale
 
 /** Schedules the daily spoken briefing (OpenJarvis "morning digest"). */
 object DigestScheduler {
@@ -34,7 +32,6 @@ object DigestScheduler {
 
 class DigestReceiver : BroadcastReceiver() {
     companion object {
-        @Volatile private var tts: TextToSpeech? = null
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -71,7 +68,7 @@ class DigestReceiver : BroadcastReceiver() {
     }
 
     private fun speak(c: Context, text: String) {
-        if (com.example.data.voice.offline.OfflineVoicePrefs.enabled(c) && com.example.data.voice.offline.OfflineVoiceModel.isReady(c)) {
+        run {
             val done = java.util.concurrent.CountDownLatch(1)
             com.example.data.voice.offline.OfflineVoiceEngine.speak(c, text.take(600), object : com.example.data.voice.offline.OfflineVoiceEngine.Listener {
                 override fun onStart() = Unit
@@ -80,14 +77,6 @@ class DigestReceiver : BroadcastReceiver() {
             })
             // Keeps the broadcast alive while the first part of the briefing is spoken.
             done.await(8, java.util.concurrent.TimeUnit.SECONDS)
-            return
-        }
-        tts = TextToSpeech(c) { st ->
-            if (st == TextToSpeech.SUCCESS) {
-                tts?.language = Locale("en", "IN")
-                tts?.let { VoiceStudioPrefs.apply(c, it) }
-                tts?.speak(text.take(1800), TextToSpeech.QUEUE_FLUSH, null, "digest")
-            }
         }
     }
 }

@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
         // Test hooks exist only in the emulator build. Other apps can start this activity,
         // so phone builds must never act on these extras.
         if (BuildConfig.TEST_HOOKS) runTestHooks()
-        com.example.data.voice.offline.OfflineVoiceModel.autoDownload(applicationContext)
+        com.example.data.voice.offline.OfflineVoiceEngine.warmUp(applicationContext)
         setContent {
             UltronTheme {
                 var unlocked by androidx.compose.runtime.remember {

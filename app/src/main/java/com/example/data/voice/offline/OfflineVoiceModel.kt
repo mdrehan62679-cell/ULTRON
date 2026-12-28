@@ -35,11 +35,22 @@ object OfflineVoiceModel {
 
     fun isReady(c: Context) = FILES.all { File(dir(c), it).length() > 0 }
 
-    /** Starts on its own only on an unmetered network, so mobile data is never spent unasked. */
-    fun autoDownload(c: Context) {
-        if (isReady(c) || !OfflineVoicePrefs.enabled(c)) return
-        val cm = c.getSystemService(ConnectivityManager::class.java) ?: return
-        if (!cm.isActiveNetworkMetered && cm.activeNetwork != null) download(c)
+    /** Unpacks the voice that ships inside the APK. Safe to call from any background thread. */
+    @Synchronized
+    fun install(c: Context) {
+        if (isReady(c)) return
+        val app = c.applicationContext
+        val bundled = app.assets.list("voice").orEmpty()
+        if (!FILES.all { it in bundled }) {
+            download(app) // only for builds made without the bundled files
+            return
+        }
+        val tmp = File(app.filesDir, "voice/tmp").apply { deleteRecursively(); mkdirs() }
+        FILES.forEach { name -> app.assets.open("voice/$name").use { from -> File(tmp, name).outputStream().use { from.copyTo(it) } } }
+        val target = dir(app)
+        target.deleteRecursively()
+        target.parentFile?.mkdirs()
+        check(tmp.renameTo(target)) { "Voice install nahi hui" }
     }
 
     @Synchronized

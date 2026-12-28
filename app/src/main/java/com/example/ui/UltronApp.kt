@@ -371,8 +371,7 @@ fun UltronApp(viewModel: UltronViewModel, voice: com.example.v6.VoiceController,
                             main = listOf(
                                 SettingsRow(
                                     "Voice Preferences", Icons.Filled.GraphicEq,
-                                    com.example.data.voice.ElevenLabsVoiceEngine.AVAILABLE_VOICES
-                                        .firstOrNull { it.id == settings.selectedVoiceId }?.displayName?.substringBefore(" (").orEmpty()
+                                    com.example.data.voice.UltronVoiceEngine.VOICE_NAME
                                 ) { settingsPage = "AI_VOICE" },
                                 SettingsRow("Theme", Icons.Outlined.LightMode, com.example.v6.GlassTheme.name) { showTheme = true },
                                 SettingsRow("Language", Icons.Outlined.Language, settings.speechLanguage.label) { showLanguage = true },
@@ -405,7 +404,6 @@ fun UltronApp(viewModel: UltronViewModel, voice: com.example.v6.VoiceController,
                             uiState = uiState,
                             settings = settings,
                             memories = memories,
-                            isElevenLabsConfigured = viewModel.voiceEngine.isElevenLabsConfigured,
                             isDeepSeekConfigured = viewModel.deepSeekClient.isConfigured,
                             isBgServiceActive = isBgServiceActive,
                             onSearchMemory = { viewModel.updateMemorySearch(it) },
@@ -413,7 +411,6 @@ fun UltronApp(viewModel: UltronViewModel, voice: com.example.v6.VoiceController,
                             onEditMemory = { e, t, c, cat, tags -> viewModel.editMemory(e, t, c, cat, tags) },
                             onDeleteMemory = { viewModel.deleteMemory(it) },
                             onRequestClearMemories = { viewModel.requestClearAllMemories() },
-                            onSetVoiceId = { viewModel.setVoiceId(it) },
                             onTestVoice = {
                                 viewModel.speakMessage("Assalamualaikum Boss, ULTRON voice core online hai aur commands ke liye ready hai.")
                             },
@@ -502,7 +499,7 @@ fun UltronApp(viewModel: UltronViewModel, voice: com.example.v6.VoiceController,
         ConnectDialog(
             settings = settings,
             status = connectionStatus,
-            onSaveAndTest = { g, m, e, v, d -> viewModel.saveAndTestConnections(g, m, e, v, d) },
+            onSaveAndTest = { g, m, d -> viewModel.saveAndTestConnections(g, m, d) },
             onDismiss = {
                 showConnect = false
                 viewModel.clearConnectionStatus()

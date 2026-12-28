@@ -8,7 +8,6 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.example.data.voice.ElevenLabsVoiceEngine
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -28,7 +27,6 @@ enum class ReceptionistMode(val label: String) {
 }
 
 data class UltronSettings(
-    val selectedVoiceId: String = ElevenLabsVoiceEngine.AVAILABLE_VOICES.first().id,
     val autoSpeakReplies: Boolean = true,
     val continuousListening: Boolean = true,
     val wakeWord: String = "Ultron",
@@ -41,7 +39,6 @@ data class UltronSettings(
     // Connections entered by the user in the app (Connect screen).
     val geminiApiKey: String = "",
     val geminiModel: String = "",
-    val elevenLabsApiKey: String = "",
     val deepSeekApiKey: String = "",
     val claudeApiKey: String = "",
     val offlineMode: Boolean = false,
@@ -58,7 +55,6 @@ class UltronPreferencesRepository(context: Context) {
     private val store = context.applicationContext.ultronDataStore
 
     private object Keys {
-        val VOICE_ID = stringPreferencesKey("voice_id")
         val AUTO_SPEAK = booleanPreferencesKey("auto_speak")
         val CONTINUOUS = booleanPreferencesKey("continuous_listening")
         val WAKE_WORD = stringPreferencesKey("wake_word")
@@ -70,7 +66,6 @@ class UltronPreferencesRepository(context: Context) {
         val BACKGROUND_VOICE = booleanPreferencesKey("background_voice")
         val GEMINI_KEY = stringPreferencesKey("gemini_api_key")
         val GEMINI_MODEL = stringPreferencesKey("gemini_model")
-        val ELEVEN_KEY = stringPreferencesKey("elevenlabs_api_key")
         val DEEPSEEK_KEY = stringPreferencesKey("deepseek_api_key")
         val CLAUDE_KEY = stringPreferencesKey("claude_api_key")
         val OFFLINE = booleanPreferencesKey("offline_mode")
@@ -79,7 +74,6 @@ class UltronPreferencesRepository(context: Context) {
     val settingsFlow: Flow<UltronSettings> = store.data.map { p ->
         val defaults = UltronSettings()
         UltronSettings(
-            selectedVoiceId = p[Keys.VOICE_ID] ?: defaults.selectedVoiceId,
             autoSpeakReplies = p[Keys.AUTO_SPEAK] ?: defaults.autoSpeakReplies,
             continuousListening = p[Keys.CONTINUOUS] ?: defaults.continuousListening,
             wakeWord = p[Keys.WAKE_WORD]?.takeIf { it.isNotBlank() } ?: defaults.wakeWord,
@@ -95,7 +89,6 @@ class UltronPreferencesRepository(context: Context) {
             backgroundVoiceEnabled = p[Keys.BACKGROUND_VOICE] ?: defaults.backgroundVoiceEnabled,
             geminiApiKey = SecureStore.unseal(p[Keys.GEMINI_KEY] ?: ""),
             geminiModel = p[Keys.GEMINI_MODEL] ?: "",
-            elevenLabsApiKey = SecureStore.unseal(p[Keys.ELEVEN_KEY] ?: ""),
             deepSeekApiKey = SecureStore.unseal(p[Keys.DEEPSEEK_KEY] ?: ""),
             claudeApiKey = SecureStore.unseal(p[Keys.CLAUDE_KEY] ?: ""),
             offlineMode = p[Keys.OFFLINE] ?: false,
@@ -105,12 +98,13 @@ class UltronPreferencesRepository(context: Context) {
 
     /** Encrypts keys saved by older versions. */
     suspend fun sealStoredKeys() = store.edit { p ->
-        listOf(Keys.GEMINI_KEY, Keys.ELEVEN_KEY, Keys.DEEPSEEK_KEY, Keys.CLAUDE_KEY).forEach { k ->
+        // Voice keys saved by older versions are no longer used; delete them.
+        p.remove(stringPreferencesKey("elevenlabs_api_key"))
+        listOf(Keys.GEMINI_KEY, Keys.DEEPSEEK_KEY, Keys.CLAUDE_KEY).forEach { k ->
             p[k]?.let { p[k] = SecureStore.seal(it) }
         }
     }
 
-    suspend fun setVoiceId(id: String) = store.edit { it[Keys.VOICE_ID] = id }
     suspend fun setAutoSpeak(enabled: Boolean) = store.edit { it[Keys.AUTO_SPEAK] = enabled }
     suspend fun setContinuousListening(enabled: Boolean) = store.edit { it[Keys.CONTINUOUS] = enabled }
     suspend fun setWakeWord(word: String) = store.edit { it[Keys.WAKE_WORD] = word.trim() }
@@ -122,14 +116,10 @@ class UltronPreferencesRepository(context: Context) {
     suspend fun saveConnections(
         geminiApiKey: String,
         geminiModel: String,
-        elevenLabsApiKey: String,
-        voiceId: String,
         deepSeekApiKey: String
     ) = store.edit {
         it[Keys.GEMINI_KEY] = SecureStore.seal(geminiApiKey.trim())
         it[Keys.GEMINI_MODEL] = geminiModel.trim()
-        it[Keys.ELEVEN_KEY] = SecureStore.seal(elevenLabsApiKey.trim())
-        if (voiceId.isNotBlank()) it[Keys.VOICE_ID] = voiceId.trim()
         it[Keys.DEEPSEEK_KEY] = SecureStore.seal(deepSeekApiKey.trim())
     }
 
