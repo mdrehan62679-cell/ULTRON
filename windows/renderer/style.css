@@ -1,0 +1,50 @@
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { font: 15px "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; color: #f4f3fa; background: #050612; display: flex; flex-direction: column; overflow: hidden; padding: 0 14px 14px; }
+#backdrop { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; }
+#drag { height: 34px; -webkit-app-region: drag; font-size: 11px; color: #8d8ab0; display: flex; align-items: center; letter-spacing: 2px; }
+header { display: flex; align-items: center; justify-content: space-between; }
+h1 { font-size: 20px; font-weight: 600; letter-spacing: 3px; }
+#dot { width: 10px; height: 10px; border-radius: 50%; background: #2ee66b; box-shadow: 0 0 10px #2ee66b; margin-right: 15px; }
+#dot.off { background: #777; box-shadow: none; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; }
+button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid #9ccbff; outline-offset: 2px; }
+.icon { width: 40px; height: 40px; border-radius: 50%; font-size: 18px; flex: none; }
+.icon:hover { background: #ffffff1a; }
+.glass { background: linear-gradient(135deg, #ffffff26, #ffffff0d 55%, #9c8cff1f); border: 1px solid #ffffff38; border-top-color: #ffffff70; border-radius: 26px; box-shadow: 0 8px 30px #0006, inset 0 0 22px #8f9dff14; }
+main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#home { align-items: center; justify-content: center; gap: 8px; }
+#globe { width: 100%; flex: 1; min-height: 0; max-height: 460px; }
+#hello { font-size: 19px; margin-bottom: 26px; }
+#island { display: flex; align-items: center; gap: 8px; padding: 6px 10px; margin: 10px 0; border-radius: 38px; }
+#mini { width: 62px; height: 62px; flex: none; cursor: pointer; }
+#island div { flex: 1; min-width: 0; }
+#island small { display: block; color: #a9a6bc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#captions { flex: 1; overflow-y: auto; padding: 4px 2px 12px; display: flex; flex-direction: column; gap: 14px; user-select: text; }
+.you { align-self: flex-end; max-width: 85%; padding: 10px 16px; border-radius: 20px; }
+.ai { line-height: 1.55; white-space: pre-wrap; }
+.ai.error { color: #ffb4c0; }
+#bar { display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 34px; margin-top: 8px; }
+#bar input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; padding: 10px 4px; }
+.neon { width: 52px; height: 52px; border-radius: 50%; background: #070a1c; border: 2px solid #86a8ff; box-shadow: 0 0 16px 3px #5f8cffaa, inset 0 0 10px #7a6cff88; font-size: 19px; flex: none; }
+.neon.live { border-color: #ffb08a; box-shadow: 0 0 22px 6px #ff8ad8aa; }
+#drawer { position: fixed; top: 82px; left: 12px; width: 230px; padding: 8px; display: flex; flex-direction: column; background: linear-gradient(135deg, #262438f5, #141322f5); z-index: 3; }
+#drawer button { text-align: left; padding: 12px 16px; border-radius: 16px; }
+#drawer button:hover { background: #ffffff26; }
+.sheet { position: fixed; inset: 42px 10px 10px; padding: 16px; overflow-y: auto; background: linear-gradient(135deg, #24223af7, #121120f7); z-index: 4; display: flex; flex-direction: column; gap: 14px; }
+.sheet h2 { font-size: 17px; display: flex; justify-content: space-between; align-items: center; }
+.row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #ffffff1a; }
+.row span { color: #a9a6bc; }
+.stack { display: flex; flex-direction: column; gap: 6px; }
+.stack input { background: #ffffff12; border: 1px solid #ffffff30; border-radius: 14px; padding: 10px 14px; }
+.note { font-size: 12px; color: #a9a6bc; line-height: 1.5; }
+.note a { color: #bdb4ff; }
+.switch { appearance: none; width: 46px; height: 26px; border-radius: 13px; background: #ffffff22; border: 1px solid #ffffff55; position: relative; cursor: pointer; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .2s; }
+.switch:checked { background: #5f78ff99; box-shadow: 0 0 12px #6f8cff; }
+.switch:checked::after { left: 22px; }
+.wide { padding: 12px; border-radius: 20px; background: #bdb4ff; color: #16132e; font-weight: 600; flex: none; }
+.item { text-align: left; padding: 12px 14px; border-bottom: 1px solid #ffffff1a; width: 100%; }
+.item small { float: right; color: #a9a6bc; margin-left: 8px; }

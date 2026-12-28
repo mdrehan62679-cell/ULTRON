@@ -1,0 +1,31 @@
+{
+  "name": "ultron-desktop",
+  "productName": "ULTRON",
+  "version": "1.0.0",
+  "description": "ULTRON AI assistant for Windows",
+  "author": "ULTRON",
+  "main": "src/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/agent.test.js",
+    "dist": "electron-builder --win nsis --publish never"
+  },
+  "dependencies": { "sherpa-onnx-node": "1.13.8" },
+  "devDependencies": { "electron": "37.2.0", "electron-builder": "25.1.8" },
+  "build": {
+    "appId": "com.aistudio.ultron.desktop",
+    "productName": "ULTRON",
+    "files": ["src/**", "renderer/**", "assets/**", "package.json"],
+    "extraResources": [{ "from": "voice", "to": "voice" }],
+    "asarUnpack": ["node_modules/sherpa-onnx*/**", "src/computer.ps1"],
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "assets/icon.png" },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "artifactName": "ULTRON-Setup.exe"
+    }
+  }
+}

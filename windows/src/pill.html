@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+body{margin:0;font:13px "Segoe UI",sans-serif;color:#eef;background:#12112a;border:1px solid #6f7bd8;box-sizing:border-box;height:100vh;display:flex;align-items:center;gap:10px;padding:0 12px;overflow:hidden}
+i{width:14px;height:14px;border-radius:50%;background:#7fb4ff;box-shadow:0 0 12px 4px #7a6cff;animation:p 1.2s infinite alternate}
+@keyframes p{to{opacity:.35}}
+span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button{font:inherit;color:#fff;background:#a0304a;border:0;border-radius:12px;padding:6px 12px;cursor:pointer}
+</style>
+<i></i><span id="t">ULTRON is working…</span><button onclick="ultron.stop()">Stop (Ctrl+Alt+X)</button>
+<script>ultron.onStep(text => { document.getElementById('t').textContent = text; });</script>

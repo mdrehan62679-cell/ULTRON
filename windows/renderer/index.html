@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; media-src blob:">
+<title>ULTRON</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="backdrop"></canvas>
+<div id="drag">ULTRON</div>
+<header>
+  <button class="icon" id="menu" aria-label="Menu">☰</button>
+  <h1>ULTRON</h1>
+  <span id="dot" title="Online"></span>
+</header>
+
+<main id="home">
+  <canvas id="globe"></canvas>
+  <p id="hello">How can I help you today?</p>
+</main>
+
+<main id="chat" hidden>
+  <div id="island" class="glass">
+    <canvas id="mini"></canvas>
+    <div><b id="status">Ready</b><small id="hint">Type or press the mic</small></div>
+    <button class="icon" id="stop" aria-label="Stop">■</button>
+    <button class="icon" id="end" aria-label="End chat">✕</button>
+  </div>
+  <div id="captions" aria-live="polite"></div>
+</main>
+
+<form id="bar" class="glass">
+  <button type="button" class="icon" id="read" title="Read my screen (Ctrl+Alt+R)" aria-label="Read my screen">👁</button>
+  <input id="text" placeholder="Ask anything..." autocomplete="off">
+  <button id="mic" class="neon" aria-label="Talk or send">🎤</button>
+</form>
+
+<nav id="drawer" class="glass" hidden>
+  <button data-go="home">Home</button>
+  <button data-go="new">New Chat</button>
+  <button data-go="history">History</button>
+  <button data-go="read">Read My Screen</button>
+  <button data-go="settings">Settings</button>
+</nav>
+
+<section id="history" class="sheet glass" hidden>
+  <h2>Conversation History<button class="icon close">✕</button></h2>
+  <div id="rows"></div>
+  <button class="wide" id="clear">Clear history</button>
+</section>
+
+<section id="settings" class="sheet glass" hidden>
+  <h2>Settings<button class="icon close">✕</button></h2>
+  <label class="stack">Gemini API key
+    <input id="key" type="password" placeholder="Paste your key">
+  </label>
+  <p class="note">Free key: <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a>. It is stored encrypted on this laptop. What you ask, and the screen when ULTRON looks at it, is sent to Google Gemini.</p>
+  <label class="row">Speak replies<input type="checkbox" id="voiceOn" class="switch"></label>
+  <label class="row">Ask before every step<input type="checkbox" id="askAll" class="switch"></label>
+  <label class="row">Voice<span>ULTRON Style 7</span></label>
+  <p class="note">Ctrl+Alt+U talk · Ctrl+Alt+R read screen · Ctrl+Alt+X stop</p>
+  <button class="wide" id="save">Save</button>
+</section>
+
+<script src="planet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

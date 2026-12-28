@@ -1,0 +1,77 @@
+name: ULTRON Windows app
+
+on:
+  push:
+    branches: [windows]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Bundle ULTRON's permanent voice
+        shell: bash
+        run: |
+          set -e
+          NAME=sherpa-onnx-supertonic-3-tts-int8-2026-05-11
+          curl -fsSL --retry 3 -o voice.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$NAME.tar.bz2
+          mkdir -p voice
+          tar -xjf voice.tar.bz2
+          for f in duration_predictor.int8.onnx text_encoder.int8.onnx vector_estimator.int8.onnx vocoder.int8.onnx tts.json unicode_indexer.bin voice.bin; do
+            cp "$NAME/$f" voice/
+          done
+          rm -rf voice.tar.bz2 "$NAME"
+
+      - run: npm install --no-audit --no-fund
+      - name: Unit tests
+        run: npm test
+      - name: Screen reader and laptop control test
+        run: node test/computer.smoke.js
+      - name: Build installer
+        run: npm run dist
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+
+      - name: Install it and start the installed app
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force shots | Out-Null
+          Start-Process .\dist\ULTRON-Setup.exe -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter ULTRON.exe | Select-Object -First 1
+          if (-not $exe) { throw 'ULTRON.exe was not installed' }
+          Get-Process ULTRON -ErrorAction SilentlyContinue | Stop-Process -Force
+          $p = Start-Process $exe.FullName -ArgumentList "--smoke=$((Resolve-Path shots).Path)" -PassThru
+          if (-not $p.WaitForExit(240000)) { $p.Kill(); throw 'The installed app did not finish its self test' }
+          Get-Content shots\smoke.json
+          if ($p.ExitCode -ne 0) { throw "Self test failed" }
+
+      - name: Publish test screenshots
+        if: always()
+        shell: bash
+        run: |
+          [ -d shots ] || exit 0
+          cd shots
+          git init -q && git checkout -q -b test-results-windows
+          git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Windows test run ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" test-results-windows
+
+      - name: Release installer
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "windows-${{ github.run_number }}" dist/ULTRON-Setup.exe \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest=false \
+            --title "ULTRON for Windows ${{ github.run_number }}" --notes "Windows 10/11 (64-bit) installer."
