@@ -1,0 +1,40 @@
+4:> Task :app:preBuild UP-TO-DATE
+5:> Task :app:generateDebugAssets UP-TO-DATE
+6:> Task :app:preDebugBuild UP-TO-DATE
+7:> Task :app:processDebugGoogleServices FROM-CACHE
+8:> Task :app:generateDebugBuildConfig FROM-CACHE
+9:> Task :app:generateDebugResources
+10:> Task :app:javaPreCompileDebug FROM-CACHE
+11:> Task :app:mapDebugSourceSetPaths
+12:> Task :app:packageDebugResources
+13:> Task :app:createDebugCompatibleScreenManifests
+14:> Task :app:extractDeepLinksDebug FROM-CACHE
+15:> Task :app:processDebugNavigationResources
+16:> Task :app:checkDebugAarMetadata
+17:> Task :app:compileDebugNavigationResources FROM-CACHE
+18:> Task :app:preDebugUnitTestBuild UP-TO-DATE
+19:> Task :app:javaPreCompileDebugUnitTest FROM-CACHE
+20:> Task :app:parseDebugLocalResources
+21:> Task :app:processDebugMainManifest
+22:> Task :app:processDebugManifest
+23:> Task :app:processDebugManifestForPackage
+24:> Task :app:generateDebugRFile
+25:> Task :app:mergeDebugResources
+26:> Task :app:mergeDebugAssets
+27:> Task :app:processDebugUnitTestManifest
+28:> Task :app:processDebugResources
+29:> Task :app:packageDebugUnitTestForUnitTest
+30:> Task :app:generateDebugUnitTestConfig
+31:> Task :app:kspDebugKotlin
+33:> Task :app:compileDebugKotlin
+34:e: file:///home/runner/work/ULTRON/ULTRON/app/src/main/java/com/example/power/MotoTuning.kt:47:73 Unresolved reference 'Intent'.
+35:e: file:///home/runner/work/ULTRON/ULTRON/app/src/main/java/com/example/service/UltronNotificationManager.kt:185:38 Unresolved reference 'bigText' on receiver of type 'NotificationCompat.BigPictureStyle'.
+36:e: file:///home/runner/work/ULTRON/ULTRON/app/src/main/java/com/example/ui/UltronApp.kt:397:99 Unresolved reference 'it'.
+37:e: file:///home/runner/work/ULTRON/ULTRON/app/src/main/java/com/example/ui/screens/SystemHubScreen.kt:351:45 Unresolved reference 'batteryPercent' on receiver of type 'State<MotoTuning.Live>'.
+38:e: file:///home/runner/work/ULTRON/ULTRON/app/src/main/java/com/example/ui/screens/SystemHubScreen.kt:351:74 Unresolved reference 'charging' on receiver of type 'State<MotoTuning.Live>'.
+39:e: file:///home/runner/work/ULTRON/ULTRON/app/src/main/java/com/example/ui/screens/SystemHubScreen.kt:351:126 Unresolved reference 'tempC' on receiver of type 'State<MotoTuning.Live>'.
+40:e: file:///home/runner/work/ULTRON/ULTRON/app/src/main/java/com/example/ui/screens/SystemHubScreen.kt:356:54 Unresolved reference 'thermalHint' on receiver of type 'State<MotoTuning.Live>'.
+41:e: file:///home/runner/work/ULTRON/ULTRON/app/src/main/java/com/example/ui/screens/SystemHubScreen.kt:356:85 Unresolved reference 'profile' on receiver of type 'State<MotoTuning.Live>'.
+43:> Task :app:compileDebugKotlin FAILED
+50:* What went wrong:
+64:BUILD FAILED in 51s

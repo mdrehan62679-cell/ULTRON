@@ -1,0 +1,66 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.3.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+Calculating task graph as no cached configuration is available for tasks: testDebugUnitTest --tests com.example.V6BehaviourTest --tests com.example.V6LogicTest --tests com.example.SimulationIntentTest --tests com.example.OfflineVoiceTest --tests com.example.ResearchGuardTest
+> Task :app:preBuild UP-TO-DATE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:processDebugGoogleServices FROM-CACHE
+> Task :app:generateDebugBuildConfig FROM-CACHE
+> Task :app:generateDebugResources
+> Task :app:javaPreCompileDebug FROM-CACHE
+> Task :app:mapDebugSourceSetPaths
+> Task :app:packageDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug FROM-CACHE
+> Task :app:processDebugNavigationResources
+> Task :app:checkDebugAarMetadata
+> Task :app:compileDebugNavigationResources FROM-CACHE
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileDebugUnitTest FROM-CACHE
+> Task :app:parseDebugLocalResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:processDebugManifestForPackage
+> Task :app:generateDebugRFile
+> Task :app:mergeDebugResources
+> Task :app:mergeDebugAssets
+> Task :app:processDebugUnitTestManifest
+> Task :app:processDebugResources
+> Task :app:packageDebugUnitTestForUnitTest
+> Task :app:generateDebugUnitTestConfig
+> Task :app:kspDebugKotlin
+
+> Task :app:compileDebugKotlin
+e: file:///home/runner/work/ULTRON/ULTRON/app/src/main/java/com/example/power/MotoTuning.kt:47:73 Unresolved reference 'Intent'.
+e: file:///home/runner/work/ULTRON/ULTRON/app/src/main/java/com/example/service/UltronNotificationManager.kt:185:38 Unresolved reference 'bigText' on receiver of type 'NotificationCompat.BigPictureStyle'.
+e: file:///home/runner/work/ULTRON/ULTRON/app/src/main/java/com/example/ui/UltronApp.kt:397:99 Unresolved reference 'it'.
+e: file:///home/runner/work/ULTRON/ULTRON/app/src/main/java/com/example/ui/screens/SystemHubScreen.kt:351:45 Unresolved reference 'batteryPercent' on receiver of type 'State<MotoTuning.Live>'.
+e: file:///home/runner/work/ULTRON/ULTRON/app/src/main/java/com/example/ui/screens/SystemHubScreen.kt:351:74 Unresolved reference 'charging' on receiver of type 'State<MotoTuning.Live>'.
+e: file:///home/runner/work/ULTRON/ULTRON/app/src/main/java/com/example/ui/screens/SystemHubScreen.kt:351:126 Unresolved reference 'tempC' on receiver of type 'State<MotoTuning.Live>'.
+e: file:///home/runner/work/ULTRON/ULTRON/app/src/main/java/com/example/ui/screens/SystemHubScreen.kt:356:54 Unresolved reference 'thermalHint' on receiver of type 'State<MotoTuning.Live>'.
+e: file:///home/runner/work/ULTRON/ULTRON/app/src/main/java/com/example/ui/screens/SystemHubScreen.kt:356:85 Unresolved reference 'profile' on receiver of type 'State<MotoTuning.Live>'.
+
+> Task :app:compileDebugKotlin FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_6-1798797139159.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/ULTRON/ULTRON/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin'.
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
+   > Kotlin compiler: UNRESOLVED_REFERENCE
+       Kotlin compiler error
+         Unresolved reference 'Intent'.
+         Location: /home/runner/work/ULTRON/ULTRON/app/src/main/java/com/example/power/MotoTuning.kt line 47
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 51s
+25 actionable tasks: 19 executed, 6 from cache
+Configuration cache entry stored.
