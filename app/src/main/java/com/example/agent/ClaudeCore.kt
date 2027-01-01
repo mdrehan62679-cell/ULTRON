@@ -61,7 +61,7 @@ object ClaudeCore {
            same way. Finish as soon as the task is genuinely done, not when the answer is long.
 
         TOOLS YOU MAY CALL (nothing else):
-        $toolHelp()
+        ${toolHelp()}
 
         LANGUAGE: answer in the Boss's language (Hindi, Hinglish or English, matching the task).
         Be precise and complete: the direct answer first, then the details that matter.
