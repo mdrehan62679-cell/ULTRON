@@ -125,7 +125,7 @@ object UltronNotificationManager {
         NotificationManagerCompat.from(context).notify((System.currentTimeMillis() % 10000).toInt() + 2000, notification)
     }
 
-    fun sendHinglishCallSummaryNotification(context: Context, entry: CallReceptionEntity) {
+    fun sendHinglishCallSummaryNotification(context: Context, entry: CallReceptionEntity, pictureBytes: ByteArray? = null) {
         if (!canPostNotifications(context)) return
         ensureChannels(context)
 
@@ -169,8 +169,26 @@ object UltronNotificationManager {
             .setContentText(entry.hinglishSummary.ifBlank { entry.reason })
             .setStyle(NotificationCompat.BigTextStyle().bigText(fullBody))
             .setPriority(if (isUrgent) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
             .setContentIntent(openIntent)
+            .apply {
+                // Picture status: call ka visual badge (free flux lane se bana hua).
+                pictureBytes?.let { bytes ->
+                    runCatching {
+                        val bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        if (bmp != null) {
+                            setLargeIcon(bmp)
+                            setStyle(
+                                NotificationCompat.BigPictureStyle()
+                                    .bigText(fullBody)
+                                    .bigLargeIcon(bmp)
+                            )
+                        }
+                    }
+                }
+            }
             .build()
 
         NotificationManagerCompat.from(context).notify((entry.id % 10000).toInt() + 5000, notification)

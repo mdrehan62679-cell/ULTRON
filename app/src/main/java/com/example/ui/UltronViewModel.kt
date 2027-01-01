@@ -338,7 +338,7 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
 
     fun speakMessage(text: String) {
         viewModelScope.launch {
-            voiceEngine.speak(text)
+            voiceEngine.speakProgressive(text)
         }
     }
 
@@ -514,7 +514,7 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
                 }
 
                 if (currentSettings.autoSpeakReplies) {
-                    voiceEngine.speak(finalReply)
+                    voiceEngine.speakProgressive(finalReply)
                 }
                 if (fromVoice) scheduleFollowUp()
             } catch (e: CancellationException) {
@@ -878,12 +878,24 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
         )
         val savedId = repository.saveCallReception(entry)
         val saved = entry.copy(id = savedId)
+        // Picture status: call ke outcome ka visual badge — free flux image lane (fail ho to bina picture notify).
+        val pictureStatus = withContext(Dispatchers.IO) {
+            runCatching {
+                val prompt = when (priority) {
+                    "CRITICAL" -> "red emergency alert badge, glowing warning ring over dark navy tech HUD background, flat vector app icon, centered, no text"
+                    "HIGH" -> "amber high priority alert badge, glowing ring over dark navy tech HUD background, flat vector app icon, centered, no text"
+                    "LOW_SPAM" -> "grey shield spam blocker badge over dark tech HUD background, flat vector app icon, centered, no text"
+                    else -> "green success call badge with phone symbol over dark navy tech HUD background, flat vector app icon, centered, no text"
+                }
+                com.example.data.ai.KeylessAi.imageBytes(prompt, 512, 512).first
+            }.getOrNull()
+        }
         if (priority == "CRITICAL" || priority == "HIGH") {
             com.example.v6.Reminders.add(
                 appContext, "Call back ${saved.callerName} ${saved.callerNumber}", if (priority == "CRITICAL") 5 else 30, -1, 0, false
             )
         }
-        UltronNotificationManager.sendHinglishCallSummaryNotification(appContext, saved)
+        UltronNotificationManager.sendHinglishCallSummaryNotification(appContext, saved, pictureStatus)
         repository.logTask(
             title = "Call Screened: ${saved.callerName} [$priority]",
             category = "Call Receptionist",

@@ -69,6 +69,78 @@ class UltronVoiceEngine(private val context: Context) {
             .trim()
     }
 
+    /**
+     * Streaming-style speech: lambe jawab sentence-chunks mein bolte hain — pehla chunk
+     * foran shuru, baaki line se. Lambe answers kabhi TTS ki limit se cut nahi hote.
+     */
+    fun speakProgressive(text: String) {
+        val clean = sanitize(text)
+        if (clean.isBlank()) return
+        val chunks = splitForSpeech(clean)
+        if (chunks.size <= 1) {
+            speak(clean)
+            return
+        }
+        interrupt()
+        _outputState.value = VoiceOutputState(isSynthesizing = true)
+        val mine = ++turn
+        val started = meter.launch {
+            for (chunk in chunks) {
+                if (mine != turn) return@launch
+                OfflineVoiceEngine.speak(context, chunk, object : OfflineVoiceEngine.Listener {
+                    override fun onStart() {
+                        if (mine == turn) {
+                            lastError = ""
+                            _outputState.value = VoiceOutputState(isSpeaking = true)
+                        }
+                    }
+
+                    override fun onDone() {}
+
+                    override fun onError(message: String) {
+                        if (mine == turn) {
+                            lastError = "Voice error: ${message.take(80)}"
+                            _outputState.value = VoiceOutputState(statusMessage = lastError)
+                        }
+                    }
+                }).join()
+            }
+            if (mine == turn) _outputState.value = VoiceOutputState()
+        }
+        job = started
+        val collector = meter.launch { VoiceBus.level.collect { if (started.isActive) _speechLevel.value = it } }
+        started.invokeOnCompletion { collector.cancel(); _speechLevel.value = 0f }
+    }
+
+    /** Reply ko bolne layak ~280-char chunks mein todta hai (Hindi danda samet). */
+    private fun splitForSpeech(text: String): List<String> {
+        val sentences = text.replace(Regex("(?<=[.!?।])\\s+"), "\n").split("\n")
+        val out = mutableListOf<String>()
+        var cur = StringBuilder()
+        for (raw in sentences) {
+            val t = raw.trim()
+            if (t.isEmpty()) continue
+            if (cur.isNotEmpty() && cur.length + t.length + 1 <= 280) {
+                cur.append(' ').append(t)
+            } else if (cur.isEmpty() && t.length <= 320) {
+                cur = StringBuilder(t)
+            } else {
+                if (cur.isNotEmpty()) out.add(cur.toString())
+                var rem = t
+                while (rem.length > 320) {
+                    var cut = rem.lastIndexOf(',', 320)
+                    if (cut <= 200) cut = rem.indexOf(' ', 240)
+                    if (cut <= 0) cut = 320
+                    out.add(rem.take(cut).trim())
+                    rem = rem.drop(cut).trim()
+                }
+                cur = StringBuilder(rem)
+            }
+        }
+        if (cur.isNotEmpty()) out.add(cur.toString())
+        return out.filter { it.isNotBlank() }
+    }
+
     fun interrupt() {
         job?.cancel()
         job = null
