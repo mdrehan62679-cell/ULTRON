@@ -73,8 +73,9 @@ class FreeBrainClient {
         return null
     }
 
-    private fun askFree(prompt: String, system: String, kind: String = "chat"): String =
-        KeylessAi.ask(prompt, system, kind = kind)
+    /** Every brain call runs on the IO dispatcher: the keyless lane is blocking HTTPS. */
+    private suspend fun askFree(prompt: String, system: String, kind: String = "chat"): String =
+        withContext(Dispatchers.IO) { KeylessAi.ask(prompt, system, kind = kind) }
 
     suspend fun planRoute(userInput: String, autoLearnEnabled: Boolean): RoutePlan = withContext(Dispatchers.IO) {
         val prompt = """
