@@ -107,11 +107,11 @@ object ClaudeCore {
         return null
     }
 
-    /** One brain call: the Boss's real Claude key when present, else the keyless free lane. */
+    /** One brain call: the Boss's real Claude key when present (top-tier Fable), else the keyless free lane. */
     private suspend fun brain(prompt: String, system: String, kind: String): Pair<String, String> {
         if (ApiKeys.isUsable(ApiKeys.claude)) {
-            val text = runCatching { AiProviders.claudeText(prompt, system) }.getOrNull()
-            if (!text.isNullOrBlank()) return "Claude" to text
+            val text = runCatching { AiProviders.claudeText(prompt, system, top = true) }.getOrNull()
+            if (!text.isNullOrBlank()) return "Claude (${AiProviders.CLAUDE_TOP})" to text
         }
         val text = KeylessAi.ask(prompt, system, kind = kind)
         return "Free AI (${KeylessAi.lastModelUsed.ifBlank { "keyless" }})" to text

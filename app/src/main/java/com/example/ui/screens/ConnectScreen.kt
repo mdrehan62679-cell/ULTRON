@@ -149,7 +149,7 @@ fun ConnectDialog(
             SectionCard("Claude (optional)") {
                 KeyField("Claude API key", claude, showKeys, secret = true) { claude = it }
                 Text(
-                    "ClaudeCore agent (built-in, free) bina key ke bhi chalta hai; key daali toh yeh real Claude ko use karta hai.",
+                    "ClaudeCore agent (built-in, free) bina key ke bhi chalta hai. Key daali toh heavy kaam Claude ke top model (Fable 5.2) par chalta hai — Opus 5.6/5.5 fallback ke saath.",
                     style = MaterialTheme.typography.bodySmall, color = SteelBlue
                 )
             }

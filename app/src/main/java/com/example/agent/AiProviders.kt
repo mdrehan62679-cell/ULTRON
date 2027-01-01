@@ -26,8 +26,17 @@ object AiProviders {
 
     private val JSON = "application/json; charset=utf-8".toMediaType()
 
+    const val CLAUDE_TOP = "claude-fable-5-2"
     const val CLAUDE_FAST = "claude-haiku-5-5"
     const val CLAUDE_SMART = "claude-sonnet-5-5"
+
+    /**
+     * Claude's top tier, best first: Fable 5.2 (the strongest generally available Claude —
+     * demanding reasoning and long-horizon agentic work), then the Opus tiers, then Sonnet.
+     * A model id an account cannot use (404) falls to the next one, so the call still succeeds.
+     */
+    fun claudeTopModels(): List<String> =
+        listOf(CLAUDE_TOP, "claude-opus-5-6", "claude-opus-5-5", CLAUDE_SMART).distinct()
 
     /** Set once at start-up so experts can fall back to the extra free models. */
     @Volatile var appContext: android.content.Context? = null
@@ -94,13 +103,36 @@ object AiProviders {
         return JSONObject(raw)
     }
 
-    fun claudeText(prompt: String, system: String = "", smart: Boolean = true, maxTokens: Int = 8000): String {
+    /**
+     * Like [claude], but when the asked model is the top tier it walks down
+     * [claudeTopModels] on 404 (model unknown or not available to this account),
+     * so a missing tier never breaks the call.
+     */
+    fun claudeWithFallback(body: JSONObject): JSONObject {
+        val models = if (body.optString("model") == CLAUDE_TOP) claudeTopModels()
+        else listOf(body.optString("model").ifBlank { CLAUDE_SMART })
+        var lastError = "no model"
+        for (m in models) {
+            val b = JSONObject(body.toString()); b.put("model", m)
+            val (code, raw) = post(
+                "https://api.anthropic.com/v1/messages",
+                mapOf("x-api-key" to ApiKeys.claude, "anthropic-version" to "2023-06-01"),
+                b
+            )
+            if (code in 200..299) return JSONObject(raw)
+            lastError = "HTTP $code: ${errorMessage(raw)}"
+            if (code != 404) break
+        }
+        throw IllegalStateException("Claude — $lastError")
+    }
+
+    fun claudeText(prompt: String, system: String = "", smart: Boolean = true, maxTokens: Int = 8000, top: Boolean = false): String {
         val body = JSONObject()
-            .put("model", if (smart) CLAUDE_SMART else CLAUDE_FAST)
+            .put("model", if (top) CLAUDE_TOP else if (smart) CLAUDE_SMART else CLAUDE_FAST)
             .put("max_tokens", maxTokens)
             .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
         if (system.isNotBlank()) body.put("system", system)
-        val resp = claude(body)
+        val resp = claudeWithFallback(body)
         val content = resp.optJSONArray("content") ?: return ""
         return (0 until content.length()).joinToString("") {
             val c = content.optJSONObject(it)
@@ -296,7 +328,11 @@ object AiProviders {
         for (p in order) {
             try {
                 when (p) {
-                    "claude" -> if (hasClaude()) return "Claude" to claudeText(task, system)
+                    // Heavy kinds go to Claude's top tier (Fable) when a key is present.
+                    "claude" -> if (hasClaude()) {
+                        val top = kind.lowercase() in setOf("coding", "code", "app", "writing", "reasoning", "math", "analysis")
+                        return "Claude (${if (top) CLAUDE_TOP else CLAUDE_SMART})" to claudeText(task, system, top = top)
+                    }
                     "deepseek" -> if (hasDeepSeek()) return "DeepSeek" to deepSeekText(task, system)
                     "gemini" -> if (hasGemini()) return "Gemini" to geminiText(if (system.isBlank()) task else "$system\n\n$task", fast = false)
                 }

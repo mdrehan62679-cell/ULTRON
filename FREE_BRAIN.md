@@ -35,8 +35,14 @@ Anthropic does not publish Claude's model code or weights, so no app can literal
 Claude. What ULTRON now has is the honest equivalent, in two parts:
 
 - **Optional real Claude**: the Anthropic API path was re-enabled (`ApiKeys.claude`).
-  If the Boss pastes a Claude key in Connect, `claudeLoop`, `ask_expert` and ClaudeCore all
-  use the real Claude automatically.
+  If the Boss pastes a Claude key in Connect, the heavy jobs go to Claude's **top tier**:
+  `AiProviders.CLAUDE_TOP = claude-fable-5-2` (Claude Fable 5.2 — the strongest generally
+  available Claude, built for demanding reasoning and long-horizon agentic work). It walks a
+  fallback chain (`claude-fable-5-2` → `claude-opus-5-6` → `claude-opus-5-5` →
+  `claude-sonnet-5-5`) on 404, so a tier an account cannot use never breaks the call.
+  `ask_expert` (coding / writing / reasoning / math / analysis) and ClaudeCore use the top
+  tier; the always-on orchestrator tool loop stays on the fast Sonnet/Haiku tiers.
+  (Note: there is no "Fable 5.5 Ultra" — the real top-tier API id is `claude-fable-5-2`.)
 - **`agent/ClaudeCore.kt`** — a built-in **Claude-Code-style agent harness**: plan → act →
   observe → check → finish, with a strict JSON protocol that any decent model can drive.
   It gets a safe tool set (`research`, `weather`, `news`, `notes`, `grammar`, `papers`,
