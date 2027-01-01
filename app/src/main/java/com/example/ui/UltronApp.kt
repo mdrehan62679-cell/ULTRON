@@ -80,10 +80,10 @@ fun UltronApp(viewModel: UltronViewModel, voice: com.example.v6.VoiceController,
     // tap away in Settings for status and the offline switch.
     LaunchedEffect(Unit) {
         viewModel.greetOnce()
-        // The Dynamic Island is ULTRON's one-tap door from any screen — start it when on.
-        if (com.example.agent.DynamicIslandService.enabled(appContext)) {
-            runCatching { com.example.agent.DynamicIslandService.start(appContext) }
-        }
+        // Boss ki request: pill ab khud nahi aata. Purana on-pref ek baar off ho jaata hai;
+        // pill sirf Settings/QS tile se manual start hone par dikhta hai (drag karke kahin bhi rakho).
+        com.example.agent.DynamicIslandService.migrateOff(appContext)
+        runCatching { com.example.agent.DynamicIslandService.stop(appContext) }
     }
     var pendingMicForReceptionist by remember { mutableStateOf(false) }
 

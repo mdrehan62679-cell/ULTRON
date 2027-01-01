@@ -2,6 +2,12 @@ package com.example.ui.glass
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.StartOffset
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -35,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -300,9 +307,49 @@ fun WorkingCard() {
     ) {
         com.example.v6.mask.VoiceMask(CoreState.THINKING, 0f, Modifier.size(52.dp))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text("Working...", color = Ink, fontSize = 15.sp)
-            Text("Please wait a moment", color = InkSoft, fontSize = 12.sp)
+            Text("ULTRON soch raha hai", color = Ink, fontSize = 15.sp)
+            Text("Bas ek second, Boss", color = InkSoft, fontSize = 12.sp)
         }
-        androidx.compose.material3.CircularProgressIndicator(Modifier.size(24.dp), color = Ice, strokeWidth = 2.dp)
+        TypingDots()
+    }
+}
+
+/**
+ * ChatGPT-style typing dots: teen chhote dots jo ek ke baad ek bounce karte hain.
+ * Bilkul free — pure on-device Compose animation, koi library nahi, koi API nahi.
+ */
+@Composable
+fun TypingDots(dotColor: Color = Ice, dotSize: androidx.compose.ui.unit.Dp = 8.dp, gap: androidx.compose.ui.unit.Dp = 5.dp) {
+    val transition = rememberInfiniteTransition(label = "typing-dots")
+    Row(
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(gap),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        repeat(3) { i ->
+            val bounce by transition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = keyframes {
+                        durationMillis = 900
+                        0f at 0
+                        1f at 300
+                        0f at 600
+                    },
+                    repeatMode = RepeatMode.Restart,
+                    initialStartOffset = StartOffset(i * 150)
+                ),
+                label = "dot$i"
+            )
+            androidx.compose.foundation.layout.Box(
+                Modifier
+                    .size(dotSize)
+                    .graphicsLayer {
+                        translationY = -bounce * dotSize.toPx()
+                        alpha = 0.45f + 0.55f * bounce
+                    }
+                    .background(dotColor, CircleShape)
+            )
+        }
     }
 }

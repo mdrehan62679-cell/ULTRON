@@ -44,11 +44,26 @@ class DynamicIslandService : Service() {
         private const val NOTIF_ID = 4243
         const val PREFS = "ultron_island"
 
-        fun enabled(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("on", true)
+        fun enabled(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("on", false)
 
         fun setEnabled(c: Context, on: Boolean) {
-            c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("on", on).apply()
+            c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putBoolean("on", on).putBoolean("user_set", true).apply()
             if (on) start(c) else stop(c)
+        }
+
+        /** Purane installs jahan pill on tha: sirf tab tak off karo jab tak user khud toggle na kare. */
+        fun migrateOff(c: Context) {
+            val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            if (!p.getBoolean("user_set", false)) p.edit().putBoolean("on", false).apply()
+        }
+
+        /** Pill ka drag kiya hua position (dp). */
+        fun savedY(c: Context): Int =
+            c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("y", 34).coerceIn(24, 1200)
+
+        fun saveY(c: Context, y: Int) {
+            c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("y", y.coerceIn(24, 1200)).apply()
         }
 
         fun start(context: Context) {
@@ -81,6 +96,8 @@ class DynamicIslandService : Service() {
     private var downX = 0f
     private var downY = 0f
     private var longPressed = false
+    private var dragStartY = 0
+    private var dragged = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -169,13 +186,15 @@ class DynamicIslandService : Service() {
             android.graphics.PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = dp(34)
+            y = dp(savedY(this@DynamicIslandService))
         }
+        val baseY = savedY(this@DynamicIslandService)
 
         pillView.setOnTouchListener { _, ev ->
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    downX = ev.rawX; downY = ev.rawY; longPressed = false
+                    downX = ev.rawX; downY = ev.rawY; longPressed = false; dragged = false
+                    dragStartY = params.y
                     pillView.animate().scaleX(0.92f).scaleY(0.92f).setDuration(90).start()
                     handler.postDelayed({
                         if (abs(ev.rawX - downX) < 24 && pill != null) {
@@ -189,7 +208,10 @@ class DynamicIslandService : Service() {
                 MotionEvent.ACTION_UP -> {
                     pillView.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
                     handler.removeCallbacksAndMessages(null)
-                    if (!longPressed && abs(ev.rawX - downX) < 24 && abs(ev.rawY - downY) < 24) {
+                    if (dragged) {
+                        // Pill kahin bhi drag karke rakho — position yaad rehti hai.
+                        saveY(this@DynamicIslandService, (params.y / density).toInt())
+                    } else if (!longPressed && abs(ev.rawX - downX) < 24 && abs(ev.rawY - downY) < 24) {
                         val open = Intent(this, UltronOverlayActivity::class.java)
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                         runCatching { startActivity(open) }
@@ -198,7 +220,12 @@ class DynamicIslandService : Service() {
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    if (abs(ev.rawX - downX) > 30) handler.removeCallbacksAndMessages(null)
+                    if (abs(ev.rawX - downX) > 30 || abs(ev.rawY - downY) > 30) {
+                        handler.removeCallbacksAndMessages(null)
+                        dragged = true
+                        params.y = (dragStartY + (ev.rawY - downY).toInt()).coerceIn(dp(24), dp(1200))
+                        runCatching { wm.updateViewLayout(pillView, params) }
+                    }
                     true
                 }
                 else -> false
@@ -220,11 +247,13 @@ class DynamicIslandService : Service() {
             addUpdateListener { a -> dotView.alpha = a.animatedValue as Float }
             start()
         }
-        bob = ValueAnimator.ofFloat(0f, dp(4).toFloat()).apply {
+        bob = ValueAnimator.ofFloat(0f, dp(3).toFloat()).apply {
             duration = 2600; repeatCount = ValueAnimator.INFINITE; repeatMode = ValueAnimator.REVERSE
             addUpdateListener { a ->
-                if (pill != null) params.y = dp(34) + (a.animatedValue as Float).toInt()
-                runCatching { wm.updateViewLayout(pillView, params) }
+                if (pill != null && !dragged) {
+                    params.y = dp(savedY(this@DynamicIslandService)) + (a.animatedValue as Float).toInt()
+                    runCatching { wm.updateViewLayout(pillView, params) }
+                }
             }
             start()
         }
