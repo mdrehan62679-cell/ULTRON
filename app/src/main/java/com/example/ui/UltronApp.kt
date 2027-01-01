@@ -76,15 +76,9 @@ fun UltronApp(viewModel: UltronViewModel, voice: com.example.v6.VoiceController,
     val snackbarHostState = remember { SnackbarHostState() }
     val connectionStatus by viewModel.connectionStatus.collectAsStateWithLifecycle()
     var showConnect by remember { mutableStateOf(false) }
-    var connectAutoShown by remember { mutableStateOf(startScreen != null) }
 
-    // First launch (or keys removed): open the Connect screen automatically.
-    LaunchedEffect(settings.loaded, settings.hasGemini) {
-        if (settings.loaded && !settings.hasGemini && !connectAutoShown) {
-            connectAutoShown = true
-            showConnect = true
-        }
-    }
+    // ULTRON is free and keyless: no screen is forced on first launch. Connect stays one tap
+    // away for optional key upgrades (Gemini / Claude / DeepSeek).
     LaunchedEffect(Unit) { viewModel.greetOnce() }
     var pendingMicForReceptionist by remember { mutableStateOf(false) }
 

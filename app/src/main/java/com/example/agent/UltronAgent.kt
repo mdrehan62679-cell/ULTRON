@@ -139,17 +139,25 @@ class UltronAgent private constructor(private val context: Context) {
                 return@withLock AgentResult(reply, emptyList(), "ULTRON Offline")
             }
             if (!AiProviders.hasGemini() && !AiProviders.hasClaude() && !AiProviders.hasDeepSeek()) {
-                if (ModelHub.hasAny(context)) {
-                    TaskJournal.begin(context, text)
-                    val free = freeBrain(text, mutableListOf(), onStatus)
-                    TaskJournal.end(context)
-                    remember(text, free.reply)
-                    return@withLock free
+                // Zero keys: the built-in keyless free brain runs the whole tool loop itself.
+                TaskJournal.begin(context, text)
+                val free = runCatching { keylessBrain(text + attachmentNote(attachments), mutableListOf(), onStatus) }.getOrElse { freeError ->
+                    // Free lane down (quota/net)? On-device model, then the Boss's own ModelHub keys.
+                    val local = runCatching {
+                        com.example.v6.LocalAi.ask(context, "You are ULTRON, a helpful assistant. Answer briefly in the user's language.\n" + conversationAsText(text))
+                    }.getOrNull()
+                    when {
+                        !local.isNullOrBlank() -> AgentResult(local, emptyList(), "Offline AI on phone")
+                        ModelHub.hasAny(context) -> freeBrain(text, mutableListOf(), onStatus)
+                        else -> AgentResult(
+                            "Boss, free AI lane se connect nahi ho paya (${freeError.message?.take(120)}). Internet check kariye — phone ke kaam (call, apps, alarm, torch) waise bhi turant hote hain.",
+                            emptyList()
+                        )
+                    }
                 }
-                return@withLock AgentResult(
-                    "Boss, mera AI brain connected nahi hai. Connect mein Gemini key daal dijiye (free) — Claude key bhi daal sakte hain.",
-                    emptyList()
-                )
+                TaskJournal.end(context)
+                remember(text, free.reply)
+                return@withLock free
             }
 
             // A few spoken Hindi words become a clear task first; the Boss's own words still decide.
@@ -181,7 +189,7 @@ class UltronAgent private constructor(private val context: Context) {
                     runCatching { AgentResult(AiProviders.deepSeekText(conversationAsText(textOnly), systemPrompt()), actions, "DeepSeek") }
                         .getOrElse { err(it) }
                 } else if (ModelHub.hasAny(context)) freeBrain(textOnly, actions, onStatus)
-                else err(e).also { failed = true }
+                else runCatching { keylessBrain(textOnly, actions, onStatus) }.getOrElse { err(e).also { failed = true } }
             }
             // A request cut off by an error stays in the journal so it can be resumed.
             if (!failed) TaskJournal.end(context)
@@ -227,7 +235,8 @@ class UltronAgent private constructor(private val context: Context) {
         "navigate", "open_website", "set_alarm", "set_timer", "flashlight", "volume", "open_settings", "read_notifications",
         "remember_fact", "weather", "news", "search_notes", "save_note", "browser_open", "browser_click", "browser_type",
         "laptop_run", "set_reminder", "list_reminders", "vault_search", "vault_add", "chat_history", "resume_task",
-        "paper_search", "research", "run_code", "save_capsule", "load_capsule", "notification_summary"
+        "paper_search", "research", "run_code", "save_capsule", "load_capsule", "notification_summary",
+        "deep_agent"
     )
 
     /**
@@ -301,6 +310,42 @@ class UltronAgent private constructor(private val context: Context) {
         return out
     }
 
+    /**
+     * The no-key brain: a full tool loop on the built-in keyless free lanes (KeylessAi),
+     * so ULTRON chats, researches and runs phone tools with zero API keys.
+     */
+    private suspend fun keylessBrain(text: String, actions: MutableList<String>, onStatus: (String) -> Unit): AgentResult {
+        val messages = JSONArray().put(JSONObject().put("role", "system").put("content", systemPrompt()))
+        recentTurns().forEach { (r, t) ->
+            messages.put(JSONObject().put("role", if (r == "user") "user" else "assistant").put("content", t))
+        }
+        messages.put(JSONObject().put("role", "user").put("content", text))
+        val tools = openAiTools(toolDefs.filter { it.name in freeToolNames })
+        val kind = com.example.v6.ModelRank.kindOf(text.takeLast(400))
+        repeat(8) {
+            val message = com.example.data.ai.KeylessAi.complete(messages, tools, kind = kind)
+            val calls = message.optJSONArray("tool_calls")
+            if (calls == null || calls.length() == 0) {
+                val reply = com.example.data.ai.KeylessAi.textOf(message)
+                if (reply.isBlank()) throw IllegalStateException("empty reply from the free AI lane")
+                return AgentResult(reply, actions, "Free AI (${com.example.data.ai.KeylessAi.lastModelUsed})")
+            }
+            messages.put(JSONObject().put("role", "assistant").put("content", com.example.data.ai.KeylessAi.textOf(message)).put("tool_calls", calls))
+            for (i in 0 until calls.length()) {
+                val call = calls.getJSONObject(i)
+                val function = call.getJSONObject("function")
+                val name = function.optString("name")
+                val result = if (name in freeToolNames) {
+                    val args = runCatching { JSONObject(function.optString("arguments", "{}")) }.getOrDefault(JSONObject())
+                    runTool(name, args, actions, onStatus)
+                } else "That tool is not available to the free brain."
+                messages.put(JSONObject().put("role", "tool").put("tool_call_id", call.optString("id")).put("content", result.take(if (name == "research") 6000 else 3000)))
+            }
+            onStatus("Soch raha hoon…")
+        }
+        return err(IllegalStateException("free AI loop did not finish"))
+    }
+
     private fun online(): Boolean {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
@@ -331,6 +376,9 @@ class UltronAgent private constructor(private val context: Context) {
             - Act, don't explain: use tools to actually do things. Chain tools when needed.
             - You lead a team of AI agents: ask_expert routes to Claude (coding/writing/reasoning),
               a web-checked researcher (facts) or DeepSeek (backup).
+            - deep_agent is ClaudeCore, the built-in Claude-Code-style agent that plans, calls tools
+              (research, notes, weather, news, papers, code), verifies each result and finishes the job —
+              it runs with zero keys. Give it big multi-step tasks; use normal tools for single actions.
             - create_presentation, create_pdf, create_word_document, generate_image, build_app are full pipelines — call them once with rich details.
               photos_to_pdf makes a PDF from attached photos (scan). PDF, Word and PowerPoint files open inside ULTRON itself (open_document opens one by name, or the library).
             - The Boss can attach photos, PDFs, Word and PowerPoint files in the chat; you see the photos and read the files directly.
@@ -399,6 +447,8 @@ class UltronAgent private constructor(private val context: Context) {
             listOf(p("question", "The Boss's exact question with every detail: names, place, year, what he wants to know"))),
         ToolDef("ask_expert", "Delegate a hard task to the best AI agent (Claude for code/writing/reasoning, Gemini+Web for live info, DeepSeek backup). Returns the expert's full answer.",
             listOf(p("task", "Complete task description with all context"), p("kind", "coding | writing | reasoning | research | general"))),
+        ToolDef("deep_agent", "Run ClaudeCore, the built-in Claude-Code-style agent, on a hard multi-step task: it plans, uses real tools (web research, notes, weather, news, papers, code), checks the results and returns the finished work. Works with zero API keys. Use for jobs needing several steps or tools.",
+            listOf(p("task", "The complete task with every detail and constraint"), p("kind", "research | coding | writing | analysis | general", false))),
         ToolDef("create_presentation", "Research, design and open an animated PowerPoint (.pptx).",
             listOf(p("topic", "Topic, audience, details"), pi("slides", "Content slides (default 8)", false),
                 p("style", "futuristic | corporate | vibrant | nature | minimal", false), pb("cover_image", "AI cover image", false))),
@@ -464,6 +514,7 @@ class UltronAgent private constructor(private val context: Context) {
         "build_app" -> "App code kar raha hoon…"
         "run_agency" -> "Agent team ko kaam de raha hoon…"
         "ask_expert" -> "Expert AI agent se kaam karwa raha hoon…"
+        "deep_agent" -> "Deep agent plan banake kaam kar raha hoon…"
         else -> "Kaam kar raha hoon…"
     }
 
@@ -486,6 +537,9 @@ class UltronAgent private constructor(private val context: Context) {
         "open_settings" -> phone.settings(a.optString("target"))
         "research" -> research(a.optString("question"))
         "ask_expert" -> AiProviders.expert(a.optString("task"), a.optString("kind", "general")).let { (who, ans) -> "[$who] $ans" }
+        "deep_agent" -> ClaudeCore.run(a.optString("task"), a.optString("kind", "general")) { name, args ->
+            if (name in ClaudeCore.TOOLS) execute(name, args) else "NOT ALLOWED: $name is not one of ClaudeCore's tools."
+        }
         "create_presentation" -> createPresentation(
             a.optString("topic"), a.optInt("slides", 8).coerceIn(3, 15),
             a.optString("style", "futuristic").ifBlank { "futuristic" }, a.optBoolean("cover_image", true)

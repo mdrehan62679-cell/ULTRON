@@ -124,12 +124,12 @@ fun ConnectDialog(
                 }
             }
             Text(
-                "Paste your keys once. They are saved only on this phone and sent only to the AI services you connect.",
+                "Sab OPTIONAL hai. ULTRON ka built-in free brain bina kisi API key ke chalta hai. Yahan koi key daaloge toh woh brain us se upgrade ho jata hai. Keys sirf is phone par save hoti hain.",
                 style = MaterialTheme.typography.bodySmall,
                 color = SteelBlue
             )
 
-            SectionCard("Google Gemini (required)") {
+            SectionCard("Google Gemini (optional upgrade)") {
                 KeyField("Gemini API key", gemini, showKeys, secret = true) { gemini = it }
                 KeyField("Model (optional)", model, true, secret = false, hint = "Leave empty for default") { model = it }
                 StatusLine(status.geminiOk, status.geminiMessage)
@@ -140,6 +140,18 @@ fun ConnectDialog(
 
             SectionCard("DeepSeek (optional)") {
                 KeyField("DeepSeek API key", deepSeek, showKeys, secret = true) { deepSeek = it }
+                Text(
+                    "Khali chhod bhi sakte hain: bina key ka DeepSeek-style deep research module (free) already on hai.",
+                    style = MaterialTheme.typography.bodySmall, color = SteelBlue
+                )
+            }
+
+            SectionCard("Claude (optional)") {
+                KeyField("Claude API key", claude, showKeys, secret = true) { claude = it }
+                Text(
+                    "ClaudeCore agent (built-in, free) bina key ke bhi chalta hai; key daali toh yeh real Claude ko use karta hai.",
+                    style = MaterialTheme.typography.bodySmall, color = SteelBlue
+                )
             }
 
             SectionCard("Offline mode") {

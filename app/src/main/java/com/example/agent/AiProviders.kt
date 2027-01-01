@@ -281,6 +281,8 @@ object AiProviders {
      * Picks the best available AI for a kind of work.
      * coding/app → Claude › Gemini › DeepSeek; writing/reasoning → Claude › DeepSeek › Gemini;
      * anything live/factual → [GroundedResearch] (real sources only).
+     * With zero keys (or after every key fails) the built-in keyless free brain answers,
+     * so ULTRON never needs an API key to work.
      */
     fun expert(task: String, kind: String, system: String = ""): Pair<String, String> {
         val order = when (kind.lowercase()) {
@@ -303,8 +305,20 @@ object AiProviders {
             }
         }
         appContext?.let { c ->
-            if (com.example.v6.ModelHub.hasAny(c)) return com.example.v6.ModelHub.ask(c, task, system)
+            if (com.example.v6.ModelHub.hasAny(c)) {
+                runCatching { return com.example.v6.ModelHub.ask(c, task, system) }
+            }
         }
-        throw last ?: IllegalStateException("No AI key connected. Add a Gemini or Claude key in Connect.")
+        // Zero keys, or every keyed provider failed: the built-in free brain finishes the job.
+        val keylessKind = when (kind.lowercase()) {
+            "coding", "code", "app" -> "coding"
+            "writing", "reasoning", "math", "analysis" -> "reasoning"
+            else -> "chat"
+        }
+        val free = com.example.data.ai.KeylessAi.ask(task, system, kind = keylessKind)
+        if (free.isNotBlank()) return "Free AI (${com.example.data.ai.KeylessAi.lastModelUsed})" to free
+        throw last ?: IllegalStateException(
+            "Koi AI se connect nahi ho paya (free lane + saare keys). Boss, thodi der baad try kariye."
+        )
     }
 }

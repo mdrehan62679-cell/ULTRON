@@ -3,8 +3,10 @@ package com.example.data.local
 import com.example.BuildConfig
 
 /**
- * Keys currently in use. Keys typed into the app's Connect screen win;
- * keys baked in at build time (.env / GitHub secrets) are the fallback.
+ * Keys currently in use — ALL OPTIONAL now. ULTRON's built-in keyless free brain
+ * (KeylessAi) answers without any of these; a key only upgrades that lane.
+ * Keys typed into the app's Connect screen win; keys baked in at build time
+ * (.env / GitHub secrets) are the fallback.
  */
 object ApiKeys {
     @Volatile var userGemini: String = ""
@@ -28,8 +30,8 @@ object ApiKeys {
     val gemini: String get() = pick(userGemini, "")
     val geminiModel: String get() = userGeminiModel.trim()
     val deepSeek: String get() = pick(userDeepSeek, BuildConfig.DEEPSEEK_API_KEY)
-    /** Paid Claude removed — ULTRON uses free Gemini (+ optional DeepSeek). */
-    val claude: String get() = ""
+    /** Claude (Anthropic API) — fully optional; ClaudeCore uses it automatically when present. */
+    val claude: String get() = pick(userClaude, "")
 
     fun apply(settings: UltronSettings) {
         userGemini = settings.geminiApiKey

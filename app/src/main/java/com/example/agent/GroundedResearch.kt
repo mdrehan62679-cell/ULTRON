@@ -177,12 +177,13 @@ object GroundedResearch {
         return answer.first to "$kept$note\nSources:\n${cited.joinToString("\n")}"
     }
 
-    /** Any connected AI may read the sources. */
+    /** Any connected AI may read the sources — and with no key at all, the built-in free brain does. */
     private fun answerFrom(prompt: String, system: String): Pair<String, String>? {
         val tries = listOf<Pair<String, () -> String?>>(
             "Gemini" to { if (AiProviders.hasGemini()) AiProviders.geminiText(if (system.isBlank()) prompt else "$system\n\n$prompt", fast = false) else null },
             "Claude" to { if (AiProviders.hasClaude()) AiProviders.claudeText(prompt, system) else null },
-            "DeepSeek" to { if (AiProviders.hasDeepSeek()) AiProviders.deepSeekText(prompt, system) else null }
+            "DeepSeek" to { if (AiProviders.hasDeepSeek()) AiProviders.deepSeekText(prompt, system) else null },
+            "Free AI" to { com.example.data.ai.KeylessAi.ask(prompt, system, kind = "reasoning").ifBlank { null } }
         )
         for ((who, ask) in tries) {
             val out = runCatching { ask() }.getOrNull()

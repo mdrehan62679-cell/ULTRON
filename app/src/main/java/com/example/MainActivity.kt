@@ -65,26 +65,19 @@ class MainActivity : ComponentActivity() {
         com.example.data.voice.offline.OfflineVoiceEngine.warmUp(applicationContext)
         setContent {
             UltronTheme {
-                var unlocked by androidx.compose.runtime.remember {
-                    androidx.compose.runtime.mutableStateOf(com.example.license.License.isUnlocked(this))
-                }
-                if (unlocked) {
-                    UltronApp(
-                        viewModel = viewModel,
-                        voice = voice,
-                        startScreen = if (BuildConfig.TEST_HOOKS) intent?.getStringExtra("ultron_screen") else null
-                    )
-                } else {
-                    com.example.license.PaywallScreen(onUnlocked = { unlocked = true })
-                }
+                // ULTRON is free now — no paywall, no unlock code, every feature open to everyone.
+                UltronApp(
+                    viewModel = viewModel,
+                    voice = voice,
+                    startScreen = if (BuildConfig.TEST_HOOKS) intent?.getStringExtra("ultron_screen") else null
+                )
             }
         }
     }
 
     /** Used by the automated emulator run; see the workflow file. */
     private fun runTestHooks() {
-        // Test hooks used by the automated emulator run (owner code is required, so no bypass).
-        intent?.getStringExtra("ultron_test_code")?.let { com.example.license.License.redeem(this, it) }
+        // Test hooks used by the automated emulator run (ULTRON is free — no unlock code involved).
         intent?.getStringExtra("ultron_test_command")?.let { cmd ->
             com.example.agent.AssistantBus.set(
                 com.example.agent.AssistantState(phase = com.example.agent.AssistantPhase.THINKING, heard = cmd, status = "Soch raha hoon…")

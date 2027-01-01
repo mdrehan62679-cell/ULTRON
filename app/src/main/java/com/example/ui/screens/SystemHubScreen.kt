@@ -284,9 +284,10 @@ fun SystemHubScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text("CONNECT AI & VOICE", style = MaterialTheme.typography.labelLarge, color = HoloCyan)
                                     Text(
-                                        if (settings.hasGemini) "Gemini connected" else "Gemini not connected - tap Connect",
+                                        if (settings.hasGemini) "Gemini connected"
+                                        else "Free brain active (no key needed) — tap Connect to add Gemini",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = if (settings.hasGemini) SignalEmerald else SignalAmber
+                                        color = SignalEmerald
                                     )
                                 }
                                 FilledTonalButton(onClick = onOpenConnect) {
@@ -309,13 +310,13 @@ fun SystemHubScreen(
                                 Text("MULTI-AI ROUTER & PROVIDERS", style = MaterialTheme.typography.labelLarge, color = HoloCyan)
                                 ProviderStatusRow(
                                     "Google Gemini",
-                                    if (settings.hasGemini) "ACTIVE • Everyday & Planning" else "NOT CONNECTED (tap Connect above)",
-                                    if (settings.hasGemini) SignalEmerald else SignalAmber
+                                    if (settings.hasGemini) "ACTIVE • Everyday & Planning" else "OPTIONAL • Free brain covers it (no key needed)",
+                                    SignalEmerald
                                 )
                                 ProviderStatusRow(
                                     "DeepSeek Reasoning",
-                                    if (isDeepSeekConfigured) "ACTIVE • Technical Research" else "FALLBACK TO GEMINI (add DeepSeek key in Connect)",
-                                    if (isDeepSeekConfigured) SignalViolet else SignalAmber
+                                    if (isDeepSeekConfigured) "ACTIVE • Technical Research" else "ACTIVE • Free deep-research module (no key needed)",
+                                    if (isDeepSeekConfigured) SignalViolet else SignalEmerald
                                 )
                                 ProviderStatusRow("Live Web Search Engine", "ACTIVE • Real Source Verification", HoloCyan)
 
