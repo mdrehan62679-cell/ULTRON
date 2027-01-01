@@ -83,14 +83,21 @@ jobs:
 
       - name: Publish unit-test failure details
         if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          {
-            echo "### Unit test / compile failure"
-            echo ""
-            echo '```'
-            grep -nE "e: file|error:|FAILED|Caused by|AssertionError|Exception|What went wrong" /tmp/unit.log | head -80 || true
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p /tmp/cilog
+          grep -nE "e: file|error:|FAILED|Caused by|AssertionError|Exception|What went wrong|> Task" /tmp/unit.log | head -120 > /tmp/cilog/errors.txt || true
+          tail -n 200 /tmp/unit.log > /tmp/cilog/tail.txt || true
+          cp /tmp/unit.log /tmp/cilog/full.log || true
+          cd /tmp/cilog
+          git init -q
+          git config user.name "ULTRON CI"
+          git config user.email "ci@users.noreply.github.com"
+          git checkout -q -b ci-logs
+          git add -A
+          git commit -qm "Unit test failure log for ${{ github.sha }}"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" ci-logs
 
       - name: Build APK
         run: gradle --no-daemon assembleDebug -PtestHooks
