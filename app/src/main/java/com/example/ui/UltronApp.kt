@@ -78,7 +78,13 @@ fun UltronApp(viewModel: UltronViewModel, voice: com.example.v6.VoiceController,
 
     // ULTRON is free and keyless: no screen is forced on first launch. "AI Brains" stays one
     // tap away in Settings for status and the offline switch.
-    LaunchedEffect(Unit) { viewModel.greetOnce() }
+    LaunchedEffect(Unit) {
+        viewModel.greetOnce()
+        // The Dynamic Island is ULTRON's one-tap door from any screen — start it when on.
+        if (com.example.agent.DynamicIslandService.enabled(appContext)) {
+            runCatching { com.example.agent.DynamicIslandService.start(appContext) }
+        }
+    }
     var pendingMicForReceptionist by remember { mutableStateOf(false) }
 
     // Runtime permission launchers (Strictly ZERO gallery/media permissions)
@@ -386,6 +392,9 @@ fun UltronApp(viewModel: UltronViewModel, voice: com.example.v6.VoiceController,
                                     if (!isBgServiceActive && !viewModel.deviceController.hasPermission(Manifest.permission.RECORD_AUDIO)) {
                                         genericPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                                     } else viewModel.toggleBackgroundVoiceService(!isBgServiceActive)
+                                },
+                                SettingsRow("Dynamic Island", Icons.Outlined.Palette, checked = com.example.agent.DynamicIslandService.enabled(appContext)) {
+                                    com.example.agent.DynamicIslandService.setEnabled(appContext, it)
                                 },
                                 SettingsRow("Permissions and Privacy", Icons.Outlined.Lock) { settingsPage = "PRIVACY" },
                                 SettingsRow("Memory", Icons.Outlined.Memory) { settingsPage = "MEMORY" },

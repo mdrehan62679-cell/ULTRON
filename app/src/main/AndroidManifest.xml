@@ -10,6 +10,9 @@
     <!-- Android-compliant background foreground voice service & Hinglish alerts -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.READ_SMS" />
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Optional Device Controls & Smart Call Receptionist (strictly ZERO gallery permissions).
@@ -114,6 +117,35 @@
             android:taskAffinity="com.example.ultron.overlay"
             android:theme="@style/Theme.Ultron.Overlay"
             android:windowSoftInputMode="adjustResize" />
+
+        <!-- ULTRON Dynamic Island: floating one-tap access from any screen -->
+        <service
+            android:name=".agent.DynamicIslandService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="persistent_assistant_island_overlay" />
+        </service>
+
+        <service
+            android:name=".agent.IslandTileService"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="ULTRON Island"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" />
+
+        <receiver
+            android:name=".agent.RoutineReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".agent.IslandBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <activity
             android:name=".agent.MiniAppActivity"

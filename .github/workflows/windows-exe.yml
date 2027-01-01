@@ -1,0 +1,73 @@
+name: Build ULTRON Windows EXEs
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  build-exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install PyInstaller
+        run: python -m pip install --upgrade pip pyinstaller
+
+      - name: Build ULTRON-Laptop.exe (phone<->laptop agent)
+        run: python -m PyInstaller --onefile --name ULTRON-Laptop --console laptop-agent/ultron_agent.py
+
+      - name: Build ULTRON-Island.exe (floating island assistant)
+        run: python -m PyInstaller --onefile --name ULTRON-Island --console laptop-agent/ultron_island.py
+
+      - name: Collect EXEs
+        run: |
+          mkdir out
+          Copy-Item dist\ULTRON-Laptop.exe out\
+          Copy-Item dist\ULTRON-Island.exe out\
+          Copy-Item laptop-agent\install-windows.bat out\
+          Copy-Item laptop-agent\build-exe.bat out\
+          Copy-Item laptop-agent\README.md out\
+
+      - name: Upload EXEs artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ULTRON-Windows-EXEs
+          path: out
+          if-no-files-found: error
+          retention-days: 30
+
+  release-exe:
+    needs: build-exe
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ULTRON-Windows-EXEs
+
+      - name: Zip EXEs for release
+        run: zip -r ULTRON-Windows-EXEs.zip ULTRON-Laptop.exe ULTRON-Island.exe install-windows.bat build-exe.bat README.md
+
+      - name: Publish EXEs to latest release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-windows-${{ github.run_number }}
+          name: ULTRON Windows EXEs ${{ github.run_number }}
+          make_latest: false
+          files: |
+            ULTRON-Laptop.exe
+            ULTRON-Island.exe
+            ULTRON-Windows-EXEs.zip
+          body: |
+            **ULTRON-Laptop.exe** — phone ka laptop agent (V6 Hub > Laptop mein address+token daalo).
+            **ULTRON-Island.exe** — laptop par floating Dynamic Island: ek click → ULTRON chat bar (free, keyless) + voice.
+            Dono seedha double-click chalte hain — Python ki zaroorat nahi.

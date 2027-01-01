@@ -285,4 +285,103 @@ class PhoneActions(private val context: Context) {
             )
         )
     }
+
+    // ---------------- call log & SMS memory (personal-assistant context) ----------------
+
+    private fun granted(permission: String): Boolean =
+        androidx.core.content.ContextCompat.checkSelfPermission(context, permission) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    private fun contactName(context: Context, number: String): String? = runCatching {
+        val uri = android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI
+        context.contentResolver.query(
+            uri, arrayOf(android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME),
+            "${android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER} LIKE ?", arrayOf("%$number"), null
+        )?.use { if (it.moveToFirst()) it.getString(0) else null }
+    }.getOrNull()
+
+    /** Privacy-first device awareness: time, ringer, DND, media, battery/thermal — screen content kabhi nahi padhte. */
+    fun screenState(): String {
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val ringer = when (audio.ringerMode) {
+            AudioManager.RINGER_MODE_SILENT -> "silent"
+            AudioManager.RINGER_MODE_VIBRATE -> "vibrate"
+            else -> "normal"
+        }
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        val dnd = if (nm.currentInterruptionFilter >= android.app.NotificationManager.INTERRUPTION_FILTER_PRIORITY) "on" else "off"
+        val live = com.example.power.MotoTuning.live(context)
+        val now = java.text.SimpleDateFormat("EEE d MMM, h:mm a", java.util.Locale.getDefault()).format(java.util.Date())
+        return buildString {
+            appendLine("Time: $now")
+            appendLine("Ringer: $ringer | Do Not Disturb: $dnd")
+            appendLine("Media playing: ${if (audio.isMusicActive) "yes" else "no"}")
+            appendLine("Battery: ${live.batteryPercent}%${if (live.charging) " (charging)" else ""} | ${live.tempC}C | profile: ${live.profile.label}")
+            append("Device state se aage (screen ka text/notifications ka content) privacy ke liye nahi padha jaata.")
+        }
+    }
+
+    /** Last N calls with names, direction and duration — personal memory for "kal kisne call kiya tha?". */
+    fun recentCalls(count: Int = 6): String {
+        if (!granted(Manifest.permission.READ_CALL_LOG)) {
+            return "Boss, call log padhne ke liye Phone > Permissions mein Calls aur SMS allow kariye (Settings se)."
+        }
+        return runCatching {
+            val rows = mutableListOf<String>()
+            context.contentResolver.query(
+                android.provider.CallLog.Calls.CONTENT_URI,
+                arrayOf(
+                    android.provider.CallLog.Calls.CACHED_NAME, android.provider.CallLog.Calls.NUMBER,
+                    android.provider.CallLog.Calls.TYPE, android.provider.CallLog.Calls.DATE,
+                    android.provider.CallLog.Calls.DURATION
+                ), null, null,
+                android.provider.CallLog.Calls.DATE + " DESC"
+            )?.use { c ->
+                var n = 0
+                while (c.moveToNext() && n < count.coerceIn(1, 20)) {
+                    val name = c.getString(0)?.takeIf { it.isNotBlank() }
+                        ?: contactName(context, c.getString(1).orEmpty()) ?: c.getString(1)
+                    val type = when (c.getInt(2)) {
+                        android.provider.CallLog.Calls.OUTGOING_TYPE -> "outgoing"
+                        android.provider.CallLog.Calls.INCOMING_TYPE -> "incoming"
+                        android.provider.CallLog.Calls.MISSED_TYPE -> "missed"
+                        else -> "call"
+                    }
+                    val dur = c.getLong(4)
+                    val when2 = java.text.SimpleDateFormat("d MMM, h:mm a", java.util.Locale.ENGLISH).format(java.util.Date(c.getLong(3)))
+                    rows += "• $name — $type, $when2${if (dur > 0) ", ${dur / 60}m${dur % 60}s" else ""}"
+                    n++
+                }
+            }
+            if (rows.isEmpty()) "Boss, call log khali hai." else "Recent calls:\n" + rows.joinToString("\n")
+        }.getOrElse { "Boss, call log nahi padh paya: ${it.message?.take(60)}" }
+    }
+
+    /** Last N SMS messages — only read, never send without the Boss asking. */
+    fun recentSms(count: Int = 6): String {
+        if (!granted(Manifest.permission.READ_SMS)) {
+            return "Boss, SMS padhne ke liye Phone > Permissions mein SMS allow kariye."
+        }
+        return runCatching {
+            val rows = mutableListOf<String>()
+            context.contentResolver.query(
+                android.provider.Telephony.Sms.CONTENT_URI,
+                arrayOf(android.provider.Telephony.Sms.ADDRESS, android.provider.Telephony.Sms.BODY,
+                    android.provider.Telephony.Sms.DATE, android.provider.Telephony.Sms.TYPE),
+                null, null, android.provider.Telephony.Sms.DATE + " DESC"
+            )?.use { c ->
+                var n = 0
+                while (c.moveToNext() && n < count.coerceIn(1, 20)) {
+                    val addr = c.getString(0)?.takeIf { it.isNotBlank() }
+                        ?: contactName(context, c.getString(0).orEmpty()) ?: "unknown"
+                    val dir = if (c.getInt(3) == android.provider.Telephony.Sms.MESSAGE_TYPE_SENT) "→ sent" else "← received"
+                    val when2 = java.text.SimpleDateFormat("d MMM, h:mm a", java.util.Locale.ENGLISH).format(java.util.Date(c.getLong(2)))
+                    rows += "• $addr $dir, $when2: ${c.getString(1)?.take(120)}"
+                    n++
+                }
+            }
+            if (rows.isEmpty()) "Boss, SMS inbox khali hai." else "Recent SMS:\n" + rows.joinToString("\n")
+        }.getOrElse { "Boss, SMS nahi padh paya: ${it.message?.take(60)}" }
+    }
+
 }

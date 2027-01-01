@@ -20,6 +20,7 @@ import okhttp3.Request
 import android.util.Log
 import com.example.data.local.BrainMode
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -218,7 +219,8 @@ class UltronAgent private constructor(private val context: Context) {
         "laptop_run", "set_reminder", "list_reminders", "vault_search", "vault_add", "chat_history", "resume_task",
         "paper_search", "research", "run_code", "save_capsule", "load_capsule", "notification_summary",
         "deep_agent", "create_video", "video_from_photos", "create_zoom_presentation", "connect_app",
-        "simulation_screenshots"
+        "simulation_screenshots", "set_routine", "list_routines", "remove_routine", "recent_calls",
+        "recent_sms", "morning_brief", "screen_state"
     )
 
     /**
@@ -258,16 +260,9 @@ class UltronAgent private constructor(private val context: Context) {
                     return AgentResult(reply, actions, "${model.provider.label} ${model.id}")
                 }
                 messages.put(JSONObject().put("role", "assistant").put("content", ModelHub.textOf(message)).put("tool_calls", calls))
-                for (i in 0 until calls.length()) {
-                    val call = calls.getJSONObject(i)
-                    val function = call.getJSONObject("function")
-                    val name = function.optString("name")
-                    val result = if (name in freeToolNames) {
-                        val args = runCatching { JSONObject(function.optString("arguments", "{}")) }.getOrDefault(JSONObject())
-                        runTool(name, args, actions, onStatus)
-                    } else "That tool is not available to backup models."
-                    messages.put(JSONObject().put("role", "tool").put("tool_call_id", call.optString("id")).put("content", result.take(if (name == "research") 6000 else 3000)))
-                }
+                // Parallel tool execution: allowed non-guarded tools saath mein chalte hain.
+                val results = runToolCalls(calls, actions, onStatus, freeToolNames) { if (it == "research") 6000 else 3000 }
+                for (i in 0 until results.length()) messages.put(results.getJSONObject(i))
             }
         }
         return err(last)
@@ -293,6 +288,53 @@ class UltronAgent private constructor(private val context: Context) {
     }
 
     /**
+     * Runs the tool calls of one assistant message. Independent calls run in parallel
+     * (coroutines), guarded/dependent ones stay sequential in order. Real multi-tool speed.
+     */
+    private suspend fun runToolCalls(
+        calls: org.json.JSONArray,
+        actions: MutableList<String>,
+        onStatus: (String) -> Unit,
+        allowed: Set<String>,
+        toolResultLimit: (String) -> Int
+    ): JSONArray {
+        val results = JSONArray()
+        data class Job(val index: Int, val id: String, val name: String, val args: JSONObject)
+
+        val parsed = (0 until calls.length()).mapNotNull { i ->
+            val call = calls.optJSONObject(i) ?: return@mapNotNull null
+            val fn = call.optJSONObject("function") ?: return@mapNotNull null
+            Job(i, call.optString("id"), fn.optString("name"),
+                runCatching { JSONObject(fn.optString("arguments", "{}")) }.getOrDefault(JSONObject()))
+        }.sortedBy { it.index }
+
+        val parallel = parsed.filter { it.name in allowed && it.name !in guardedTools }
+        val sequential = parsed.filter { it.name !in allowed || it.name in guardedTools }
+        val outputs = java.util.concurrent.ConcurrentHashMap<Int, Pair<String, String>>() // index -> (id, result)
+
+        if (parallel.size > 1) {
+            val done = kotlinx.coroutines.coroutineScope {
+                parallel.map { job -> async { job to runTool(job.name, job.args, actions, onStatus) } }
+                    .map { it.await() }
+            }
+            done.forEach { (job, r) -> outputs[job.index] = job.id to r.take(toolResultLimit(job.name)) }
+        } else parallel.forEach { job ->
+            outputs[job.index] = job.id to runTool(job.name, job.args, actions, onStatus).take(toolResultLimit(job.name))
+        }
+        sequential.forEach { job ->
+            val result = if (job.name in allowed) runTool(job.name, job.args, actions, onStatus)
+            else "That tool is not available to this brain."
+            outputs[job.index] = job.id to result.take(toolResultLimit(job.name))
+        }
+
+        parsed.forEach { job ->
+            val (id, r) = outputs[job.index] ?: (job.id to "no result")
+            results.put(JSONObject().put("role", "tool").put("tool_call_id", id).put("content", r))
+        }
+        return results
+    }
+
+    /**
      * The no-key brain: a full tool loop on the built-in keyless free lanes (KeylessAi),
      * so ULTRON chats, researches and runs phone tools with zero API keys.
      */
@@ -313,16 +355,8 @@ class UltronAgent private constructor(private val context: Context) {
                 return AgentResult(reply, actions, "Free AI (${com.example.data.ai.KeylessAi.lastModelUsed})")
             }
             messages.put(JSONObject().put("role", "assistant").put("content", com.example.data.ai.KeylessAi.textOf(message)).put("tool_calls", calls))
-            for (i in 0 until calls.length()) {
-                val call = calls.getJSONObject(i)
-                val function = call.getJSONObject("function")
-                val name = function.optString("name")
-                val result = if (name in freeToolNames) {
-                    val args = runCatching { JSONObject(function.optString("arguments", "{}")) }.getOrDefault(JSONObject())
-                    runTool(name, args, actions, onStatus)
-                } else "That tool is not available to the free brain."
-                messages.put(JSONObject().put("role", "tool").put("tool_call_id", call.optString("id")).put("content", result.take(if (name == "research") 6000 else 3000)))
-            }
+            runToolCalls(calls, actions, onStatus, freeToolNames) { if (it == "research") 6000 else 3000 }
+                .let { results -> for (i in 0 until results.length()) messages.put(results.getJSONObject(i)) }
             onStatus("Soch raha hoon…")
         }
         return err(IllegalStateException("free AI loop did not finish"))
@@ -363,6 +397,10 @@ class UltronAgent private constructor(private val context: Context) {
               Everything runs keyless — no API keys exist in ULTRON. Give deep_agent big multi-step
               tasks; use normal tools for single actions.
             - create_presentation, create_pdf, create_word_document, generate_image, build_app are full pipelines — call them once with rich details.
+            - set_routine/list_routines automate the Boss's day ("roz subah 7 baje briefing sunao") — ULTRON fires
+              them itself and notifies. recent_calls / recent_sms give personal context (calls, messages); morning_brief
+              builds the proactive plan on demand; screen_state tells what is happening on the device
+              right now (time, ringer, DND, media, battery) without reading screen content.
             - create_video makes a real MP4 (storyboard → keyless AI scene images → phone-encoded video);
               video_from_photos edits attached photos into a video (order + seconds); create_zoom_presentation makes a
               Prezi-style zooming deck; connect_app opens/shares into the Boss's apps (WhatsApp, Instagram, Telegram…);
@@ -468,6 +506,16 @@ class UltronAgent private constructor(private val context: Context) {
         ToolDef("connect_app", "Open one of the connected apps (WhatsApp, Instagram, Telegram, YouTube, Gmail, Maps, Spotify, Paytm, PhonePe, Zomato, LinkedIn and more) or share text straight into its composer. Keyless.",
             listOf(p("name", "App name"), p("text", "Text to share into the app's composer; empty = just open the app", false))),
         ToolDef("simulation_screenshots", "Open the latest saved virtual-simulation screenshot (the 📷 button in the Simulation Lab saves them).", emptyList()),
+        ToolDef("set_routine", "Create a daily routine: ULTRON runs an instruction automatically every day at the set time (weekdays-only optional) and notifies the result.",
+            listOf(pi("hour", "0-23"), pi("minute", "0-59"), p("instruction", "What ULTRON should do/say at that time"), pb("weekdays_only", "Skip weekends", false))),
+        ToolDef("list_routines", "Show all saved routines.", emptyList()),
+        ToolDef("remove_routine", "Delete a routine by its number from list_routines.", listOf(pi("id", "Routine id"))),
+        ToolDef("recent_calls", "Read the recent call log with names, direction and duration — personal memory ('kal kisne call kiya tha?').",
+            listOf(pi("count", "How many calls (1-20)", false))),
+        ToolDef("recent_sms", "Read recent SMS messages (read-only).",
+            listOf(pi("count", "How many messages (1-20)", false))),
+        ToolDef("morning_brief", "Build the proactive morning briefing right now: weather + news + reminders + memories turned into a short plan.", emptyList()),
+        ToolDef("screen_state", "Privacy-first device awareness: time, ringer, Do-Not-Disturb, media playing, battery/thermal and power profile right now. Does not read screen content.", emptyList()),
         ToolDef("build_app", "Write a complete working mini app/game/tool and launch it on the phone.", listOf(p("idea", "What the app should do"))),
         ToolDef("open_simulation", "Open a built-in offline simulation: projectile, pendulum, circuit (Ohm's law, series/parallel), rc (capacitor charging), logic (gates), wave (interference), orbit, ev (advanced electric vehicle project simulator: range, battery, motor, pack sizing). Empty = menu. For any other simulation use build_app.",
             listOf(p("name", "Simulation id from the list", false))),
@@ -514,6 +562,11 @@ class UltronAgent private constructor(private val context: Context) {
         "create_zoom_presentation" -> "Zoom deck design kar raha hoon…"
         "connect_app" -> "App connector chala raha hoon…"
         "simulation_screenshots" -> "Simulation screenshot khol raha hoon…"
+        "set_routine" -> "Routine set kar raha hoon…"
+        "recent_calls" -> "Call log dekh raha hoon…"
+        "recent_sms" -> "SMS padh raha hoon…"
+        "morning_brief" -> "Aaj ka plan bana raha hoon…"
+        "screen_state" -> "Device ka current state dekh raha hoon…"
         "research" -> "Web par research kar raha hoon…"
         "build_app" -> "App code kar raha hoon…"
         "run_agency" -> "Agent team ko kaam de raha hoon…"
@@ -568,6 +621,13 @@ class UltronAgent private constructor(private val context: Context) {
             else AppConnectors.open(context, a.optString("name"))
         }
         "simulation_screenshots" -> SimulatorJournal.openLatest(context)
+        "set_routine" -> RoutineStore.add(context, a.optInt("hour", 7), a.optInt("minute", 0), a.optString("instruction"), a.optBoolean("weekdays_only", false))
+        "list_routines" -> RoutineStore.describe(context)
+        "remove_routine" -> RoutineStore.remove(context, a.optInt("id"))
+        "recent_calls" -> phone.recentCalls(a.optInt("count", 6))
+        "recent_sms" -> phone.recentSms(a.optInt("count", 6))
+        "morning_brief" -> MorningBrain.daily(context)
+        "screen_state" -> phone.screenState()
         "build_app" -> buildApp(a.optString("idea"))
         "open_simulation" -> SimLabActivity.open(context, a.optString("name"))
         "run_ev_simulation" -> EvSimRunner.run(context, a.optString("vehicle"), a.optString("cycle", "city"), a.optString("changes"))

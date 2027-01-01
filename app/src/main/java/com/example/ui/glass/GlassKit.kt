@@ -44,16 +44,28 @@ val Lavender = Color(0xFFBDB4FF)
 val Ice = Color(0xFF9CCBFF)
 val Online = Color(0xFF2EE66B)
 
-val PanelShape = RoundedCornerShape(24.dp)
+val PanelShape = RoundedCornerShape(28.dp)
 
-/** Frosted glass without a blur pass: a light-to-clear fill and a thin lit edge (cheap on battery). */
+/**
+ * iOS-style frosted glass: a soft translucent fill (three-stop, top-lit like Apple's
+ * material), a hairline light edge, and an optional inner sheen. Cheap: no blur pass,
+ * so it stays smooth on every phone.
+ */
 fun Modifier.glass(shape: Shape = PanelShape, strong: Boolean = false): Modifier = this
     .clip(shape)
     .background(
-        if (strong) Brush.linearGradient(listOf(Color(0xF2262438), Color(0xF2141322), Color(0xF21B1A30)))
-        else Brush.linearGradient(listOf(Color(0x26FFFFFF), Color(0x0DFFFFFF), Color(0x1F9C8CFF)))
+        if (strong) Brush.verticalGradient(listOf(Color(0xE9243348), Color(0xE3141624), Color(0xE61B2238)))
+        else Brush.verticalGradient(listOf(Color(0x2EFFFFFF), Color(0x14FFFFFF), Color(0x24B9AFFF)))
     )
-    .border(1.dp, Brush.linearGradient(listOf(Color(0x80FFFFFF), Color(0x1AFFFFFF), Color(0x738FB0FF))), shape)
+    .border(1.dp, Brush.verticalGradient(listOf(Color(0x99FFFFFF), Color(0x24FFFFFF), Color(0x668FB0FF))), shape)
+
+/** Extra frosted layer: adds a top sheen line, like the iOS Dynamic Island highlight. */
+fun Modifier.frostedSheen(): Modifier = this.drawBehind {
+    drawLine(
+        Brush.horizontalGradient(listOf(Color(0x66FFFFFF), Color(0x10FFFFFF), Color(0x66FFFFFF))),
+        Offset(size.width * 0.12f, 2f), Offset(size.width * 0.88f, 2f), Stroke(width = 2f).width
+    )
+}
 
 /** A dark round button with a glowing blue rim, like the microphone in the design. */
 fun Modifier.neonRing(): Modifier = this

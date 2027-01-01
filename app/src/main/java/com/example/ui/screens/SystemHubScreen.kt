@@ -75,6 +75,7 @@ import com.example.ui.theme.SignalAmber
 import com.example.ui.theme.SignalCritical
 import com.example.ui.theme.SignalEmerald
 import com.example.ui.theme.SignalEmeraldContainer
+import com.example.ui.theme.SteelBlue
 import com.example.ui.theme.SignalViolet
 
 private enum class SystemSubTab(val label: String) {
@@ -321,6 +322,46 @@ fun SystemHubScreen(
                                 SettingToggleRow("Route Research to DeepSeek", settings.preferDeepSeekForResearch, onSetPreferDeepSeek)
                                 SettingToggleRow("Live Web Research & Citations", settings.enableWebSearch, onSetEnableWebSearch)
                                 SettingToggleRow("Auto-Learn Personal Memories", settings.autoLearnMemories, onSetAutoLearn)
+                            }
+                        }
+                    }
+}
+
+                    // LIVE device card: real-time battery/thermal for the Boss's phone
+                    item {
+ GlassFold("Device Live") {
+                        val appContext = androidx.compose.ui.platform.LocalContext.current
+                        val live = androidx.compose.runtime.produceState(
+                            initialValue = com.example.power.MotoTuning.live(appContext),
+                            producer = {
+                                while (true) {
+                                    value = com.example.power.MotoTuning.live(appContext)
+                                    kotlinx.coroutines.delay(5000)
+                                }
+                            }
+                        )
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                            border = null,
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("DEVICE LIVE • " + com.example.power.MotoTuning.deviceLabel(), style = MaterialTheme.typography.labelLarge, color = HoloCyan)
+                                Text(
+                                    "${live.batteryPercent}%  ${if (live.charging) "• charging" else "• battery"}  •  ${live.tempC}°C",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = SignalEmerald
+                                )
+                                Text(
+                                    "Thermal: ${live.thermalHint} • Profile: ${live.profile.label}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = SteelBlue
+                                )
+                                Text(
+                                    "Live updates har 5 second mein refresh hote hain — ULTRON apne battery/voice profiles isi data se tune karta hai.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = SteelBlue
+                                )
                             }
                         }
                     }

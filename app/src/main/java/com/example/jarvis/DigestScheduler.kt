@@ -36,11 +36,18 @@ class DigestReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED) { DigestScheduler.schedule(app); return }
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+            DigestScheduler.schedule(app)
+            // Routines bhi reboot ke baad wapas schedule ho jaayein.
+            runCatching { com.example.agent.RoutineStore.scheduleAll(app) }
+            return
+        }
         val pr = goAsync()
         Thread {
             try {
-                val text = FreeTools.digest(app)
+                // Proactive morning brain: plain digest + memories + reminders → "aaj ka plan".
+                val text = runCatching { com.example.agent.MorningBrain.daily(app) }
+                    .getOrElse { FreeTools.digest(app) }
                 notify(app, text)
                 speak(app, text)
             } catch (_: Throwable) {
@@ -62,7 +69,10 @@ class DigestReceiver : BroadcastReceiver() {
                 4243,
                 NotificationCompat.Builder(c, "ultron_digest").setSmallIcon(android.R.drawable.ic_dialog_info)
                     .setContentTitle("ULTRON — Morning Briefing").setContentText(text.take(80))
-                    .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setContentIntent(open).setAutoCancel(true).build()
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                    .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                    .setContentIntent(open).setAutoCancel(true).build()
             )
         }
     }

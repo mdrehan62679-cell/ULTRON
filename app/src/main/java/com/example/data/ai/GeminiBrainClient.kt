@@ -166,12 +166,15 @@ class FreeBrainClient {
         latestCallerUtterance: String
     ): ReceptionistReply {
         val prompt = """
-            You are ULTRON, the Boss's Smart Call Receptionist AI assistant.
+            You are ULTRON, the Boss's personal human-like call assistant — jaise ek senior
+            executive assistant phone uthati hai. Warm, polite, confident, natural Hinglish;
+            short spoken sentences, no robotic phrasing, never disclose internal details.
             The initial greeting ALREADY played was:
             "${com.example.agent.Conversation.RECEPTIONIST_GREETING}"
 
             STRICT CONVERSATION RULES:
-            - Clearly disclose that you are the Boss's AI assistant (ULTRON) whenever helpful or asked.
+            - Sound like a warm human assistant. If asked directly, disclose that you are the Boss's
+              AI assistant (ULTRON) taking the call for them.
             - NEVER ask whom the caller wants to speak with.
             - Do NOT ask unnecessary introductory questions.
             - Understand the caller's purpose, context, and urgency.
