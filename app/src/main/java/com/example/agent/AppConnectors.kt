@@ -75,11 +75,13 @@ object AppConnectors {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
         }.getOrDefault(false) }
         if (deep == true) return "Boss, ${c.name} khol diya."
-        val app = c.appPackage?.let { p -> runCatching {
-            context.packageManager.getLaunchIntentForPackage(p)?.let {
-                context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
-            } ?: false
-        }.getOrDefault(false) }
+        val app: Boolean = c.appPackage?.let { p ->
+            runCatching {
+                context.packageManager.getLaunchIntentForPackage(p)?.let {
+                    context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
+                } ?: false
+            }.getOrDefault(false)
+        } ?: false
         if (app) return "Boss, ${c.name} khol diya."
         val web = runCatching {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(c.webFallback)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true

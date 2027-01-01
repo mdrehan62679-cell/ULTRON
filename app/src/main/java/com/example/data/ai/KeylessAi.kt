@@ -179,7 +179,7 @@ object KeylessAi {
                     val (code, raw) = postLane(lane, path, body)
                     if (code in 200..299) {
                         val message = messageOf(raw)
-                        if (usable(message)) {
+                        if (message != null && usable(message)) {
                             lastModelUsed = "${lane.name}/$model"
                             return message
                         }
@@ -200,7 +200,7 @@ object KeylessAi {
                             val (code2, raw2) = postLane(lane, path, bare)
                             if (code2 in 200..299) {
                                 val message = messageOf(raw2)
-                                if (usable(message)) {
+                                if (message != null && usable(message)) {
                                     lastModelUsed = "${lane.name}/$model"
                                     return message
                                 }

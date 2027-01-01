@@ -134,7 +134,7 @@ object VideoBuilder {
                     if (!sawInputEos) {
                         val idx = encoder.dequeueInputBuffer(10_000)
                         if (idx >= 0) {
-                            val input = encoder.getInputImage(idx)
+                            val input = encoder.getInputImage(idx) ?: continue
                             fillYuv(input, bmp)
                             val pts = frameIndex * 1_000_000L / FPS
                             val eos = frameIndex >= totalFrames - 1
@@ -146,15 +146,15 @@ object VideoBuilder {
                             onProgress?.invoke(frameIndex, totalFrames)
                         }
                     }
-                    drain(encoder, muxer, bufferInfo) { formatChanged, info, buffer, sampleIndex ->
-                        if (formatChanged && track < 0 && !muxerStarted) {
+                    if (drain(encoder, muxer, bufferInfo) { f, i, b, _ ->
+                        if (f && track < 0 && !muxerStarted) {
                             track = muxer.addTrack(encoder.outputFormat)
                             muxer.start()
                             muxerStarted = true
-                        } else if (info.size > 0 && track >= 0 && muxerStarted) {
-                            muxer.writeSampleData(track, buffer, info)
+                        } else if (i.size > 0 && track >= 0 && muxerStarted) {
+                            muxer.writeSampleData(track, b, i)
                         }
-                    }
+                    }) sawOutputEos = true
                     if (sawOutputEos) return
                 }
             }
@@ -185,15 +185,15 @@ object VideoBuilder {
             }
             // Drain the tail after EOS input.
             while (!sawOutputEos) {
-                drain(encoder, muxer, bufferInfo) { formatChanged, info, buffer, _ ->
-                    if (formatChanged && track < 0 && !muxerStarted) {
+                if (drain(encoder, muxer, bufferInfo) { f, i, b, _ ->
+                    if (f && track < 0 && !muxerStarted) {
                         track = muxer.addTrack(encoder.outputFormat)
                         muxer.start()
                         muxerStarted = true
-                    } else if (info.size > 0 && track >= 0 && muxerStarted) {
-                        muxer.writeSampleData(track, buffer, info)
+                    } else if (i.size > 0 && track >= 0 && muxerStarted) {
+                        muxer.writeSampleData(track, b, i)
                     }
-                }
+                }) sawOutputEos = true
             }
             return out.length() > 50_000 && muxerStarted
         } finally {
@@ -205,22 +205,23 @@ object VideoBuilder {
         }
     }
 
+    /** Drains the encoder; returns true when the end-of-stream output has been seen. */
     private fun drain(
         encoder: MediaCodec,
         muxer: MediaMuxer,
         info: MediaCodec.BufferInfo,
         onOutput: (formatChanged: Boolean, MediaCodec.BufferInfo, java.nio.ByteBuffer, Int) -> Unit
-    ) {
+    ): Boolean {
         while (true) {
             val idx = encoder.dequeueOutputBuffer(info, 10_000)
             when {
                 idx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> onOutput(true, info, java.nio.ByteBuffer.allocate(0), -1)
-                idx == MediaCodec.INFO_TRY_AGAIN_LATER -> return
+                idx == MediaCodec.INFO_TRY_AGAIN_LATER -> return false
                 idx >= 0 -> {
-                    val buffer = encoder.getOutputBuffer(idx) ?: continue
+                    val buffer = encoder.getOutputBuffer(idx) ?: return false
                     onOutput(false, info, buffer, idx)
                     encoder.releaseOutputBuffer(idx, false)
-                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) { sawOutputEos = true; return }
+                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) return true
                 }
             }
         }
