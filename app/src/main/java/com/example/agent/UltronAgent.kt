@@ -72,7 +72,7 @@ class UltronAgent private constructor(private val context: Context) {
         "search_notes", "vault_search", "paper_search", "chat_history", "notification_summary", "read_image_text",
         "open_document", "ask_expert", "resume_task"
     )
-    private val guardedTools = setOf("make_call", "n8n_trigger", "agency_approve", "remember_fact", "forget_fact")
+    private val guardedTools = setOf("make_call", "n8n_trigger", "agency_approve", "remember_fact", "forget_fact", "connect_app")
     private val createdFiles: MutableList<CreatedFile> = java.util.Collections.synchronizedList(mutableListOf())
     @Volatile private var currentAttachments: List<ChatAttachment> = emptyList()
 
@@ -217,7 +217,8 @@ class UltronAgent private constructor(private val context: Context) {
         "remember_fact", "weather", "news", "search_notes", "save_note", "browser_open", "browser_click", "browser_type",
         "laptop_run", "set_reminder", "list_reminders", "vault_search", "vault_add", "chat_history", "resume_task",
         "paper_search", "research", "run_code", "save_capsule", "load_capsule", "notification_summary",
-        "deep_agent"
+        "deep_agent", "create_video", "video_from_photos", "create_zoom_presentation", "connect_app",
+        "simulation_screenshots"
     )
 
     /**
@@ -362,6 +363,10 @@ class UltronAgent private constructor(private val context: Context) {
               Everything runs keyless — no API keys exist in ULTRON. Give deep_agent big multi-step
               tasks; use normal tools for single actions.
             - create_presentation, create_pdf, create_word_document, generate_image, build_app are full pipelines — call them once with rich details.
+            - create_video makes a real MP4 (storyboard → keyless AI scene images → phone-encoded video);
+              video_from_photos edits attached photos into a video (order + seconds); create_zoom_presentation makes a
+              Prezi-style zooming deck; connect_app opens/shares into the Boss's apps (WhatsApp, Instagram, Telegram…);
+              simulation_screenshots opens the latest virtual-simulation screenshot.
               photos_to_pdf makes a PDF from attached photos (scan). PDF, Word and PowerPoint files open inside ULTRON itself (open_document opens one by name, or the library).
             - The Boss can attach photos, PDFs, Word and PowerPoint files in the chat; you see the photos and read the files directly.
               To turn an attachment into a new PDF/Word/PPT, call create_pdf / create_word_document with use_attached_files=true
@@ -405,6 +410,7 @@ class UltronAgent private constructor(private val context: Context) {
     private fun p(n: String, d: String, req: Boolean = true) = ToolParam(n, "string", d, req)
     private fun pi(n: String, d: String, req: Boolean = true) = ToolParam(n, "integer", d, req)
     private fun pb(n: String, d: String, req: Boolean = true) = ToolParam(n, "boolean", d, req)
+    private fun pf(n: String, d: String, req: Boolean = true) = ToolParam(n, "number", d, req)
 
     private val toolDefs: List<ToolDef> get() = baseToolDefs + V6Tools.defs
 
@@ -451,6 +457,17 @@ class UltronAgent private constructor(private val context: Context) {
         ToolDef("open_document", "Open a PDF, Word or PowerPoint document inside ULTRON. Empty name opens the documents library.",
             listOf(p("name", "Part of the file name; empty = open the library", false))),
         ToolDef("generate_image", "Generate an AI image and save it to the gallery.", listOf(p("prompt", "Detailed description"))),
+        ToolDef("create_video", "Generate a real MP4 video, free and keyless: the brain writes the storyboard, keyless AI generates each scene image, and the phone renders an H.264 video with a title card, captions and crossfades. Opens in the video player.",
+            listOf(p("topic", "What the video is about"), pi("scenes", "Number of scenes (3-8, default 5)", false),
+                p("style", "Visual style, e.g. cinematic | anime | realistic | colorful", false))),
+        ToolDef("video_from_photos", "Turn the photos attached in this chat into a real MP4 video (slideshow with title card), choosing the order and duration — keyless, on-device editing.",
+            listOf(p("title", "Title card text"), pf("seconds_per_photo", "Seconds each photo stays on screen (1-5, default 2.5)", false),
+                p("order", "Comma-separated parts of photo file names in the wanted order", false))),
+        ToolDef("create_zoom_presentation", "Build a Prezi-style zooming presentation (Zoom Deck): the brain designs the outline and ULTRON renders a deck that flies and zooms between topics, with an optional AI cover image. Opens inside ULTRON.",
+            listOf(p("topic", "Topic, audience, tone"), pi("nodes", "Zoom topics (3-8, default 6)", false), pb("cover_image", "AI cover background", false))),
+        ToolDef("connect_app", "Open one of the connected apps (WhatsApp, Instagram, Telegram, YouTube, Gmail, Maps, Spotify, Paytm, PhonePe, Zomato, LinkedIn and more) or share text straight into its composer. Keyless.",
+            listOf(p("name", "App name"), p("text", "Text to share into the app's composer; empty = just open the app", false))),
+        ToolDef("simulation_screenshots", "Open the latest saved virtual-simulation screenshot (the 📷 button in the Simulation Lab saves them).", emptyList()),
         ToolDef("build_app", "Write a complete working mini app/game/tool and launch it on the phone.", listOf(p("idea", "What the app should do"))),
         ToolDef("open_simulation", "Open a built-in offline simulation: projectile, pendulum, circuit (Ohm's law, series/parallel), rc (capacitor charging), logic (gates), wave (interference), orbit, ev (advanced electric vehicle project simulator: range, battery, motor, pack sizing). Empty = menu. For any other simulation use build_app.",
             listOf(p("name", "Simulation id from the list", false))),
@@ -492,6 +509,11 @@ class UltronAgent private constructor(private val context: Context) {
         "photos_to_pdf" -> "Photos se PDF bana raha hoon…"
         "create_word_document" -> "Word document bana raha hoon…"
         "generate_image" -> "Image bana raha hoon…"
+        "create_video" -> "Video scenes render kar raha hoon…"
+        "video_from_photos" -> "Photos se video bana raha hoon…"
+        "create_zoom_presentation" -> "Zoom deck design kar raha hoon…"
+        "connect_app" -> "App connector chala raha hoon…"
+        "simulation_screenshots" -> "Simulation screenshot khol raha hoon…"
         "research" -> "Web par research kar raha hoon…"
         "build_app" -> "App code kar raha hoon…"
         "run_agency" -> "Agent team ko kaam de raha hoon…"
@@ -537,6 +559,15 @@ class UltronAgent private constructor(private val context: Context) {
         "photos_to_pdf" -> photosToPdf(a.optString("title"))
         "open_document" -> openDocumentTool(a.optString("name"))
         "generate_image" -> generateImage(a.optString("prompt"))
+        "create_video" -> createVideo(a.optString("topic"), a.optInt("scenes", 5).coerceIn(3, 8), a.optString("style", "cinematic"))
+        "video_from_photos" -> videoFromPhotos(a.optString("title", "ULTRON Video"), a.optDouble("seconds_per_photo", 2.5).toFloat(), a.optString("order"))
+        "create_zoom_presentation" -> ZoomPresentation.create(context, a.optString("topic"), a.optInt("nodes", 6).coerceIn(3, 8), a.optBoolean("cover_image", true))
+        "connect_app" -> run {
+            val text = a.optString("text")
+            if (text.isNotBlank()) AppConnectors.share(context, a.optString("name"), text)
+            else AppConnectors.open(context, a.optString("name"))
+        }
+        "simulation_screenshots" -> SimulatorJournal.openLatest(context)
         "build_app" -> buildApp(a.optString("idea"))
         "open_simulation" -> SimLabActivity.open(context, a.optString("name"))
         "run_ev_simulation" -> EvSimRunner.run(context, a.optString("vehicle"), a.optString("cycle", "city"), a.optString("changes"))
@@ -568,6 +599,7 @@ class UltronAgent private constructor(private val context: Context) {
 
     private suspend fun runTool(name: String, args: JSONObject, actions: MutableList<String>, onStatus: (String) -> Unit): String {
         onStatus(statusFor(name))
+        lastStatusHook = onStatus // long pipelines (video, decks) stream their own progress
         val result = TaskJournal.blocked(name, args.toString()) ?: run {
             val step = TaskJournal.starting(context, name, args.toString())
             // Enforced in code: outside text must not be able to trigger calls, webhooks or memory changes.
@@ -677,26 +709,83 @@ class UltronAgent private constructor(private val context: Context) {
             (if (facts.isBlank()) " Warning for the Boss: web facts could not be verified, so no figures were added." else "")
     }
 
-    /** Free keyless image generation (image.pollinations.ai anonymous lane, flux model). */
-    private fun imageBytes(prompt: String): Pair<ByteArray, String> {
-        val url = "https://image.pollinations.ai/prompt/" +
-            java.net.URLEncoder.encode(prompt.take(900), "UTF-8") +
-            "?width=1024&height=1024&nologo=true&model=flux&referrer=ultron-android"
-        val req = Request.Builder().url(url)
-            .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) ULTRON")
-            .build()
-        AiProviders.http.newCall(req).execute().use { r ->
-            check(r.isSuccessful) { "image lane HTTP ${r.code}" }
-            val bytes = r.body?.bytes() ?: throw IllegalStateException("empty image response")
-            check(bytes.size > 1000) { "image lane returned no picture" }
-            val head = bytes.take(4).map { it.toInt() and 0xFF }
-            val mime = when {
-                head.take(3) == listOf(0x89, 0x50, 0x4E) -> "image/png"
-                head.take(2) == listOf(0xFF, 0xD8) -> "image/jpeg"
-                else -> "image/jpeg"
-            }
-            return bytes to mime
+    /** Free keyless image generation (delegates to the shared keyless lane client). */
+    private fun imageBytes(prompt: String): Pair<ByteArray, String> =
+        com.example.data.ai.KeylessAi.imageBytes(prompt)
+
+    // ---------------- free video pipeline ----------------
+
+    /** Keyless storyboard: caption + image prompt per scene. */
+    private suspend fun videoScript(topic: String, scenes: Int): List<Pair<String, String>> {
+        val prompt = """
+            Storyboard a short video about: $topic
+            Return ONLY JSON: {"scenes":[{"caption":"one short on-screen line (max 12 words)","imagePrompt":"detailed visual prompt for that scene"}]}
+            Exactly $scenes scenes. Language of the topic (English by default).
+        """.trimIndent()
+        val raw = runCatching {
+            com.example.data.ai.KeylessAi.ask(prompt, "You storyboard videos. Reply ONLY JSON.", kind = "chat")
+        }.getOrElse("")
+        val json = runCatching { JSONObject(cleanJson(raw)) }.getOrDefault(JSONObject())
+        val arr = json.optJSONArray("scenes") ?: JSONArray()
+        val list = (0 until arr.length()).take(scenes).mapNotNull { i ->
+            val s = arr.optJSONObject(i) ?: return@mapNotNull null
+            val cap = s.optString("caption").trim()
+            if (cap.isBlank()) null else cap to s.optString("imagePrompt", cap).trim()
         }
+        if (list.isNotEmpty()) return list
+        return (1..scenes).map { "$topic — scene $it" to "$topic, scene $it, cinematic, dramatic lighting" }
+    }
+
+    /** Saves the finished MP4 via PhoneActions and opens it in the video player. */
+    private fun saveAndOpenVideo(slides: List<VideoBuilder.Slide>, title: String): String {
+        val out = File(context.cacheDir, "ultron_video_${System.currentTimeMillis()}.mp4")
+        val ok = VideoBuilder.render(slides, out)
+        if (!ok) { out.delete(); return "ERROR: video render fail ho gaya (encoder ne file nahi banayi)." }
+        val name = safeName(title.ifBlank { "ULTRON Video" }).take(30) + "_${System.currentTimeMillis()}.mp4"
+        val uri = phone.saveFile(out.readBytes(), name, "video/mp4")
+        phone.openFile(uri, "video/mp4")
+        out.delete()
+        return "Boss, video '$name' ban gaya aur open ho gaya — title card, captions aur crossfades ke saath, " +
+            "phone par hi encode hua. Downloads/ULTRON mein saved hai."
+    }
+
+    /** Keyless video generation: brain script → keyless images → on-device MP4. */
+    private suspend fun createVideo(topic: String, scenes: Int, style: String): String {
+        if (topic.isBlank()) return "ERROR: video ka topic batao"
+        val script = videoScript(topic, scenes)
+        val slides = mutableListOf(VideoBuilder.Slide(VideoBuilder.titleCard(topic, "ULTRON • $style"), 2.2f))
+        script.forEachIndexed { i, (caption, imagePrompt) ->
+            onStatusSafely("Video scene ${i + 1}/${script.size} ban rahi hai…")
+            val bmp = runCatching { imageBytes("$imagePrompt, $style style, cinematic 16:9 composition") }
+                .getOrNull()?.let { VideoBuilder.decode(it.first) }
+            val frame = VideoBuilder.fit(bmp ?: VideoBuilder.titleCard(caption, "scene ${i + 1}"))
+            slides += VideoBuilder.Slide(frame, 2.6f, caption.take(90))
+            if (bmp != null && frame !== bmp) bmp.recycle()
+        }
+        return saveAndOpenVideo(slides, topic)
+    }
+
+    private fun onStatusSafely(status: String) {
+        try { lastStatusHook?.invoke(status) } catch (_: Exception) {}
+    }
+
+    @Volatile private var lastStatusHook: ((String) -> Unit)? = null
+
+    /** "Editing": photos ko chun kar, order aur duration de kar naya video render karo. */
+    private fun videoFromPhotos(title: String, seconds: Float, order: String): String {
+        val photos = currentAttachments.filter { it.isImage }
+        if (photos.isEmpty()) return "Boss, video editing ke liye pehle chat mein photos attach karo, phir 'video banao' bolo."
+        val names = order.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        val sorted = if (names.isNotEmpty()) photos.sortedBy { p ->
+            names.indexOfFirst { p.name.contains(it, true) }.let { if (it < 0) 999 else it }
+        } else photos
+        val slides = mutableListOf(VideoBuilder.Slide(VideoBuilder.titleCard(title, "ULTRON • photos"), 2.2f))
+        sorted.take(12).forEach { att ->
+            runCatching { VideoBuilder.decode(File(att.path).readBytes()) }.getOrNull()?.let { bmp ->
+                slides += VideoBuilder.Slide(VideoBuilder.fit(bmp), seconds.coerceIn(1f, 5f))
+            }
+        }
+        return saveAndOpenVideo(slides, title)
     }
 
     private fun generateImage(prompt: String): String {

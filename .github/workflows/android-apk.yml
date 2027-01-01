@@ -126,6 +126,17 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Bundle laptop tools (installer + agent + EXE builder)
+        run: zip -r ULTRON-Laptop-Tools.zip laptop-agent
+
+      - name: Upload laptop tools
+        uses: actions/upload-artifact@v4
+        with:
+          name: ULTRON-Laptop-Tools
+          path: ULTRON-Laptop-Tools.zip
+          if-no-files-found: error
+          retention-days: 14
+
   emulator-test:
     needs: build
     runs-on: ubuntu-latest
@@ -209,12 +220,19 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: ULTRON-APK
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ULTRON-Laptop-Tools
       - name: Publish release (direct download for your phone)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
           name: ULTRON build ${{ github.run_number }}
           make_latest: true
-          files: ULTRON.apk
+          files: |
+            ULTRON.apk
+            ULTRON-Laptop-Tools.zip
           body: |
-            Tap ULTRON.apk to download it, then install (allow "Install unknown apps" when asked).
+            **ULTRON.apk** — download karke phone mein install karo ("Install unknown apps" allow karna).
+            **ULTRON-Laptop-Tools.zip** — laptop ke liye: install-windows.bat (one-click install) aur build-exe.bat (ULTRON-Laptop.exe banane ke liye). Free AI: Ollama + DeepSeek-R1. Fully keyless & free.

@@ -92,4 +92,21 @@ const ev=document.createElement('button');ev.textContent='EV Project Simulator (
 for(const [id,s] of Object.entries(SIMS)){const b=document.createElement('button');b.textContent=s.name;b.onclick=()=>location.hash=id;$('menu').append(b)}
 $('back').onclick=()=>location.hash='';
 onhashchange=show;show();
-</script></body></html>
+</script>
+<button id="ultronShot" style="position:fixed;top:8px;right:8px;z-index:99;padding:8px 12px;border-radius:10px;border:1px solid #23415f;background:#0a1c33;color:#bfe3ff;font-size:14px">&#128247; Save screenshot</button>
+<script>
+(function(){
+  var b=document.getElementById('ultronShot');
+  b.onclick=function(){
+    var cs=Array.prototype.slice.call(document.querySelectorAll('canvas'));
+    if(!cs.length){alert('Koi canvas nahi mila');return;}
+    var w=Math.max.apply(null,cs.map(function(c){return c.width}));
+    var h=cs.reduce(function(a,c){return a+c.height},0)+(cs.length-1)*10;
+    var out=document.createElement('canvas');out.width=w;out.height=h;
+    var x=out.getContext('2d');x.fillStyle='#061a33';x.fillRect(0,0,w,h);
+    var y=0;cs.forEach(function(c){x.drawImage(c,0,y);y+=c.height+10;});
+    try{Android.saveImage(out.toDataURL('image/png'));}catch(e){alert('Save fail: '+e);}
+  };
+})();
+</script>
+</body></html>
