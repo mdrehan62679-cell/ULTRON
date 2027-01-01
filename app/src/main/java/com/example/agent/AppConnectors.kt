@@ -91,7 +91,7 @@ object AppConnectors {
 
     /** Shares text straight into the app's composer when it supports it, else the chooser. */
     fun share(context: Context, name: String, text: String): String {
-        val c = find(name) ?: return "Boss, '$name' ke liye connector nahi hai. $list()"
+        val c = find(name) ?: return "Boss, '$name' ke liye connector nahi hai. ${list()}"
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, text)
