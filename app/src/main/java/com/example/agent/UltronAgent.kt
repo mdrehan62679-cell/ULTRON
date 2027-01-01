@@ -724,7 +724,7 @@ class UltronAgent private constructor(private val context: Context) {
         """.trimIndent()
         val raw = runCatching {
             com.example.data.ai.KeylessAi.ask(prompt, "You storyboard videos. Reply ONLY JSON.", kind = "chat")
-        }.getOrElse("")
+        }.getOrDefault("")
         val json = runCatching { JSONObject(cleanJson(raw)) }.getOrDefault(JSONObject())
         val arr = json.optJSONArray("scenes") ?: JSONArray()
         val list = (0 until arr.length()).take(scenes).mapNotNull { i ->
