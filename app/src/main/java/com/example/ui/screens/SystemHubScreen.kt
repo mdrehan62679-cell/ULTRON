@@ -347,13 +347,14 @@ fun SystemHubScreen(
                         ) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("DEVICE LIVE • " + com.example.power.MotoTuning.deviceLabel(), style = MaterialTheme.typography.labelLarge, color = HoloCyan)
+                                val snap = live.value
                                 Text(
-                                    "${live.batteryPercent}%  ${if (live.charging) "• charging" else "• battery"}  •  ${live.tempC}°C",
+                                    "${snap.batteryPercent}%  ${if (snap.charging) "• charging" else "• battery"}  •  ${snap.tempC}°C",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = SignalEmerald
                                 )
                                 Text(
-                                    "Thermal: ${live.thermalHint} • Profile: ${live.profile.label}",
+                                    "Thermal: ${snap.thermalHint} • Profile: ${snap.profile.label}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = SteelBlue
                                 )

@@ -44,7 +44,7 @@ object MotoTuning {
         val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
             status == BatteryManager.BATTERY_STATUS_FULL
         val tempRaw = runCatching {
-            context.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
                 ?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0
         }.getOrDefault(0)
         val temp = (tempRaw / 10f).roundToInt()
