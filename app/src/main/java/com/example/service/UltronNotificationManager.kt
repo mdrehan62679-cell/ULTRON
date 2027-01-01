@@ -178,14 +178,7 @@ object UltronNotificationManager {
                 pictureBytes?.let { bytes ->
                     runCatching {
                         val bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                        if (bmp != null) {
-                            setLargeIcon(bmp)
-                            setStyle(
-                                NotificationCompat.BigPictureStyle()
-                                    .bigText(fullBody)
-                                    .bigLargeIcon(bmp)
-                            )
-                        }
+                        if (bmp != null) setLargeIcon(bmp)
                     }
                 }
             }

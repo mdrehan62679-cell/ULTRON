@@ -199,6 +199,7 @@ fun UltronApp(viewModel: UltronViewModel, voice: com.example.v6.VoiceController,
     var showLanguage by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     var reduceMotion by remember { mutableStateOf(com.example.v6.UiPrefs.reducedMotion(appContext)) }
+    var islandOn by remember { mutableStateOf(com.example.agent.DynamicIslandService.enabled(appContext)) }
     var homeText by rememberSaveable { mutableStateOf("") }
     var homeMode by rememberSaveable { mutableStateOf("") }
     val online = remember(uiState.selectedTab) { isOnline(appContext) }
@@ -393,8 +394,9 @@ fun UltronApp(viewModel: UltronViewModel, voice: com.example.v6.VoiceController,
                                         genericPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                                     } else viewModel.toggleBackgroundVoiceService(!isBgServiceActive)
                                 },
-                                SettingsRow("Dynamic Island", Icons.Outlined.Palette, checked = com.example.agent.DynamicIslandService.enabled(appContext)) {
-                                    com.example.agent.DynamicIslandService.setEnabled(appContext, it)
+                                SettingsRow("Dynamic Island", Icons.Outlined.Palette, checked = islandOn) {
+                                    islandOn = !islandOn
+                                    com.example.agent.DynamicIslandService.setEnabled(appContext, islandOn)
                                 },
                                 SettingsRow("Permissions and Privacy", Icons.Outlined.Lock) { settingsPage = "PRIVACY" },
                                 SettingsRow("Memory", Icons.Outlined.Memory) { settingsPage = "MEMORY" },
