@@ -77,7 +77,20 @@ jobs:
           fi
 
       - name: Unit tests
-        run: gradle --no-daemon testDebugUnitTest --tests com.example.V6BehaviourTest --tests com.example.V6LogicTest --tests com.example.SimulationIntentTest --tests com.example.OfflineVoiceTest --tests com.example.ResearchGuardTest
+        run: |
+          set -o pipefail
+          gradle --no-daemon testDebugUnitTest --tests com.example.V6BehaviourTest --tests com.example.V6LogicTest --tests com.example.SimulationIntentTest --tests com.example.OfflineVoiceTest --tests com.example.ResearchGuardTest 2>&1 | tee /tmp/unit.log
+
+      - name: Publish unit-test failure details
+        if: failure()
+        run: |
+          {
+            echo "### Unit test / compile failure"
+            echo ""
+            echo '```'
+            grep -nE "e: file|error:|FAILED|Caused by|AssertionError|Exception|What went wrong" /tmp/unit.log | head -80 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build APK
         run: gradle --no-daemon assembleDebug -PtestHooks
