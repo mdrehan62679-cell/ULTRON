@@ -1,6 +1,5 @@
 package com.example.data.local
 
-import com.example.v6.SecureStore
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -36,17 +35,10 @@ data class UltronSettings(
     val autoLearnMemories: Boolean = true,
     val receptionistMode: ReceptionistMode = ReceptionistMode.SMART_SCREEN,
     val backgroundVoiceEnabled: Boolean = false,
-    // Connections entered by the user in the app (Connect screen).
-    val geminiApiKey: String = "",
-    val geminiModel: String = "",
-    val deepSeekApiKey: String = "",
-    val claudeApiKey: String = "",
     val offlineMode: Boolean = false,
     // False until saved settings have been read from storage.
     val loaded: Boolean = false
-) {
-    val hasGemini: Boolean get() = ApiKeys.isUsable(geminiApiKey)
-}
+)
 
 private val Context.ultronDataStore: DataStore<Preferences> by preferencesDataStore(name = "ultron_settings")
 
@@ -64,10 +56,6 @@ class UltronPreferencesRepository(context: Context) {
         val AUTO_LEARN = booleanPreferencesKey("auto_learn")
         val RECEPTIONIST_MODE = stringPreferencesKey("receptionist_mode")
         val BACKGROUND_VOICE = booleanPreferencesKey("background_voice")
-        val GEMINI_KEY = stringPreferencesKey("gemini_api_key")
-        val GEMINI_MODEL = stringPreferencesKey("gemini_model")
-        val DEEPSEEK_KEY = stringPreferencesKey("deepseek_api_key")
-        val CLAUDE_KEY = stringPreferencesKey("claude_api_key")
         val OFFLINE = booleanPreferencesKey("offline_mode")
     }
 
@@ -87,22 +75,18 @@ class UltronPreferencesRepository(context: Context) {
                 ?.let { name -> ReceptionistMode.entries.firstOrNull { it.name == name } }
                 ?: defaults.receptionistMode,
             backgroundVoiceEnabled = p[Keys.BACKGROUND_VOICE] ?: defaults.backgroundVoiceEnabled,
-            geminiApiKey = SecureStore.unseal(p[Keys.GEMINI_KEY] ?: ""),
-            geminiModel = p[Keys.GEMINI_MODEL] ?: "",
-            deepSeekApiKey = SecureStore.unseal(p[Keys.DEEPSEEK_KEY] ?: ""),
-            claudeApiKey = SecureStore.unseal(p[Keys.CLAUDE_KEY] ?: ""),
             offlineMode = p[Keys.OFFLINE] ?: false,
             loaded = true
         )
     }
 
-    /** Encrypts keys saved by older versions. */
-    suspend fun sealStoredKeys() = store.edit { p ->
-        // Voice keys saved by older versions are no longer used; delete them.
+    /** ULTRON is keyless now: keys saved by older versions are erased from storage. */
+    suspend fun eraseLegacyKeys() = store.edit { p ->
         p.remove(stringPreferencesKey("elevenlabs_api_key"))
-        listOf(Keys.GEMINI_KEY, Keys.DEEPSEEK_KEY, Keys.CLAUDE_KEY).forEach { k ->
-            p[k]?.let { p[k] = SecureStore.seal(it) }
-        }
+        p.remove(stringPreferencesKey("gemini_api_key"))
+        p.remove(stringPreferencesKey("gemini_model"))
+        p.remove(stringPreferencesKey("deepseek_api_key"))
+        p.remove(stringPreferencesKey("claude_api_key"))
     }
 
     suspend fun setAutoSpeak(enabled: Boolean) = store.edit { it[Keys.AUTO_SPEAK] = enabled }
@@ -113,17 +97,6 @@ class UltronPreferencesRepository(context: Context) {
     suspend fun setEnableWebSearch(enabled: Boolean) = store.edit { it[Keys.WEB_SEARCH] = enabled }
     suspend fun setAutoLearn(enabled: Boolean) = store.edit { it[Keys.AUTO_LEARN] = enabled }
     suspend fun setReceptionistMode(mode: ReceptionistMode) = store.edit { it[Keys.RECEPTIONIST_MODE] = mode.name }
-    suspend fun saveConnections(
-        geminiApiKey: String,
-        geminiModel: String,
-        deepSeekApiKey: String
-    ) = store.edit {
-        it[Keys.GEMINI_KEY] = SecureStore.seal(geminiApiKey.trim())
-        it[Keys.GEMINI_MODEL] = geminiModel.trim()
-        it[Keys.DEEPSEEK_KEY] = SecureStore.seal(deepSeekApiKey.trim())
-    }
-
-    suspend fun setClaudeKey(key: String) = store.edit { it[Keys.CLAUDE_KEY] = SecureStore.seal(key.trim()) }
     suspend fun setOfflineMode(enabled: Boolean) = store.edit { it[Keys.OFFLINE] = enabled }
 
     suspend fun setBackgroundVoiceEnabled(enabled: Boolean) = store.edit { it[Keys.BACKGROUND_VOICE] = enabled }

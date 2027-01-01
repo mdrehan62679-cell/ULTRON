@@ -51,7 +51,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.screens.AiToolsScreen
 import com.example.ui.screens.CallReceptionistScreen
-import com.example.ui.screens.ConnectDialog
+import com.example.ui.screens.BrainsDialog
 import com.example.ui.screens.DeviceControlScreen
 import com.example.ui.screens.SystemHubScreen
 import com.example.ui.theme.HoloCyan
@@ -74,17 +74,10 @@ fun UltronApp(viewModel: UltronViewModel, voice: com.example.v6.VoiceController,
     val appContext = LocalContext.current
 
     val snackbarHostState = remember { SnackbarHostState() }
-    val connectionStatus by viewModel.connectionStatus.collectAsStateWithLifecycle()
     var showConnect by remember { mutableStateOf(false) }
-    var connectAutoShown by remember { mutableStateOf(startScreen != null) }
 
-    // First launch (or keys removed): open the Connect screen automatically.
-    LaunchedEffect(settings.loaded, settings.hasGemini) {
-        if (settings.loaded && !settings.hasGemini && !connectAutoShown) {
-            connectAutoShown = true
-            showConnect = true
-        }
-    }
+    // ULTRON is free and keyless: no screen is forced on first launch. "AI Brains" stays one
+    // tap away in Settings for status and the offline switch.
     LaunchedEffect(Unit) { viewModel.greetOnce() }
     var pendingMicForReceptionist by remember { mutableStateOf(false) }
 
@@ -388,7 +381,7 @@ fun UltronApp(viewModel: UltronViewModel, voice: com.example.v6.VoiceController,
                                 SettingsRow("Android Battery Settings", Icons.Outlined.BatterySaver) { viewModel.openSettingsTarget("battery") },
                                 SettingsRow("Voice Engine", Icons.Outlined.RecordVoiceOver) { hub("Voice") },
                                 SettingsRow("AI Model Selection", Icons.Outlined.AutoAwesome) { hub("Models") },
-                                SettingsRow("Connect API Keys", Icons.Outlined.Key) { showConnect = true },
+                                SettingsRow("AI Brains (Free — No Keys)", Icons.Outlined.Key) { showConnect = true },
                                 SettingsRow("Background Assistant", Icons.Outlined.Hearing, checked = isBgServiceActive) {
                                     if (!isBgServiceActive && !viewModel.deviceController.hasPermission(Manifest.permission.RECORD_AUDIO)) {
                                         genericPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
@@ -404,7 +397,6 @@ fun UltronApp(viewModel: UltronViewModel, voice: com.example.v6.VoiceController,
                             uiState = uiState,
                             settings = settings,
                             memories = memories,
-                            isDeepSeekConfigured = viewModel.deepSeekClient.isConfigured,
                             isBgServiceActive = isBgServiceActive,
                             onSearchMemory = { viewModel.updateMemorySearch(it) },
                             onAddMemory = { t, c, cat, tags -> viewModel.addManualMemory(t, c, cat, tags) },
@@ -496,14 +488,9 @@ fun UltronApp(viewModel: UltronViewModel, voice: com.example.v6.VoiceController,
     )
 
     if (showConnect) {
-        ConnectDialog(
+        BrainsDialog(
             settings = settings,
-            status = connectionStatus,
-            onSaveAndTest = { g, m, d -> viewModel.saveAndTestConnections(g, m, d) },
-            onDismiss = {
-                showConnect = false
-                viewModel.clearConnectionStatus()
-            }
+            onDismiss = { showConnect = false }
         )
     }
 

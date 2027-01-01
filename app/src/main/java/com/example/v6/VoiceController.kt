@@ -22,7 +22,7 @@ import androidx.lifecycle.lifecycleScope
 import com.example.agent.ChatSession
 import com.example.agent.Conversation
 import com.example.agent.UltronAgent
-import com.example.data.local.ApiKeys
+import com.example.data.local.BrainMode
 import com.example.data.local.SpeechLanguageMode
 import com.example.data.local.UltronDatabase
 import com.example.data.local.UltronPreferencesRepository
@@ -82,7 +82,7 @@ class VoiceController(private val host: ComponentActivity) {
         if (settingsJob == null) settingsJob = scope.launch {
             UltronPreferencesRepository(context).settingsFlow.collect {
                 settings = it
-                ApiKeys.apply(it)
+                BrainMode.apply(it)
             }
         }
         state = VoiceState.IDLE
@@ -164,7 +164,7 @@ class VoiceController(private val host: ComponentActivity) {
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 4)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, silence)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, silence)
-            if (ApiKeys.offline) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            if (BrainMode.offline) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
         })
     }
 

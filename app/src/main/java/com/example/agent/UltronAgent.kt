@@ -16,9 +16,9 @@ import com.example.v6.VoiceMode
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.util.Base64
+import okhttp3.Request
 import android.util.Log
-import com.example.data.local.ApiKeys
+import com.example.data.local.BrainMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -125,7 +125,7 @@ class UltronAgent private constructor(private val context: Context) {
                 return@withLock AgentResult(reply, listOf(quick.javaClass.simpleName + " → done"), "ULTRON Instant")
             }
 
-            if (ApiKeys.offline || !online()) {
+            if (BrainMode.offline || !online()) {
                 if (com.example.v6.LocalAi.installed(context)) {
                     val local = runCatching {
                         com.example.v6.LocalAi.ask(context, "You are ULTRON, a helpful offline assistant. Answer briefly in the user's language.\n" + conversationAsText(text))
@@ -138,20 +138,6 @@ class UltronAgent private constructor(private val context: Context) {
                 val reply = "Boss, abhi main offline hoon. Phone ke kaam — call, apps kholna, gaana, alarm, timer, torch, volume — turant kar sakta hoon. Baaki ke liye internet chahiye."
                 return@withLock AgentResult(reply, emptyList(), "ULTRON Offline")
             }
-            if (!AiProviders.hasGemini() && !AiProviders.hasClaude() && !AiProviders.hasDeepSeek()) {
-                if (ModelHub.hasAny(context)) {
-                    TaskJournal.begin(context, text)
-                    val free = freeBrain(text, mutableListOf(), onStatus)
-                    TaskJournal.end(context)
-                    remember(text, free.reply)
-                    return@withLock free
-                }
-                return@withLock AgentResult(
-                    "Boss, mera AI brain connected nahi hai. Connect mein Gemini key daal dijiye (free) — Claude key bhi daal sakte hain.",
-                    emptyList()
-                )
-            }
-
             // A few spoken Hindi words become a clear task first; the Boss's own words still decide.
             val built = if (attachments.isNotEmpty()) null
             else com.example.v6.PromptBuilder.build(context, text, recentTurns().takeLast(4).joinToString("\n") { (r, t) -> "$r: ${t.take(300)}" })
@@ -164,24 +150,27 @@ class UltronAgent private constructor(private val context: Context) {
             val heard = ResponseStyle.hint(text)?.let { "$spokenInput\n(Answer style: $it)" } ?: spokenInput
 
             val actions = mutableListOf<String>()
-            // DeepSeek only reads text: give it the readable text of attached documents (it cannot see photos).
+            // The brain reads text: give it the readable text of attached documents/photos.
             val textOnly = heard + attachmentNote(attachments)
             TaskJournal.begin(context, text)
             var failed = false
+            // The built-in keyless free brain runs the whole tool loop — no API keys, no subscription.
             var result = try {
-                if (AiProviders.hasGemini()) geminiLoop(heard, actions, onStatus, onSpeak, attachments)
-                else if (AiProviders.hasClaude()) claudeLoop(heard, actions, onStatus, attachments)
-                else AgentResult(AiProviders.deepSeekText(conversationAsText(textOnly), systemPrompt()), actions, "DeepSeek")
+                keylessBrain(textOnly, actions, onStatus)
             } catch (e: Exception) {
-                Log.w(TAG, "primary brain failed", e)
-                if (AiProviders.hasClaude() && AiProviders.hasGemini()) {
-                    onStatus("Backup AI (Claude) se kar raha hoon…")
-                    runCatching { claudeLoop(heard, actions, onStatus, attachments) }.getOrElse { err(it) }
-                } else if (AiProviders.hasDeepSeek()) {
-                    runCatching { AgentResult(AiProviders.deepSeekText(conversationAsText(textOnly), systemPrompt()), actions, "DeepSeek") }
-                        .getOrElse { err(it) }
-                } else if (ModelHub.hasAny(context)) freeBrain(textOnly, actions, onStatus)
-                else err(e).also { failed = true }
+                Log.w(TAG, "free brain failed", e)
+                val local = runCatching {
+                    com.example.v6.LocalAi.ask(context, "You are ULTRON, a helpful assistant. Answer briefly in the user's language.\n" + conversationAsText(text))
+                }.getOrNull()
+                when {
+                    !local.isNullOrBlank() -> AgentResult(local, emptyList(), "Offline AI on phone")
+                    ModelHub.hasAny(context) ->
+                        runCatching { freeBrain(textOnly, actions, onStatus) }.getOrElse { err(e).also { failed = true } }
+                    else -> AgentResult(
+                        "Boss, free AI lane se connect nahi ho paya (${e.message?.take(120)}). Internet check kariye — phone ke kaam (call, apps, alarm, torch) waise bhi turant hote hain.",
+                        emptyList()
+                    ).also { failed = true }
+                }
             }
             // A request cut off by an error stays in the journal so it can be resumed.
             if (!failed) TaskJournal.end(context)
@@ -227,7 +216,8 @@ class UltronAgent private constructor(private val context: Context) {
         "navigate", "open_website", "set_alarm", "set_timer", "flashlight", "volume", "open_settings", "read_notifications",
         "remember_fact", "weather", "news", "search_notes", "save_note", "browser_open", "browser_click", "browser_type",
         "laptop_run", "set_reminder", "list_reminders", "vault_search", "vault_add", "chat_history", "resume_task",
-        "paper_search", "research", "run_code", "save_capsule", "load_capsule", "notification_summary"
+        "paper_search", "research", "run_code", "save_capsule", "load_capsule", "notification_summary",
+        "deep_agent"
     )
 
     /**
@@ -301,6 +291,42 @@ class UltronAgent private constructor(private val context: Context) {
         return out
     }
 
+    /**
+     * The no-key brain: a full tool loop on the built-in keyless free lanes (KeylessAi),
+     * so ULTRON chats, researches and runs phone tools with zero API keys.
+     */
+    private suspend fun keylessBrain(text: String, actions: MutableList<String>, onStatus: (String) -> Unit): AgentResult {
+        val messages = JSONArray().put(JSONObject().put("role", "system").put("content", systemPrompt()))
+        recentTurns().forEach { (r, t) ->
+            messages.put(JSONObject().put("role", if (r == "user") "user" else "assistant").put("content", t))
+        }
+        messages.put(JSONObject().put("role", "user").put("content", text))
+        val tools = openAiTools(toolDefs.filter { it.name in freeToolNames })
+        val kind = com.example.v6.ModelRank.kindOf(text.takeLast(400))
+        repeat(8) {
+            val message = com.example.data.ai.KeylessAi.complete(messages, tools, kind = kind)
+            val calls = message.optJSONArray("tool_calls")
+            if (calls == null || calls.length() == 0) {
+                val reply = com.example.data.ai.KeylessAi.textOf(message)
+                if (reply.isBlank()) throw IllegalStateException("empty reply from the free AI lane")
+                return AgentResult(reply, actions, "Free AI (${com.example.data.ai.KeylessAi.lastModelUsed})")
+            }
+            messages.put(JSONObject().put("role", "assistant").put("content", com.example.data.ai.KeylessAi.textOf(message)).put("tool_calls", calls))
+            for (i in 0 until calls.length()) {
+                val call = calls.getJSONObject(i)
+                val function = call.getJSONObject("function")
+                val name = function.optString("name")
+                val result = if (name in freeToolNames) {
+                    val args = runCatching { JSONObject(function.optString("arguments", "{}")) }.getOrDefault(JSONObject())
+                    runTool(name, args, actions, onStatus)
+                } else "That tool is not available to the free brain."
+                messages.put(JSONObject().put("role", "tool").put("tool_call_id", call.optString("id")).put("content", result.take(if (name == "research") 6000 else 3000)))
+            }
+            onStatus("Soch raha hoon…")
+        }
+        return err(IllegalStateException("free AI loop did not finish"))
+    }
+
     private fun online(): Boolean {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
@@ -329,8 +355,12 @@ class UltronAgent private constructor(private val context: Context) {
 
             HOW TO WORK:
             - Act, don't explain: use tools to actually do things. Chain tools when needed.
-            - You lead a team of AI agents: ask_expert routes to Claude (coding/writing/reasoning),
-              a web-checked researcher (facts) or DeepSeek (backup).
+            - You lead a team of free AI agents: ask_expert routes to the best free brain
+              (a web-checked researcher for facts, deep reasoning for hard analysis);
+              deep_agent is ClaudeCore, the built-in Claude-Code-style agent that plans, calls tools
+              (research, notes, weather, news, papers, code), verifies each result and finishes the job.
+              Everything runs keyless — no API keys exist in ULTRON. Give deep_agent big multi-step
+              tasks; use normal tools for single actions.
             - create_presentation, create_pdf, create_word_document, generate_image, build_app are full pipelines — call them once with rich details.
               photos_to_pdf makes a PDF from attached photos (scan). PDF, Word and PowerPoint files open inside ULTRON itself (open_document opens one by name, or the library).
             - The Boss can attach photos, PDFs, Word and PowerPoint files in the chat; you see the photos and read the files directly.
@@ -399,6 +429,8 @@ class UltronAgent private constructor(private val context: Context) {
             listOf(p("question", "The Boss's exact question with every detail: names, place, year, what he wants to know"))),
         ToolDef("ask_expert", "Delegate a hard task to the best AI agent (Claude for code/writing/reasoning, Gemini+Web for live info, DeepSeek backup). Returns the expert's full answer.",
             listOf(p("task", "Complete task description with all context"), p("kind", "coding | writing | reasoning | research | general"))),
+        ToolDef("deep_agent", "Run ClaudeCore, the built-in Claude-Code-style agent, on a hard multi-step task: it plans, uses real tools (web research, notes, weather, news, papers, code), checks the results and returns the finished work. Works with zero API keys. Use for jobs needing several steps or tools.",
+            listOf(p("task", "The complete task with every detail and constraint"), p("kind", "research | coding | writing | analysis | general", false))),
         ToolDef("create_presentation", "Research, design and open an animated PowerPoint (.pptx).",
             listOf(p("topic", "Topic, audience, details"), pi("slides", "Content slides (default 8)", false),
                 p("style", "futuristic | corporate | vibrant | nature | minimal", false), pb("cover_image", "AI cover image", false))),
@@ -464,6 +496,7 @@ class UltronAgent private constructor(private val context: Context) {
         "build_app" -> "App code kar raha hoon…"
         "run_agency" -> "Agent team ko kaam de raha hoon…"
         "ask_expert" -> "Expert AI agent se kaam karwa raha hoon…"
+        "deep_agent" -> "Deep agent plan banake kaam kar raha hoon…"
         else -> "Kaam kar raha hoon…"
     }
 
@@ -486,6 +519,9 @@ class UltronAgent private constructor(private val context: Context) {
         "open_settings" -> phone.settings(a.optString("target"))
         "research" -> research(a.optString("question"))
         "ask_expert" -> AiProviders.expert(a.optString("task"), a.optString("kind", "general")).let { (who, ans) -> "[$who] $ans" }
+        "deep_agent" -> ClaudeCore.run(a.optString("task"), a.optString("kind", "general")) { name, args ->
+            if (name in ClaudeCore.TOOLS) execute(name, args) else "NOT ALLOWED: $name is not one of ClaudeCore's tools."
+        }
         "create_presentation" -> createPresentation(
             a.optString("topic"), a.optInt("slides", 8).coerceIn(3, 15),
             a.optString("style", "futuristic").ifBlank { "futuristic" }, a.optBoolean("cover_image", true)
@@ -548,133 +584,6 @@ class UltronAgent private constructor(private val context: Context) {
         }
         actions += "$name → ${result.take(110)}"
         return result.take(12000)
-    }
-
-    // ---------------- Gemini orchestrator ----------------
-
-    /** Cuts streamed text into whole sentences and hands each one out as soon as it is complete. */
-    private class SentenceSplitter(private val emit: (String) -> Unit) {
-        private val buf = StringBuilder()
-        val all = StringBuilder()
-        fun add(piece: String) {
-            buf.append(piece)
-            while (true) {
-                val idx = (0 until buf.length - 1).firstOrNull { i ->
-                    val c = buf[i]
-                    c == '\n' || (c == ',' && all.isEmpty() && i >= 25 && buf[i + 1].isWhitespace()) ||
-                        ((c == '.' || c == '!' || c == '?' || c == '।') && buf[i + 1].isWhitespace() &&
-                        !(c == '.' && i > 0 && buf[i - 1].isDigit()))
-                } ?: break
-                val sentence = buf.substring(0, idx + 1).trim()
-                buf.delete(0, idx + 1)
-                if (sentence.isNotEmpty()) { all.append(sentence).append(' '); emit(sentence) }
-            }
-        }
-        fun flush() {
-            val rest = buf.toString().trim()
-            buf.clear()
-            if (rest.isNotEmpty()) { all.append(rest).append(' '); emit(rest) }
-        }
-    }
-
-    private suspend fun geminiLoop(
-        heard: String, actions: MutableList<String>, onStatus: (String) -> Unit, onSpeak: ((String) -> Unit)? = null,
-        attachments: List<ChatAttachment> = emptyList()
-    ): AgentResult {
-        val splitter = onSpeak?.let { SentenceSplitter(it) }
-        val contents = JSONArray()
-        recentTurns().forEach { (r, t) ->
-            contents.put(JSONObject().put("role", if (r == "user") "user" else "model").put("parts", JSONArray().put(JSONObject().put("text", t))))
-        }
-        val userParts = JSONArray().put(JSONObject().put("text", heard))
-        geminiAttachmentParts(attachments).forEach { userParts.put(it) }
-        contents.put(JSONObject().put("role", "user").put("parts", userParts))
-        val tools = AiProviders.geminiTools(toolDefs)
-        // Performance profile uses the stronger models; the others use the quick ones.
-        val performance = BatteryBrain.profile.value == PowerProfile.PERFORMANCE
-        val models = if (performance) AiProviders.geminiSmartModels() else AiProviders.geminiChatModels()
-        repeat(7) {
-            val body = JSONObject()
-                .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemPrompt()))))
-                .put("contents", contents)
-                .put("tools", tools)
-            val resp = if (splitter != null) AiProviders.geminiStream(body, onText = { splitter.add(it) }, models = models, fast = !performance).also { splitter.flush() }
-            else AiProviders.gemini(body, models, fast = !performance)
-            val content = resp.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")
-                ?: throw IllegalStateException("empty Gemini response")
-            if (!content.has("role")) content.put("role", "model")
-            contents.put(content)
-            val parts = content.optJSONArray("parts") ?: JSONArray()
-            val calls = (0 until parts.length()).mapNotNull { parts.optJSONObject(it)?.optJSONObject("functionCall") }
-            if (calls.isEmpty()) {
-                val text = AiProviders.geminiTextOf(resp).trim()
-                val spokenText = splitter?.all?.toString()?.trim().orEmpty()
-                if (spokenText.isNotEmpty()) return AgentResult(spokenText, actions, "Gemini ⚡", spoken = true)
-                return AgentResult(text.ifBlank { "Ho gaya, Boss." }, actions, "Gemini")
-            }
-            val responses = JSONArray()
-            for (call in calls) {
-                val name = call.optString("name")
-                val result = runTool(name, call.optJSONObject("args") ?: JSONObject(), actions, onStatus)
-                val fr = JSONObject().put("name", name).put("response", JSONObject().put("result", result))
-                call.optString("id").takeIf { it.isNotEmpty() }?.let { fr.put("id", it) }  // Gemini 3.x needs the call id echoed back
-                responses.put(JSONObject().put("functionResponse", fr))
-            }
-            contents.put(JSONObject().put("role", "user").put("parts", responses))
-            onStatus("Soch raha hoon…")
-        }
-        val spokenText = splitter?.all?.toString()?.trim().orEmpty()
-        return if (spokenText.isNotEmpty()) AgentResult(spokenText, actions, "Gemini ⚡", spoken = true)
-        else AgentResult("Ho gaya, Boss.", actions, "Gemini")
-    }
-
-    // ---------------- Claude orchestrator ----------------
-
-    private suspend fun claudeLoop(
-        heard: String, actions: MutableList<String>, onStatus: (String) -> Unit,
-        attachments: List<ChatAttachment> = emptyList()
-    ): AgentResult {
-        val messages = JSONArray()
-        var lastRole = ""
-        recentTurns().forEach { (r, t) ->
-            val role = if (r == "user") "user" else "assistant"
-            if (messages.length() == 0 && role != "user") return@forEach
-            if (role == lastRole) return@forEach
-            messages.put(JSONObject().put("role", role).put("content", t)); lastRole = role
-        }
-        if (lastRole == "user") messages.put(JSONObject().put("role", "assistant").put("content", "Ji Boss."))
-        if (attachments.isEmpty()) {
-            messages.put(JSONObject().put("role", "user").put("content", heard))
-        } else {
-            val blocks = JSONArray()
-            claudeAttachmentBlocks(attachments).forEach { blocks.put(it) }
-            blocks.put(JSONObject().put("type", "text").put("text", heard))
-            messages.put(JSONObject().put("role", "user").put("content", blocks))
-        }
-        val tools = AiProviders.claudeTools(toolDefs)
-        repeat(7) {
-            val resp = AiProviders.claude(
-                JSONObject().put("model", AiProviders.CLAUDE_FAST).put("max_tokens", 2048)
-                    .put("system", systemPrompt()).put("tools", tools).put("messages", messages)
-            )
-            val content = resp.optJSONArray("content") ?: JSONArray()
-            messages.put(JSONObject().put("role", "assistant").put("content", content))
-            val uses = (0 until content.length()).mapNotNull { content.optJSONObject(it) }.filter { it.optString("type") == "tool_use" }
-            if (uses.isEmpty()) {
-                val text = (0 until content.length()).joinToString("") {
-                    val c = content.optJSONObject(it); if (c?.optString("type") == "text") c.optString("text") else ""
-                }.trim()
-                return AgentResult(text.ifBlank { "Ho gaya, Boss." }, actions, "Claude")
-            }
-            val results = JSONArray()
-            for (u in uses) {
-                val r = runTool(u.optString("name"), u.optJSONObject("input") ?: JSONObject(), actions, onStatus)
-                results.put(JSONObject().put("type", "tool_result").put("tool_use_id", u.optString("id")).put("content", r))
-            }
-            messages.put(JSONObject().put("role", "user").put("content", results))
-            onStatus("Soch raha hoon…")
-        }
-        return AgentResult("Ho gaya, Boss.", actions, "Claude")
     }
 
     // ---------------- instant commands ----------------
@@ -741,8 +650,7 @@ class UltronAgent private constructor(private val context: Context) {
             Exactly $count content slides. 3-5 bullets each, max 14 words per bullet, only the points that matter for this topic (no filler),
             correct grammar. Use the language the topic is written in (English by default).
         """.trimIndent()
-        val raw = if (AiProviders.hasGemini()) AiProviders.geminiText(prompt, json = true)
-        else AiProviders.expert(prompt, "writing").second
+        val raw = AiProviders.expert(prompt, "writing").second
         val json = JSONObject(cleanJson(raw))
         val arr = json.optJSONArray("slides") ?: JSONArray()
         val slides = (0 until arr.length()).map { idx ->
@@ -752,7 +660,7 @@ class UltronAgent private constructor(private val context: Context) {
         }
         if (slides.isEmpty()) return "ERROR: could not design slides"
         val title = json.optString("title", topic)
-        val cover = if (coverImage && AiProviders.hasGemini()) runCatching {
+        val cover = if (coverImage) runCatching {
             imageBytes("Cinematic, high-quality cover artwork for a presentation titled '$title'. No text, no letters. $style style, dramatic lighting.")
         }.getOrNull() else null
         val bytes = PptxBuilder.build(
@@ -769,23 +677,26 @@ class UltronAgent private constructor(private val context: Context) {
             (if (facts.isBlank()) " Warning for the Boss: web facts could not be verified, so no figures were added." else "")
     }
 
+    /** Free keyless image generation (image.pollinations.ai anonymous lane, flux model). */
     private fun imageBytes(prompt: String): Pair<ByteArray, String> {
-        val body = JSONObject()
-            .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
-            .put("generationConfig", JSONObject().put("responseModalities", JSONArray().put("TEXT").put("IMAGE")))
-        val resp = AiProviders.gemini(body, listOf("gemini-3.1-flash-image", "gemini-3.1-flash-lite-image", "gemini-2.5-flash-image"), fast = false)
-        val parts = resp.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
-            ?: throw IllegalStateException("no image returned")
-        for (k in 0 until parts.length()) {
-            val part = parts.optJSONObject(k) ?: continue
-            val inline = part.optJSONObject("inlineData") ?: part.optJSONObject("inline_data") ?: continue
-            val data = inline.optString("data")
-            if (data.isNotBlank()) {
-                val mime = inline.optString("mimeType", inline.optString("mime_type", "image/png"))
-                return Base64.decode(data, Base64.DEFAULT) to mime
+        val url = "https://image.pollinations.ai/prompt/" +
+            java.net.URLEncoder.encode(prompt.take(900), "UTF-8") +
+            "?width=1024&height=1024&nologo=true&model=flux&referrer=ultron-android"
+        val req = Request.Builder().url(url)
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) ULTRON")
+            .build()
+        AiProviders.http.newCall(req).execute().use { r ->
+            check(r.isSuccessful) { "image lane HTTP ${r.code}" }
+            val bytes = r.body?.bytes() ?: throw IllegalStateException("empty image response")
+            check(bytes.size > 1000) { "image lane returned no picture" }
+            val head = bytes.take(4).map { it.toInt() and 0xFF }
+            val mime = when {
+                head.take(3) == listOf(0x89, 0x50, 0x4E) -> "image/png"
+                head.take(2) == listOf(0xFF, 0xD8) -> "image/jpeg"
+                else -> "image/jpeg"
             }
+            return bytes to mime
         }
-        throw IllegalStateException("model returned no image (image generation may need billing on the Gemini key)")
     }
 
     private fun generateImage(prompt: String): String {
@@ -853,8 +764,7 @@ class UltronAgent private constructor(private val context: Context) {
             About $sections sections. Paragraphs: 2-4 complete sentences. Use bullets only where a list fits (leave the array empty otherwise).
             Correct grammar. Write in the language of the topic/material (English by default; Hindi in Devanagari only if the Boss wrote Devanagari).
         """.trimIndent()
-        val raw = if (AiProviders.hasGemini()) AiProviders.geminiText(prompt, json = true)
-        else AiProviders.expert(prompt, "writing").second
+        val raw = AiProviders.expert(prompt, "writing").second
         val json = JSONObject(cleanJson(raw))
         val arr = json.optJSONArray("sections") ?: JSONArray()
         val parsed = (0 until arr.length()).mapNotNull { i ->
@@ -923,42 +833,6 @@ class UltronAgent private constructor(private val context: Context) {
         return buildString {
             if (text.isNotBlank()) append("\n\n").append(text.take(20000))
             if (unreadable.isNotEmpty()) append("\n\n(Attached but not readable by this AI: $unreadable)")
-        }
-    }
-
-    private fun b64(f: File): String = Base64.encodeToString(f.readBytes(), Base64.NO_WRAP)
-
-    private val maxInlineBytes = 14L * 1024 * 1024
-
-    private fun geminiAttachmentParts(list: List<ChatAttachment>): List<JSONObject> = list.flatMap { a ->
-        val f = File(a.path)
-        when {
-            !f.exists() -> emptyList()
-            a.isImage || a.mime == DocMime.PDF ->
-                if (f.length() > maxInlineBytes) listOf(JSONObject().put("text", "[Attached file ${a.name} is too large to read]"))
-                else listOf(
-                    JSONObject().put("text", "[Attached file: ${a.name}]"),
-                    JSONObject().put("inlineData", JSONObject().put("mimeType", a.mime).put("data", b64(f)))
-                )
-            else -> readableAttachmentText(listOf(a)).takeIf { it.isNotBlank() }
-                ?.let { listOf(JSONObject().put("text", it)) }
-                ?: listOf(JSONObject().put("text", "[Attached file ${a.name} could not be read as text]"))
-        }
-    }
-
-    private fun claudeAttachmentBlocks(list: List<ChatAttachment>): List<JSONObject> = list.flatMap { a ->
-        val f = File(a.path)
-        fun source(mime: String) = JSONObject().put("type", "base64").put("media_type", mime).put("data", b64(f))
-        when {
-            !f.exists() -> emptyList()
-            a.isImage && f.length() <= maxInlineBytes ->
-                listOf(JSONObject().put("type", "image").put("source", source(a.mime)))
-            a.mime == DocMime.PDF && f.length() <= maxInlineBytes ->
-                listOf(JSONObject().put("type", "document").put("source", source(DocMime.PDF)))
-            a.isImage || a.mime == DocMime.PDF -> listOf(JSONObject().put("type", "text").put("text", "[Attached file ${a.name} is too large to read]"))
-            else -> readableAttachmentText(listOf(a)).takeIf { it.isNotBlank() }
-                ?.let { listOf(JSONObject().put("type", "text").put("text", it)) }
-                ?: listOf(JSONObject().put("type", "text").put("text", "[Attached file ${a.name} could not be read as text]"))
         }
     }
 

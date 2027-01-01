@@ -1,6 +1,6 @@
 package com.example.agent
 
-import com.example.data.local.ApiKeys
+import com.example.data.local.BrainMode
 import com.example.v6.ModelHub
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -109,9 +109,9 @@ object ResearchGuard {
 
 /**
  * Research that only says what real sources say.
- * 1) Gemini with Google Search, accepted only when Google really returned sources.
- * 2) Otherwise pages fetched by ULTRON itself (web search + Wikipedia + news), answered strictly from them.
- * 3) No source at all: it says so. It never answers from the AI's memory.
+ * 1) Pages fetched by ULTRON itself (web search + Wikipedia + news), answered strictly from them
+ *    by the built-in keyless free brain.
+ * 2) No source at all: it says so. It never answers from the AI's memory.
  */
 object GroundedResearch {
     private val web: OkHttpClient by lazy {
@@ -127,19 +127,9 @@ object GroundedResearch {
 
     fun run(task: String, system: String = ""): Pair<String, String> {
         if (task.isBlank()) return "Research" to failure("No question was given.")
-        if (ApiKeys.offline) return "Research" to failure("Offline mode is on.")
+        if (BrainMode.offline) return "Research" to failure("Offline mode is on.")
         val wantsJson = task.contains("Return ONLY", true) && task.contains("JSON", true)
         val rules = "Today is ${today()}. ${if (wantsJson) "" else ResearchGuard.FOCUS} Give dates for figures that change."
-
-        if (AiProviders.hasGemini()) runCatching {
-            val (text, links) = AiProviders.geminiGrounded(
-                listOf(system, "Use Google Search before answering. $rules\n\nQUESTION:\n$task").filter { it.isNotBlank() }.joinToString("\n\n")
-            )
-            if (text.isNotBlank() && links.isNotEmpty()) {
-                val list = links.take(4).joinToString("\n") { "- ${it.first} ${it.second}" }
-                return "Gemini+Google" to if (wantsJson) text else "$text\nSources (Google Search):\n$list"
-            }
-        }
 
         val query = searchQuery(task)
         val sources = gather(query)
@@ -177,17 +167,10 @@ object GroundedResearch {
         return answer.first to "$kept$note\nSources:\n${cited.joinToString("\n")}"
     }
 
-    /** Any connected AI may read the sources. */
+    /** The built-in free brain reads the sources; the optional model hub is the backup. */
     private fun answerFrom(prompt: String, system: String): Pair<String, String>? {
-        val tries = listOf<Pair<String, () -> String?>>(
-            "Gemini" to { if (AiProviders.hasGemini()) AiProviders.geminiText(if (system.isBlank()) prompt else "$system\n\n$prompt", fast = false) else null },
-            "Claude" to { if (AiProviders.hasClaude()) AiProviders.claudeText(prompt, system) else null },
-            "DeepSeek" to { if (AiProviders.hasDeepSeek()) AiProviders.deepSeekText(prompt, system) else null }
-        )
-        for ((who, ask) in tries) {
-            val out = runCatching { ask() }.getOrNull()
-            if (!out.isNullOrBlank()) return who to out.trim()
-        }
+        val free = runCatching { com.example.data.ai.KeylessAi.ask(prompt, system, kind = "reasoning") }.getOrElse { "" }
+        if (free.isNotBlank()) return "Free AI (${com.example.data.ai.KeylessAi.lastModelUsed})" to free.trim()
         val c = AiProviders.appContext ?: return null
         if (!ModelHub.hasAny(c)) return null
         return runCatching { ModelHub.ask(c, prompt, system) }.getOrNull()?.takeIf { it.second.isNotBlank() }

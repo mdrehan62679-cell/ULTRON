@@ -41,7 +41,7 @@ Held until you say "approve karo": `send_sms, send_whatsapp, compose_email, make
 
 | What goes wrong | What happens |
 |---|---|
-| AI call fails or times out | Retry once after 1.5 s, then provider fallback (`AiProviders.expert`: Claude / Gemini / DeepSeek order per task kind) |
+| AI call fails or times out | Retry once after 1.5 s, then the built-in keyless free brain (`KeylessAi`) and the research pipeline, then the optional model hub / on-device model. ULTRON has no API keys at all — everything runs free. |
 | Same kind keeps failing | Circuit breaker: after 3 failures, that kind is routed through the general provider order for 60 s |
 | Agent returns bad JSON | One repair retry ("return ONLY JSON"), then treated as an agent failure |
 | Plan is invalid (unknown agent, forward or cyclic dependency, disallowed tool, over 8 steps) | Planner is told why and retries once; if still bad, a rule-based plan is used. There is always a plan |

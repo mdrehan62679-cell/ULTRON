@@ -88,7 +88,6 @@ fun SystemHubScreen(
     uiState: UltronUiState,
     settings: UltronSettings,
     memories: List<MemoryEntity>,
-    isDeepSeekConfigured: Boolean,
     isBgServiceActive: Boolean,
     onSearchMemory: (String) -> Unit,
     onAddMemory: (String, String, String, String) -> Unit,
@@ -267,7 +266,7 @@ fun SystemHubScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Connect: user's own API keys
+                    // AI Brains info
                     item {
  GlassFold("AI keys") {
                         Card(
@@ -282,15 +281,15 @@ fun SystemHubScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("CONNECT AI & VOICE", style = MaterialTheme.typography.labelLarge, color = HoloCyan)
+                                    Text("AI BRAINS & VOICE", style = MaterialTheme.typography.labelLarge, color = HoloCyan)
                                     Text(
-                                        if (settings.hasGemini) "Gemini connected" else "Gemini not connected - tap Connect",
+                                        "Free brain active — no API keys, no subscription",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = if (settings.hasGemini) SignalEmerald else SignalAmber
+                                        color = SignalEmerald
                                     )
                                 }
                                 FilledTonalButton(onClick = onOpenConnect) {
-                                    Text("Connect", style = MaterialTheme.typography.labelSmall)
+                                    Text("Brains", style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                         }
@@ -308,14 +307,14 @@ fun SystemHubScreen(
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("MULTI-AI ROUTER & PROVIDERS", style = MaterialTheme.typography.labelLarge, color = HoloCyan)
                                 ProviderStatusRow(
-                                    "Google Gemini",
-                                    if (settings.hasGemini) "ACTIVE • Everyday & Planning" else "NOT CONNECTED (tap Connect above)",
-                                    if (settings.hasGemini) SignalEmerald else SignalAmber
+                                    "Built-in Free Brain",
+                                    "ACTIVE • Chat, planning & tools — no key needed",
+                                    SignalEmerald
                                 )
                                 ProviderStatusRow(
-                                    "DeepSeek Reasoning",
-                                    if (isDeepSeekConfigured) "ACTIVE • Technical Research" else "FALLBACK TO GEMINI (add DeepSeek key in Connect)",
-                                    if (isDeepSeekConfigured) SignalViolet else SignalAmber
+                                    "Deep Research (DeepSeek-style)",
+                                    "ACTIVE • Technical research on verified web sources",
+                                    SignalViolet
                                 )
                                 ProviderStatusRow("Live Web Search Engine", "ACTIVE • Real Source Verification", HoloCyan)
 

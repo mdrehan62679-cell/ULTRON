@@ -2,7 +2,7 @@ package com.example.v6
 
 import android.content.Context
 import com.example.agent.AiProviders
-import com.example.data.local.ApiKeys
+import com.example.data.local.BrainMode
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
@@ -177,7 +177,7 @@ object ModelHub {
 
     /** One OpenAI-style call. Returns the reply message, which may ask for tools. */
     fun complete(c: Context, m: Model, messages: JSONArray, tools: JSONArray? = null): JSONObject {
-        check(!ApiKeys.offline) { "Offline mode is on" }
+        check(!BrainMode.offline) { "Offline mode is on" }
         val body = JSONObject().put("model", m.id).put("messages", messages)
         if (tools != null && tools.length() > 0) body.put("tools", tools)
         val headers = apiKey(c, m.provider).let { if (it.isBlank()) emptyMap() else mapOf("Authorization" to "Bearer $it") }
@@ -209,7 +209,7 @@ object ModelHub {
 
     /** Picks the best free model for the task and moves on when one fails. */
     fun ask(c: Context, prompt: String, system: String = ""): Pair<String, String> {
-        check(!ApiKeys.offline) { "Offline mode is on" }
+        check(!BrainMode.offline) { "Offline mode is on" }
         var last = "no free model is set up"
         for (m in candidates(c, ModelRank.kindOf(prompt.takeLast(400))).take(5)) {
             try {

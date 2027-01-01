@@ -14,8 +14,7 @@ import com.example.agent.ChatAttachment
 import com.example.agent.CreatedFile
 import com.example.agent.DocMime
 import com.example.agent.DocViewerActivity
-import com.example.data.ai.DeepSeekClient
-import com.example.data.ai.GeminiBrainClient
+import com.example.data.ai.FreeBrainClient
 import com.example.data.ai.RoutePlan
 import com.example.data.ai.UltronAiRouter
 import com.example.data.ai.WebResearchEngine
@@ -23,7 +22,7 @@ import com.example.data.ai.WebSource
 import com.example.data.device.AndroidDeviceController
 import com.example.data.device.DeviceContactInfo
 import com.example.data.device.InstalledAppInfo
-import com.example.data.local.ApiKeys
+import com.example.data.local.BrainMode
 import com.example.data.local.CallReceptionEntity
 import com.example.data.local.ConversationMessageEntity
 import com.example.data.local.MemoryEntity
@@ -116,12 +115,6 @@ data class PermissionSnapshot(
     val callScreeningRoleGranted: Boolean = false
 )
 
-data class ConnectionStatus(
-    val testing: Boolean = false,
-    val geminiOk: Boolean? = null,
-    val geminiMessage: String = ""
-)
-
 data class UltronUiState(
     val selectedTab: UltronTab = UltronTab.HOME,
     val isThinking: Boolean = false,
@@ -162,19 +155,15 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
     private val agent = com.example.agent.UltronAgent.get(appContext)
     val recognizer = VoiceRecognizerController(appContext)
 
-    private val geminiClient = GeminiBrainClient()
-    val deepSeekClient = DeepSeekClient()
+    private val freeBrainClient = FreeBrainClient()
     private val webResearchEngine = WebResearchEngine()
-    private val aiRouter = UltronAiRouter(geminiClient, deepSeekClient, webResearchEngine)
+    private val aiRouter = UltronAiRouter(webResearchEngine)
 
     val settings: StateFlow<UltronSettings> = preferences.settingsFlow.stateIn(
         viewModelScope,
         SharingStarted.Eagerly,
         UltronSettings()
     )
-
-    private val _connectionStatus = MutableStateFlow(ConnectionStatus())
-    val connectionStatus: StateFlow<ConnectionStatus> = _connectionStatus.asStateFlow()
 
     val messages: StateFlow<List<ConversationMessageEntity>> = repository.messages.stateIn(
         viewModelScope,
@@ -214,38 +203,9 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
     init {
         UltronNotificationManager.ensureChannels(appContext)
         refreshDeviceState()
-        // Keep the API clients using whatever keys the user saved in the Connect screen.
-        viewModelScope.launch { settings.collect { ApiKeys.apply(it) } }
-    }
-
-    /** Saves the keys typed into the Connect screen, then checks that each one works. */
-    fun saveAndTestConnections(
-        geminiApiKey: String,
-        geminiModel: String,
-        deepSeekApiKey: String
-    ) {
-        viewModelScope.launch {
-            _connectionStatus.value = ConnectionStatus(testing = true)
-            preferences.saveConnections(geminiApiKey, geminiModel, deepSeekApiKey)
-            ApiKeys.userGemini = geminiApiKey
-            ApiKeys.userGeminiModel = geminiModel
-            ApiKeys.userDeepSeek = deepSeekApiKey
-
-            val geminiError = if (geminiApiKey.isBlank()) "Not set" else geminiClient.testConnection(geminiApiKey, geminiModel)
-
-            _connectionStatus.value = ConnectionStatus(
-                testing = false,
-                geminiOk = geminiError == null,
-                geminiMessage = geminiError ?: "Connected"
-            )
-            if (geminiError == null) {
-                speakMessage(com.example.agent.Conversation.GREETING)
-            }
-        }
-    }
-
-    fun clearConnectionStatus() {
-        _connectionStatus.value = ConnectionStatus()
+        // ULTRON is keyless: only the offline flag matters now. Old keys are erased.
+        viewModelScope.launch { settings.collect { BrainMode.apply(it) } }
+        viewModelScope.launch { runCatching { preferences.eraseLegacyKeys() } }
     }
 
     fun selectTab(tab: UltronTab) {
@@ -806,7 +766,7 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             try {
                 val transcriptText = updatedTranscript.joinToString("\n") { "${it.speaker}: ${it.text}" }
-                val judged = geminiClient.evaluateCallReceptionTurn(
+                val judged = freeBrainClient.evaluateCallReceptionTurn(
                     callerName = session.callerName,
                     callerNumber = session.callerNumber,
                     transcriptSoFar = transcriptText,
@@ -868,7 +828,7 @@ class UltronViewModel(application: Application) : AndroidViewModel(application) 
             viewModelScope.launch {
                 try {
                     val transcriptText = session.transcript.joinToString("\n") { "${it.speaker}: ${it.text}" }
-                    val reply = geminiClient.evaluateCallReceptionTurn(
+                    val reply = freeBrainClient.evaluateCallReceptionTurn(
                         callerName = session.callerName,
                         callerNumber = session.callerNumber,
                         transcriptSoFar = transcriptText,
