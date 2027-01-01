@@ -1,8 +1,6 @@
 package com.example.v6
 
 import android.content.Context
-import com.example.agent.AiProviders
-import com.example.data.local.ApiKeys
 import com.example.data.local.UltronDatabase
 import org.json.JSONArray
 import org.json.JSONObject
@@ -55,7 +53,6 @@ object TextSearch {
 object Knowledge {
     data class Entry(val id: Long, val kind: String, val title: String, val text: String, val at: Long, val vector: List<Double>)
 
-    private const val MODEL = "gemini-embedding-001"
 
     private fun file(c: Context) = File(c.filesDir, "ultron_memory/vault.json").also { it.parentFile?.mkdirs() }
 
@@ -96,41 +93,18 @@ object Knowledge {
         return if (kept.size < items.size) "Deleted." else "No vault entry with that number."
     }
 
-    private fun embed(text: String): List<Double> {
-        val body = JSONObject().put("model", "models/$MODEL")
-            .put("content", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", text.take(6000)))))
-            .put("outputDimensionality", 256)
-        val (code, raw) = AiProviders.post(
-            "https://generativelanguage.googleapis.com/v1beta/models/$MODEL:embedContent",
-            mapOf("x-goog-api-key" to ApiKeys.gemini), body
-        )
-        check(code in 200..299) { "HTTP $code" }
-        val values = JSONObject(raw).getJSONObject("embedding").getJSONArray("values")
-        return List(values.length()) { values.getDouble(it) }
-    }
-
-    /** Meaning search with Gemini embeddings when possible, otherwise word matching on the phone. */
+    /**
+     * Vault search — word matching on the phone, no key and no network. (The old Gemini
+     * embeddings path is gone with the key system; vectors stored by older versions are
+     * simply ignored.)
+     */
     fun search(c: Context, query: String, limit: Int = 5): String {
-        var items = all(c)
+        val items = all(c)
         if (items.isEmpty()) return "The vault is empty."
         if (query.isBlank()) return items.take(limit).joinToString("\n\n", transform = ::describe)
-        var method = "word match"
-        var scored: List<Pair<Entry, Double>> = emptyList()
-        if (!ApiKeys.offline && !PrivateMode.isOn(c) && ApiKeys.isUsable(ApiKeys.gemini)) {
-            runCatching {
-                val q = embed(query)
-                var budget = 40
-                items = items.map { e ->
-                    if (e.vector.isEmpty() && budget-- > 0) e.copy(vector = embed(e.title + "\n" + e.text)) else e
-                }
-                write(c, items)
-                scored = items.filter { it.vector.isNotEmpty() }.map { it to TextSearch.cosine(q, it.vector) }.filter { it.second > 0.45 }
-                method = "meaning search"
-            }
-        }
-        if (method == "word match") {
-            scored = items.map { it to TextSearch.similarity(query, it.title + " " + it.text) }.filter { it.second > 0.2 }
-        }
+        val method = "word match"
+        val scored: List<Pair<Entry, Double>> =
+            items.map { it to TextSearch.similarity(query, it.title + " " + it.text) }.filter { it.second > 0.2 }
         val best = scored.sortedByDescending { it.second }.take(limit)
         if (best.isEmpty()) return "Nothing in the vault matches ($method)."
         return "Vault results ($method):\n" + best.joinToString("\n\n") { describe(it.first) }

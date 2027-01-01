@@ -1,7 +1,7 @@
 package com.example.v6
 
 import android.content.Context
-import com.example.agent.AiProviders
+import com.example.data.ai.KeylessAi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -63,15 +63,9 @@ object PromptBuilder {
     }
 
     private fun ask(c: Context, prompt: String): String {
-        if (!AiProviders.hasGemini()) {
-            return if (ModelHub.hasAny(c)) ModelHub.ask(c, prompt, SYSTEM).second else ""
-        }
-        val body = JSONObject()
-            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", SYSTEM))))
-            .put("contents", JSONArray().put(JSONObject().put("role", "user")
-                .put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
-        val parts = AiProviders.gemini(body, AiProviders.geminiChatModels(), fast = true)
-            .optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts") ?: return ""
-        return (0 until parts.length()).joinToString("") { parts.optJSONObject(it)?.optString("text").orEmpty() }
+        // Built-in keyless free brain first; the optional model hub is the backup.
+        val free = runCatching { KeylessAi.ask(prompt, SYSTEM, kind = "chat") }.getOrElse { "" }
+        if (free.isNotBlank()) return free
+        return if (ModelHub.hasAny(c)) runCatching { ModelHub.ask(c, prompt, SYSTEM).second }.getOrElse { "" } else ""
     }
 }

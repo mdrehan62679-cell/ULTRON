@@ -1,7 +1,7 @@
 package com.example.v6
 
 import com.example.agent.AiProviders
-import com.example.data.local.ApiKeys
+import com.example.data.local.BrainMode
 import okhttp3.Request
 import org.json.JSONObject
 
@@ -9,7 +9,7 @@ import org.json.JSONObject
 object Research {
     fun papers(query: String): String {
         if (query.isBlank()) return "What topic?"
-        if (ApiKeys.offline) return "Offline mode is on."
+        if (BrainMode.offline) return "Offline mode is on."
         val url = "https://api.crossref.org/works?rows=6&select=title,author,issued,DOI,container-title&query=" +
             java.net.URLEncoder.encode(query, "UTF-8")
         return runCatching {

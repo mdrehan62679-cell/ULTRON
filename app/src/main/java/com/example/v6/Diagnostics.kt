@@ -13,7 +13,6 @@ import android.provider.Settings
 import android.speech.SpeechRecognizer
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import com.example.data.local.ApiKeys
 import com.example.power.BatteryBrain
 import com.example.service.UltronServiceBus
 
@@ -39,7 +38,7 @@ object Diagnostics {
             check("Overlay", Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(c), "allowed", "not allowed"),
             check("Battery optimisation", power.isIgnoringBatteryOptimizations(c.packageName), "unrestricted", "Android may stop ULTRON in the background"),
             check("Internet", online, "connected", "offline"),
-            check("Gemini key", ApiKeys.isUsable(ApiKeys.gemini), "set", "not set"),
+            check("Free brain", online, "built-in, no key needed", "needs internet (or turn on phone-only tools)"),
             check("Extra free models", ModelHub.hasAny(c), "${ModelHub.usable(c).size} usable", "none set up"),
             check("Laptop link", LaptopLink.configured(c), "set up (not contacted by this check)", "not set up"),
             Check("Battery", true, "${snapshot.percent}%${if (snapshot.charging) ", charging" else ""}, profile ${BatteryBrain.refresh(c).label}")

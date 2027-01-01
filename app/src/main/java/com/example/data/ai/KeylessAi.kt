@@ -1,7 +1,7 @@
 package com.example.data.ai
 
 import android.util.Log
-import com.example.data.local.ApiKeys
+import com.example.data.local.BrainMode
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -24,8 +24,7 @@ private const val TAG = "KeylessAi"
  *  3. A model that answers 402/429 (anonymous quota) is put on cooldown for a minute.
  *  4. Everything degrades gracefully: callers treat blank/throw as "try the next brain".
  *
- * API keys the Boss CAN paste (Gemini / Claude / DeepSeek / OpenRouter…) always win
- * when present — this object is the zero-config default, not a replacement.
+ * There are no API keys anywhere in ULTRON and there is nothing to paste — this IS the brain.
  */
 object KeylessAi {
     private val http = OkHttpClient.Builder()
@@ -140,7 +139,7 @@ object KeylessAi {
      * Throws when every keyless lane failed; callers fall back.
      */
     fun complete(messages: JSONArray, tools: JSONArray? = null, kind: String = "chat"): JSONObject {
-        check(!ApiKeys.offline) { "Offline mode is on" }
+        check(!BrainMode.offline) { "Offline mode is on" }
         var lastError = "no keyless model answered"
         for (model in candidates(kind)) {
             val body = JSONObject()
@@ -202,7 +201,7 @@ object KeylessAi {
 
     /** One free answer; blank when nothing keyless could be reached (never throws). */
     fun ask(prompt: String, system: String = "", kind: String = "chat"): String = try {
-        if (ApiKeys.offline) "" else {
+        if (BrainMode.offline) "" else {
             val messages = JSONArray()
             if (system.isNotBlank()) messages.put(JSONObject().put("role", "system").put("content", system))
             messages.put(JSONObject().put("role", "user").put("content", prompt))
@@ -210,7 +209,7 @@ object KeylessAi {
         }
     } catch (e: Exception) {
         Log.w(TAG, "keyless ask failed: ${e.message}")
-        if (ApiKeys.offline) "" else getText(prompt, system).orEmpty()
+        if (BrainMode.offline) "" else getText(prompt, system).orEmpty()
     }
 
     /** Plain-GET backup path of the same lane (works even when the POST endpoint is throttled). */

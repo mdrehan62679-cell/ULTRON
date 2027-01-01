@@ -1,86 +1,76 @@
-# ULTRON Free Brain — what changed and how it works
+# ULTRON Free Brain — no keys, no subscriptions, no key entry
 
-**ULTRON is now free and keyless.** No paywall, no unlock code, no API key needed for chat,
-research, deep analysis or agentic work. Every key field in Connect is an *optional upgrade*;
-nothing requires one.
+**ULTRON is 100% free and 100% keyless.** There are no API keys anywhere in the app — not
+required, not optional, not even an input field. There is no subscription and no paywall.
 
-## 1. Paywall removed
+## 1. Paywall and key system — deleted
 
-- `License.kt` and `PaywallScreen.kt` (the ₹149 UPI unlock system) are deleted.
-- `MainActivity` opens straight into `UltronApp` — no unlock gate, no test unlock code.
-- The keystore stays only for APK signing.
+- `License.kt` / `PaywallScreen.kt` (the ₹149 UPI unlock) — deleted.
+- `ApiKeys.kt` (the whole key store), `DeepSeekClient.kt` (the keyed DeepSeek client) — deleted.
+- The Connect screen is now **"AI Brains"**: a status page. There is no field to paste any key.
+- DataStore erases any keys saved by older versions on startup (`eraseLegacyKeys`).
+- `.env` / build-time `DEEPSEEK_API_KEY` — removed from the app and from CI.
+- The only mode switch left is **Offline mode** (phone-only commands, no internet calls).
 
 ## 2. The built-in keyless brain — `data/ai/KeylessAi.kt`
 
-ULTRON now ships a brain that works with **zero API keys**. It calls public OpenAI-compatible
-lanes that serve an anonymous (keyless) tier — today that is the legacy `text.pollinations.ai`
-lane:
+Every brain call rides public OpenAI-compatible lanes that serve an anonymous (keyless) tier —
+today that is the legacy `text.pollinations.ai` lane:
 
 - Model list is read live from the lane's own `/models` (only anonymous-tier models are used),
   cached 30 minutes, with a safe fallback list.
 - Calls try every candidate model for the task kind (reasoning / coding / chat), POST first,
   a plain-GET path of the same lane as a backup.
 - A model that answers `402/429` (anonymous quota ≈ 1 reply / 45 s per IP) is put on cooldown
-  and the next model/lane is tried; failures never crash the app — callers fall through.
-- The brain that answered is shown honestly in the UI label, e.g.
-  `Free AI (openai-fast)` — never rebranded as a model it is not.
+  and the next model/lane is tried; failures never crash the app.
+- Image generation is keyless too: `image.pollinations.ai` (flux, anonymous).
+- The UI label always says which brain answered, e.g. `Free AI (openai-fast)`.
 
-The fallback order everywhere in ULTRON is now:
-**your pasted keys (Gemini / Claude / DeepSeek / ModelHub providers) → keyless free lane →
-on-device LiteRT-LM model (`LocalAi`) → honest failure message.**
+Fallback order everywhere: **keyless free lane → the optional model hub (V6 Hub > Models,
+where the Boss *may* add their own local Ollama or free-plan providers) → on-device
+LiteRT-LM model (`LocalAi`) → honest failure message.**
 
-## 3. "Claude" — what was added (the truth)
+## 3. "Claude" — what exists (the truth)
 
-Anthropic does not publish Claude's model code or weights, so no app can literally embed
-Claude. What ULTRON now has is the honest equivalent, in two parts:
+Anthropic does not publish Claude's model code or weights, so no app can literally contain
+Claude — and the same is true for me, the agent that built this: I do not "have" any model's
+weights inside me either. What ULTRON ships instead is the honest equivalent:
 
-- **Optional real Claude**: the Anthropic API path was re-enabled (`ApiKeys.claude`).
-  If the Boss pastes a Claude key in Connect, the heavy jobs go to Claude's **top tier**:
-  `AiProviders.CLAUDE_TOP = claude-fable-5-2` (Claude Fable 5.2 — the strongest generally
-  available Claude, built for demanding reasoning and long-horizon agentic work). It walks a
-  fallback chain (`claude-fable-5-2` → `claude-opus-5-6` → `claude-opus-5-5` →
-  `claude-sonnet-5-5`) on 404, so a tier an account cannot use never breaks the call.
-  `ask_expert` (coding / writing / reasoning / math / analysis) and ClaudeCore use the top
-  tier; the always-on orchestrator tool loop stays on the fast Sonnet/Haiku tiers.
-  (Note: there is no "Fable 5.5 Ultra" — the real top-tier API id is `claude-fable-5-2`.)
-- **`agent/ClaudeCore.kt`** — a built-in **Claude-Code-style agent harness**: plan → act →
-  observe → check → finish, with a strict JSON protocol that any decent model can drive.
-  It gets a safe tool set (`research`, `weather`, `news`, `notes`, `grammar`, `papers`,
-  `code_agent`, `run_code`, EV math, vault search — nothing that messages or calls anyone),
-  capped at 8 tool steps, works keyless on the free brain, and is exposed to the
-  orchestrator as the `deep_agent` tool. UI label says which brain actually ran.
+- **`agent/ClaudeCore.kt`** — a Claude-Code-style agent harness: plan → act → observe →
+  check → finish, a strict JSON protocol any decent model can drive, a safe tool set
+  (`research`, `weather`, `news`, `notes`, `grammar`, `papers`, `code_agent`, `run_code`,
+  EV math, vault search — nothing that messages or calls anyone), capped at 8 tool steps,
+  running keyless. Exposed to the orchestrator as the `deep_agent` tool.
+- The keyed Claude API path was removed together with the rest of the key system.
 
-## 4. "DeepSeek" — what was added (the truth)
+## 4. "DeepSeek" — what exists (the truth)
 
-Same situation: DeepSeek's model code is not public. What ULTRON now does:
+DeepSeek's model code is likewise not public. ULTRON's free deep-analysis module
+(`KeylessAi.deepResearch`) does the same *job* keylessly:
 
-- **Optional real DeepSeek**: pasting a DeepSeek key keeps using the official API exactly as
-  before, unchanged.
-- **Free deep analysis without a key**: when the router classifies a request as
-  `DEEPSEEK_RESEARCH` and no key exists, `KeylessAi.deepResearch` runs the same rigorous
-  recipe — verified live web sources first, strict "cite only these sources, never fabricate"
-  instructions, structured cross-checked output, Hinglish/Hindi/English matching. It rides on
-  ULTRON's real research pipeline (DuckDuckGo HTML, Wikipedia, Google News, full-page reads)
-  via `GroundedResearch`, so citations stay real.
-- The route planner (`GeminiBrainClient.planRoute`) needs a key, so `UltronAiRouter` now has a
-  **rule-based planner** (`ruleBasedPlan`) in code: research/news/memory routing keeps working
-  with zero keys.
+- Verified live web sources first (DuckDuckGo HTML, Wikipedia, Google News, full-page reads
+  via `GroundedResearch`), then rigorous structured reasoning over exactly those sources.
+- Strict "cite only these sources, never fabricate" rules; `ResearchGuard` drops sentences
+  whose numbers appear in no source.
+- The route planner runs keyless (`FreeBrainClient.planRoute`), with a code-only
+  `ruleBasedPlan` as backup — so routing works with zero keys and zero accounts.
 
-## 5. Main chat with zero keys — `UltronAgent.keylessBrain`
+## 5. Everything else keeps working keyless
 
-The old no-key path dead-ended with "AI brain connected nahi hai". Now it runs a complete
-tool loop on the keyless lane: same system prompt, same conversation memory, same ULTRON
-tools (`freeToolNames`), same task journal. If the free lane is down, it drops to the
-on-device model, then the Boss's ModelHub keys, then says exactly what failed.
+- Main chat: `UltronAgent.keylessBrain` runs the full tool loop on the free lane with the
+  same system prompt, memory and tools.
+- Call receptionist: `FreeBrainClient.evaluateCallReceptionTurn` rides the free lane.
+- Smart prompt expansion (`PromptBuilder`), `ask_expert`, presentations, documents, app
+  building — all re-pointed to the keyless brains.
+- Vault search is now pure on-phone word matching (the keyed embeddings path is gone).
 
 ## 6. Limits, stated honestly
 
-- The keyless anonymous lane is rate-limited (about one reply per 45 s per IP). ULTRON
-  back-offs, cools down and retries across models/lanes; heavy bursts may still say
-  "free lane quota". A free Pollinations key, or any provider key in Connect, removes that.
+- The keyless anonymous lane is rate-limited (about one reply per 45 s per IP). ULTRON backs
+  off, cools down and retries across models/lanes; heavy bursts may still say "free lane
+  quota". Waiting a minute clears it; a local Ollama or an on-device model removes it.
 - Free lanes change their model lists; the engine re-reads them and degrades gracefully.
-- Free models are weaker than flagship paid models — ClaudeCore and the deep-research
-  pipeline are built to get the most out of them, but big coding jobs are still better with
-  a real Claude/DeepSeek key.
-- Answers that need verified facts still go through `GroundedResearch` (real sources only)
-  — the free brain is not allowed to invent citations.
+- Free models are weaker than flagship paid models. ClaudeCore and the deep-research
+  pipeline are built to get the most out of them.
+- Answers that need verified facts still go through `GroundedResearch` (real sources only) —
+  the free brain is never allowed to invent citations.

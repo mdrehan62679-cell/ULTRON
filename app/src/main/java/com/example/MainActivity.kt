@@ -55,8 +55,9 @@ class MainActivity : ComponentActivity() {
         com.example.v6.GlassTheme.load(applicationContext)
         runCatching { com.example.v6.ModelRefreshJob.schedule(this) }
         requireDeviceUnlock()
+        // ULTRON is keyless now: any keys saved by older versions are erased.
         lifecycleScope.launch {
-            runCatching { com.example.data.local.UltronPreferencesRepository(applicationContext).sealStoredKeys() }
+            runCatching { com.example.data.local.UltronPreferencesRepository(applicationContext).eraseLegacyKeys() }
         }
 
         // Test hooks exist only in the emulator build. Other apps can start this activity,

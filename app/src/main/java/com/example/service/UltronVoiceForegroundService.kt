@@ -28,7 +28,7 @@ import com.example.v6.VoiceSession
 import com.example.agent.OverlayEvent
 import com.example.agent.UltronAgent
 import com.example.agent.UltronOverlayActivity
-import com.example.data.local.ApiKeys
+import com.example.data.local.BrainMode
 import com.example.data.local.SpeechLanguageMode
 import com.example.data.local.UltronPreferencesRepository
 import com.example.data.local.UltronSettings
@@ -128,7 +128,7 @@ class UltronVoiceForegroundService : Service() {
         scope.launch {
             UltronPreferencesRepository(applicationContext).settingsFlow.collect {
                 settings = it
-                ApiKeys.apply(it)
+                BrainMode.apply(it)
             }
         }
         scope.launch {
@@ -246,7 +246,7 @@ class UltronVoiceForegroundService : Service() {
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 600L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 700L)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
-            if (ApiKeys.offline) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            if (BrainMode.offline) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
         }
         runCatching { r.cancel() }
         runCatching { r.startListening(intent) }.onFailure {
@@ -360,8 +360,7 @@ class UltronVoiceForegroundService : Service() {
         AssistantBus.set(AssistantState(phase = AssistantPhase.LISTENING, status = "Yes, Boss?"))
         showOverlay()
         // Open the connection to the AI while Boss is still speaking, so the answer starts sooner.
-        if (!ApiKeys.offline && BatteryBrain.refresh(this) != PowerProfile.ULTRA_ECO) {
-            scope.launch(Dispatchers.IO) { AiProviders.prewarm() }
+        if (!BrainMode.offline && BatteryBrain.refresh(this) != PowerProfile.ULTRA_ECO) {
         }
         if (rest.split(' ').count { it.isNotBlank() } >= 2) {
             runCommand(rest)
@@ -381,7 +380,8 @@ class UltronVoiceForegroundService : Service() {
         showOverlay()
         val alts = lastAlternatives.also { lastAlternatives = emptyList() }
         val instant = IntentParser.parse(text) != null || alts.any { IntentParser.parse(it) != null }
-        val aiAvailable = !ApiKeys.offline && (AiProviders.hasGemini() || AiProviders.hasClaude() || AiProviders.hasDeepSeek())
+        // The built-in free brain is always available unless offline mode is on.
+        val aiAvailable = !BrainMode.offline
         // 1) Instant acknowledgement: speak within ~0.1 s while the AI works in the background.
         val quickAck = !instant && aiAvailable
         agentJob = scope.launch {

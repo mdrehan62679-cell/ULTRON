@@ -1,7 +1,6 @@
 package com.example.agent
 
 import com.example.data.ai.KeylessAi
-import com.example.data.local.ApiKeys
 import org.json.JSONObject
 
 /**
@@ -10,8 +9,8 @@ import org.json.JSONObject
  * Anthropic's Claude itself is proprietary (its weights and code are not public and cannot be
  * copied into any app), so this is the honest equivalent: the same agentic working style
  * Claude Code uses — read the task, plan, act with real tools, observe, check, finish —
- * implemented on top of whatever brain ULTRON has. It prefers the Boss's own Claude key when
- * one is pasted in Connect, and otherwise runs on the built-in keyless free lane (KeylessAi).
+ * implemented on top of ULTRON's built-in keyless free brain (KeylessAi). No API keys exist
+ * in ULTRON; this agent runs free by default.
  *
  * The loop is deliberately model-agnostic: instead of native function-calling (which many free
  * models do not support), it speaks a strict JSON protocol and parses leniently, so any decent
@@ -107,14 +106,10 @@ object ClaudeCore {
         return null
     }
 
-    /** One brain call: the Boss's real Claude key when present (top-tier Fable), else the keyless free lane. */
+    /** One brain call — the built-in keyless free lane. No API keys exist in ULTRON. */
     private suspend fun brain(prompt: String, system: String, kind: String): Pair<String, String> {
-        if (ApiKeys.isUsable(ApiKeys.claude)) {
-            val text = runCatching { AiProviders.claudeText(prompt, system, top = true) }.getOrNull()
-            if (!text.isNullOrBlank()) return "Claude (${AiProviders.CLAUDE_TOP})" to text
-        }
         val text = KeylessAi.ask(prompt, system, kind = kind)
-        return "Free AI (${KeylessAi.lastModelUsed.ifBlank { "keyless" }})" to text
+        return "ClaudeCore on Free AI (${KeylessAi.lastModelUsed.ifBlank { "keyless" }})" to text
     }
 
     /**

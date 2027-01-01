@@ -68,14 +68,10 @@ jobs:
           rm -rf voice.tar.bz2 "$NAME"
           du -sh app/src/main/assets/voice
 
-      - name: Write API keys and Firebase config from secrets
+      - name: Write Firebase config from secrets (ULTRON needs no API keys)
         env:
-          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          {
-            echo "DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-YOUR_DEEPSEEK_API_KEY}"
-          } > .env
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then
             printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
           fi
@@ -139,7 +135,7 @@ jobs:
             mkdir -p shots
             adb install -r -g ULTRON-emulator.apk
             adb logcat -c
-            adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity ; sleep 12 ; adb exec-out screencap -p > shots/1_paywall.png
+            adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity ; sleep 12 ; adb exec-out screencap -p > shots/1_home.png
             adb shell am force-stop com.aistudio.ultron.kxvqzm
             adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity ; sleep 12 ; adb exec-out screencap -p > shots/2_home.png
             adb shell am start -n com.aistudio.ultron.kxvqzm/com.example.MainActivity --ez ultron_demo_overlay true ; sleep 8 ; adb exec-out screencap -p > shots/3_hologram_overlay.png
