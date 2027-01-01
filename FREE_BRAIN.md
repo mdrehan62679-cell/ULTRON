@@ -64,6 +64,36 @@ DeepSeek's model code is likewise not public. ULTRON's free deep-analysis module
   building — all re-pointed to the keyless brains.
 - Vault search is now pure on-phone word matching (the keyed embeddings path is gone).
 
+## 5.5. Creative stack — video, Prezi-style decks, connectors, sim screenshots (all keyless)
+
+- **Dual keyless lanes**: KeylessAi now fails over between two anonymous OpenAI-compatible
+  lanes — text.pollinations.ai (GPT-OSS-20B / GPT-6-Luna class open models) and api.llm7.io
+  (gpt-oss:20b, Codestral, Mistral-Nemo, ≈1M tokens/day). Per-model cooldowns, live model
+  discovery on both lanes, and the plain-GET Pollinations path as last resort. Free capacity
+  roughly doubles; the label always shows which lane/model answered.
+- **create_video** — real MP4 generation with zero keys: the keyless brain writes the
+  storyboard, the keyless image lane (image.pollinations.ai, flux) generates each scene,
+  and the phone's own hardware MediaCodec H.264 encoder renders the final video (title card,
+  captions, crossfades) — no cloud video service involved.
+- **video_from_photos** — keyless on-device editing: attached photos → ordered slideshow
+  video with chosen per-photo duration.
+- **create_zoom_presentation** — a Prezi-style zooming deck: the keyless brain designs the
+  outline and ULTRON renders a self-contained HTML deck that flies and zooms between topics
+  (opens inside ULTRON). Prezi AI itself is a proprietary web service with no public free
+  API; this is the honest native equivalent.
+- **connect_app** — connectors for ~24 real apps (WhatsApp, Instagram, Telegram, YouTube,
+  Gmail, Maps, Spotify, Paytm, PhonePe, Zomato, LinkedIn, …): open via package/deep link
+  with web fallback, and share text straight into their composers. Nothing outward-reaching
+  runs without the Boss asking for it (the untrusted-content guard applies).
+- **Virtual simulation screenshots** — the Simulation Lab (physics/EV sims) now has a
+  📷 button: all canvases composite into one PNG saved to Pictures/ULTRON, and ULTRON can
+  reopen the latest one (`simulation_screenshots`). Offline, keyless.
+- **Laptop tools ship in the release**: ULTRON-Laptop-Tools.zip (attached to every GitHub
+  release) contains install-windows.bat (one-click agent install + desktop shortcut),
+  build-exe.bat (builds a standalone ULTRON-Laptop.exe with PyInstaller), and Ollama +
+  DeepSeek-R1 (open weights) setup instructions for free real DeepSeek reasoning on the
+  laptop.
+
 ## 6. Limits, stated honestly
 
 - The keyless anonymous lane is rate-limited (about one reply per 45 s per IP). ULTRON backs
